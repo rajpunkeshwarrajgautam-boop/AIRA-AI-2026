@@ -332,7 +332,7 @@ class PdfCursor {
 
 export function buildInvoicePdfBuffer(inv: GstInvoiceRenderInput): Buffer {
   // Guard: reject non-Latin customer text that WinAnsiEncoding cannot represent.
-  const nonLatinFields = [inv.buyerName, inv.buyerAddress, inv.buyerAddressLine2].filter(Boolean) as string[];
+  const nonLatinFields = [inv.customerName, inv.customerAddress].filter(Boolean) as string[];
   for (const field of nonLatinFields) {
     if (hasUnsupportedUnicodeContent(field)) {
       const err: any = new Error('PDF_UNSUPPORTED_CHARACTERS: Customer name or address contains non-Latin characters that cannot be encoded in WinAnsiEncoding. Use the HTML invoice instead.');
@@ -469,7 +469,7 @@ export function buildInvoicePdfBuffer(inv: GstInvoiceRenderInput): Buffer {
 
 export function buildCreditNotePdfBuffer(cn: GstCreditNoteRenderInput): Buffer {
   // Guard: reject non-Latin customer text that WinAnsiEncoding cannot represent.
-  const nonLatinFields = [cn.buyerName, cn.buyerAddress].filter(Boolean) as string[];
+  const nonLatinFields = [cn.customerName, cn.customerAddress].filter(Boolean) as string[];
   for (const field of nonLatinFields) {
     if (hasUnsupportedUnicodeContent(field)) {
       const err: any = new Error('PDF_UNSUPPORTED_CHARACTERS: Customer name or address contains non-Latin characters that cannot be encoded in WinAnsiEncoding. Use the HTML invoice instead.');
