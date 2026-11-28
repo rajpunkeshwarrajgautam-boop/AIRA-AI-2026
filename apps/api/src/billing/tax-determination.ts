@@ -760,29 +760,48 @@ export class TaxDeterminationService {
       placeOfSupply = customerCountry || 'INTERNATIONAL';
       placeOfSupplyName = placeOfSupply;
       posBasis = 'EXPORT_OUTSIDE_INDIA';
-      // For ALL exports: the charged amount is in a foreign currency (USD etc.) and GST is never
-      // embedded in the customer-facing charge. taxableMinor equals totalMinor, gstMinor is always 0.
-      // The distinction between LUT-confirmed and provisional-pending is ONLY in complianceStatus —
-      // it does NOT change the invoice amounts (there is no "reverse GST" on a USD export charge).
-      taxableMinor = totalMinor;
-      gstMinor = 0;
-      appliedRate = 0;
-      cgstMinor = undefined;
-      sgstMinor = undefined;
-      utgstMinor = undefined;
-      igstMinor = undefined;
-      cgstRate = undefined;
-      sgstRate = undefined;
-      utgstRate = undefined;
-      igstRate = undefined;
       if (lutApproved || allowProvisionalZeroTaxExport) {
-        // LUT confirmed or provisionally approved: mark as compliant zero-rated export
+        // LUT confirmed (lutAvailable: true) or provisionally approved: zero-rated export.
+        // taxableBase = full amount, no GST embedded.
+        taxableMinor = totalMinor;
+        gstMinor = 0;
+        appliedRate = 0;
+        cgstMinor = undefined;
+        sgstMinor = undefined;
+        utgstMinor = undefined;
+        igstMinor = undefined;
+        cgstRate = undefined;
+        sgstRate = undefined;
+        utgstRate = undefined;
+        igstRate = undefined;
         if (complianceStatus === 'COMPLIANT' || !isProdRuntime) {
           complianceStatus = 'COMPLIANT_ZERO_RATED_EXPORT';
         }
+      } else if (input.lutAvailable === false) {
+        // Explicit lutAvailable: false — export under IGST with bond/payment mechanism.
+        // GST IS reverse-computed from the charged amount (supplier pays IGST and claims refund).
+        taxableMinor = Math.round((totalMinor * 10000) / (10000 + rateBps));
+        gstMinor = totalMinor - taxableMinor;
+        igstMinor = gstMinor;
+        igstRate = effectiveRate;
+        // complianceStatus stays COMPLIANT (set above) — IGST has been applied correctly
+      } else {
+        // lutAvailable is undefined (not provided by caller): provisional state.
+        // The charged amount is a foreign-currency price; we cannot embed or reverse-compute GST
+        // without an explicit LUT decision. Preserve the full charge, zero GST, pending status.
+        taxableMinor = totalMinor;
+        gstMinor = 0;
+        appliedRate = 0;
+        cgstMinor = undefined;
+        sgstMinor = undefined;
+        utgstMinor = undefined;
+        igstMinor = undefined;
+        cgstRate = undefined;
+        sgstRate = undefined;
+        utgstRate = undefined;
+        igstRate = undefined;
+        // complianceStatus stays PROVISIONAL_PENDING_TAX_APPROVAL (set above at ~line 741)
       }
-      // else: complianceStatus stays PROVISIONAL_PENDING_TAX_APPROVAL (set above at line ~741)
-      // which satisfies test 7: USD+foreign+no-lutAvailable must NOT be COMPLIANT_ZERO_RATED_EXPORT
     } else {
       // Domestic GST supply
       if (normalizedCustomerGstin) {
