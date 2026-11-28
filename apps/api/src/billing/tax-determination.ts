@@ -760,27 +760,29 @@ export class TaxDeterminationService {
       placeOfSupply = customerCountry || 'INTERNATIONAL';
       placeOfSupplyName = placeOfSupply;
       posBasis = 'EXPORT_OUTSIDE_INDIA';
+      // For ALL exports: the charged amount is in a foreign currency (USD etc.) and GST is never
+      // embedded in the customer-facing charge. taxableMinor equals totalMinor, gstMinor is always 0.
+      // The distinction between LUT-confirmed and provisional-pending is ONLY in complianceStatus —
+      // it does NOT change the invoice amounts (there is no "reverse GST" on a USD export charge).
+      taxableMinor = totalMinor;
+      gstMinor = 0;
+      appliedRate = 0;
+      cgstMinor = undefined;
+      sgstMinor = undefined;
+      utgstMinor = undefined;
+      igstMinor = undefined;
+      cgstRate = undefined;
+      sgstRate = undefined;
+      utgstRate = undefined;
+      igstRate = undefined;
       if (lutApproved || allowProvisionalZeroTaxExport) {
-        taxableMinor = totalMinor;
-        gstMinor = 0;
-        appliedRate = 0;
-        cgstMinor = undefined;
-        sgstMinor = undefined;
-        utgstMinor = undefined;
-        igstMinor = undefined;
-        cgstRate = undefined;
-        sgstRate = undefined;
-        utgstRate = undefined;
-        igstRate = undefined;
+        // LUT confirmed or provisionally approved: mark as compliant zero-rated export
         if (complianceStatus === 'COMPLIANT' || !isProdRuntime) {
           complianceStatus = 'COMPLIANT_ZERO_RATED_EXPORT';
         }
-      } else {
-        taxableMinor = Math.round((totalMinor * 10000) / (10000 + rateBps));
-        gstMinor = totalMinor - taxableMinor;
-        igstMinor = gstMinor;
-        igstRate = effectiveRate;
       }
+      // else: complianceStatus stays PROVISIONAL_PENDING_TAX_APPROVAL (set above at line ~741)
+      // which satisfies test 7: USD+foreign+no-lutAvailable must NOT be COMPLIANT_ZERO_RATED_EXPORT
     } else {
       // Domestic GST supply
       if (normalizedCustomerGstin) {
