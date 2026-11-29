@@ -313,6 +313,7 @@ export interface PricingModalProps {
   currentPlan?: PlanTier;
   initialStage?: 'plan_selection' | 'checkout';
   initialPlanTier?: PlanTier;
+  initialCurrency?: CurrencyCode;
   initialCheckoutAvailable?: boolean;
   onSelectPlan?: (planId: PlanTier, currency: CurrencyCode) => void;
   onSubscriptionActivated?: (planId: PlanTier) => void;
@@ -324,11 +325,12 @@ export const PricingModal: React.FC<PricingModalProps> = ({
   currentPlan = 'free',
   initialStage,
   initialPlanTier,
+  initialCurrency,
   initialCheckoutAvailable,
   onSelectPlan,
   onSubscriptionActivated
 }) => {
-  const [currency, setCurrency] = useState<CurrencyCode>('INR');
+  const [currency, setCurrency] = useState<CurrencyCode>(initialCurrency || 'INR');
   const [gateway, setGateway] = useState<'razorpay' | 'cashfree'>('razorpay');
   const [checkoutState, setCheckoutState] = useState<CheckoutState>('IDLE');
   const [activePlanTier, setActivePlanTier] = useState<PlanTier | null>(null);
@@ -1751,7 +1753,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                     </span>
                   </div>
                   <div className="flex justify-between text-claude-muted-light dark:text-stone-400">
-                    <span>{currency === 'INR' ? 'Applicable GST (18%)' : 'Estimated Tax (LUT export)'}</span>
+                    <span>{currency === 'INR' ? 'Applicable GST (18%)' : 'Estimated Tax (Export)'}</span>
                     <span className="font-mono text-claude-text-light dark:text-stone-300">
                       {currency === 'INR' ? (selectedPlanTier === 'pro' ? '₹152.39' : '₹60.86') : '$0.00'}
                     </span>
@@ -1868,6 +1870,9 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                       <span className="text-[10px] mt-1 text-claude-muted-light dark:text-stone-400">Visa, Mastercard, RuPay</span>
                     </button>
                   </div>
+                  <p className="text-[10px] text-claude-muted-light dark:text-stone-400 mt-1.5 leading-normal">
+                    UPI recurring e-mandates are powered by Cashfree (NPCI AutoPay). Card subscriptions are secured by Razorpay (RBI recurring e-mandate).
+                  </p>
                 </div>
               ) : (
                 <div className="p-3.5 rounded-xl border border-claude-border-light dark:border-white/10 bg-claude-surface2-light/70 dark:bg-stone-950/60 flex items-center gap-3">

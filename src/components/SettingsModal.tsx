@@ -108,6 +108,58 @@ export const PRESET_THEMES: PresetTheme[] = [
 
 export type SettingsTab = 'general' | 'plan' | 'reasoning' | 'memory' | 'instructions' | 'artifacts' | 'data';
 
+/**
+ * Detects characters outside basic Latin-1 range (e.g. Devanagari, CJK, Cyrillic, Arabic).
+ * Used to guide customers to the native UTF-8 HTML print document when WinAnsi PDF would fail.
+ */
+export function hasNonLatinCharacters(text?: string): boolean {
+  if (!text) return false;
+  return /[^\u0000-\u00FF]/.test(text);
+}
+
+/**
+ * Returns the authoritative tax status badge text for an invoice record.
+ * Distinguishes statutory verified LUT exports from provisional receipts and sandbox rehearsals.
+ */
+export function getInvoiceTaxBadgeText(inv: {
+  currency?: string;
+  gstAmount?: number;
+  taxComplianceStatus?: string;
+  posBasis?: string;
+  isSandbox?: boolean;
+  lutApproved?: boolean;
+  lutNumber?: string;
+  invoiceNumber?: string;
+}): string | null {
+  const isInr = (inv.currency || 'INR').toUpperCase() === 'INR';
+  const gstAmount = Number(inv.gstAmount || 0);
+
+  if (isInr) {
+    if (gstAmount > 0) return `Incl. ₹${gstAmount.toFixed(2)} GST`;
+    return 'Zero-rated supply';
+  }
+
+  // Non-INR export
+  if (gstAmount > 0) {
+    return `Incl. $${gstAmount.toFixed(2)} IGST (Export)`;
+  }
+
+  const isVerifiedLutExport =
+    inv.posBasis === 'EXPORT_OUTSIDE_INDIA' &&
+    (inv.taxComplianceStatus === 'COMPLIANT_ZERO_RATED_EXPORT' ||
+      Boolean(inv.lutApproved && inv.lutNumber));
+
+  if (isVerifiedLutExport) {
+    return 'Zero-rated export (LUT)';
+  }
+
+  if (inv.isSandbox || inv.invoiceNumber?.startsWith('SBX/')) {
+    return 'Sandbox export receipt (Statutory LUT pending)';
+  }
+
+  return 'Export receipt (Statutory tax approval pending)';
+}
+
 interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -651,6 +703,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       const res = await authenticatedApiFetch(params.endpoint);
       if (!res.ok) {
         const errData = await res.json().catch(() => ({} as any));
+        if (errData?.code === 'PDF_UNSUPPORTED_CHARACTERS' || res.status === 422) {
+          alert('PDF generation is unavailable for documents containing non-Latin characters. Please use the "Print invoice" (A4 HTML) option for full multilingual fidelity.');
+          return;
+        }
         alert(errData.error || params.errorLabel);
         return;
       }
@@ -2071,19 +2127,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                   <div className="font-mono font-bold text-claude-text-light dark:text-white">
                                     {inv.currency === 'INR' ? '₹' : '$'}{inv.totalAmount.toFixed(2)}
                                   </div>
-                                  {inv.currency === 'INR' ? (
-                                    Number(inv.gstAmount || 0) > 0 && (
+                                  {(() => {
+                                    const badge = getInvoiceTaxBadgeText(inv);
+                                    return badge ? (
                                       <div className="text-[10px] text-claude-muted-light dark:text-claude-muted-dark">
-                                        Incl. ₹{inv.gstAmount.toFixed(2)} GST
+                                        {badge}
                                       </div>
-                                    )
-                                  ) : (
-                                    <div className="text-[10px] text-claude-muted-light dark:text-claude-muted-dark">
-                                      {Number(inv.gstAmount || 0) > 0
-                                        ? `Incl. $${inv.gstAmount.toFixed(2)} IGST (Export)`
-                                        : 'Zero-rated export (LUT)'}
-                                    </div>
-                                  )}
+                                    ) : null;
+                                  })()}
                                 </div>
                                 {inv.invoiceNumber && inv.invoiceNumber !== 'INV-PENDING-RECONCILIATION' && (
                                   <>
@@ -2092,6 +2143,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                       onClick={() => void handleDownloadInvoicePdf(inv.invoiceNumber)}
                                       disabled={downloadingPdfNum === inv.invoiceNumber}
                                       aria-label={`Download PDF Invoice ${inv.invoiceNumber}`}
+                                      title={hasNonLatinCharacters(inv.customerName) || hasNonLatinCharacters(inv.customerAddress) ? 'Non-Latin script detected: use Print invoice for full multilingual fidelity' : undefined}
                                       className="px-2.5 py-1.5 rounded-lg bg-claude-terracotta hover:bg-claude-terracotta-hover text-white text-[11px] font-semibold inline-flex items-center gap-1 transition-colors disabled:opacity-50"
                                     >
                                       <FileText className="w-3.5 h-3.5" />
@@ -2103,6 +2155,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                       disabled={downloadingInvoiceNum === inv.invoiceNumber}
                                       data-testid="view-print-a4"
                                       aria-label={`Print invoice /* View / Print A4 */ ${inv.invoiceNumber}`}
+                                      title="View and print official full Unicode UTF-8 invoice"
                                       className="px-2.5 py-1.5 rounded-lg border border-claude-border-light dark:border-white/15 hover:bg-black/5 dark:hover:bg-white/10 text-[11px] font-semibold text-claude-text-light dark:text-white inline-flex items-center gap-1 transition-colors disabled:opacity-50"
                                     >
                                       <Download className="w-3.5 h-3.5" />

@@ -488,7 +488,19 @@ export function createBillingRoutes(): Router {
       const safeFileNum = cn.creditNoteNumber.replace(/[^a-zA-Z0-9_-]/g, '-');
       const wantsPdf = String(req.query?.format || '').toLowerCase() === 'pdf' || req.path.endsWith('/pdf');
       if (wantsPdf) {
-        const pdf = buildCreditNotePdfBuffer(cn);
+        let pdf: Buffer;
+        try {
+          pdf = buildCreditNotePdfBuffer(cn);
+        } catch (pdfErr: any) {
+          if (pdfErr?.code === 'PDF_UNSUPPORTED_CHARACTERS') {
+            return res.status(422).json({
+              error: 'PDF generation is not available for credit notes with non-Latin characters in the customer name or address. Please use the HTML credit note instead.',
+              code: 'PDF_UNSUPPORTED_CHARACTERS',
+              htmlAvailable: true
+            });
+          }
+          throw pdfErr;
+        }
         res.setHeader('Content-Type', 'application/pdf');
         res.setHeader('Content-Disposition', `attachment; filename="AIRA-Credit-Note-${safeFileNum}.pdf"`);
         res.setHeader('Cache-Control', 'no-store');
