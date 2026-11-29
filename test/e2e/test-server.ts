@@ -28,6 +28,10 @@ export interface TestServerState {
   credits: number;
   invoices: any[];
   subscriptions: any[];
+  activeSubscription?: any | null;
+  paymentMethods?: any[];
+  billingProfile?: any;
+  authUser?: any;
 }
 
 export function createInitialTestState(): TestServerState {
@@ -50,7 +54,10 @@ export function createInitialTestState(): TestServerState {
     invoiceQueryFail: false,
     credits: 100,
     invoices: [],
-    subscriptions: []
+    subscriptions: [],
+    activeSubscription: null,
+    paymentMethods: [],
+    billingProfile: null
   };
 }
 
@@ -74,6 +81,9 @@ export function resetTestServerState(state: TestServerState): void {
   state.credits = 100;
   state.invoices = [];
   state.subscriptions = [];
+  state.activeSubscription = null;
+  state.paymentMethods = [];
+  state.billingProfile = null;
 }
 
 export function startTestServer(port = 4173, initialState?: Partial<TestServerState>) {
@@ -143,14 +153,22 @@ export function startTestServer(port = 4173, initialState?: Partial<TestServerSt
 
     // 1. API ROUTES
     if (pathname === '/api/auth/session' || pathname === '/api/auth/me') {
+      if (state.authUser) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          status: 'AUTHENTICATED',
+          ok: true,
+          user: state.authUser,
+          token: 'bff_session',
+          csrfToken: 'mock_csrf_token_123'
+        }));
+        return;
+      }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
+        status: 'ANONYMOUS',
         ok: true,
-        user: {
-          id: 'neon_user_3aea147c-fc80-4ad4-9df8-df2f5c07c91a',
-          name: 'Synthetic Test Account',
-          email: 'test-synthetic@aira.local'
-        }
+        user: null
       }));
       return;
     }
@@ -160,7 +178,19 @@ export function startTestServer(port = 4173, initialState?: Partial<TestServerSt
       res.end(JSON.stringify({
         checkoutAvailable: true,
         billingStatus: 'OPERATIONAL',
+        internationalUsdEnabled: true,
         supportedGateways: ['cashfree', 'razorpay'],
+        countries: [
+          { code: 'IN', name: 'India', defaultCurrency: 'INR', regionLabel: 'South Asia' },
+          { code: 'US', name: 'United States', defaultCurrency: 'USD', regionLabel: 'North America' },
+          { code: 'GB', name: 'United Kingdom', defaultCurrency: 'USD', regionLabel: 'Europe' }
+        ],
+        gstJurisdictions: [
+          { code: '09', name: 'Uttar Pradesh' },
+          { code: '27', name: 'Maharashtra' },
+          { code: '07', name: 'Delhi' },
+          { code: '29', name: 'Karnataka' }
+        ],
         plans: [
           { id: 'plus', name: 'AIRA Plus', priceInr: 399, priceUsd: 7.99 },
           { id: 'pro', name: 'AIRA Pro', priceInr: 999, priceUsd: 19.99 }
@@ -172,20 +202,38 @@ export function startTestServer(port = 4173, initialState?: Partial<TestServerSt
     if (pathname === '/api/billing/summary') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
-        plan: 'free',
-        currency: 'INR',
+        plan: state.activeSubscription ? state.activeSubscription.planId : 'free',
+        planId: state.activeSubscription ? state.activeSubscription.planId : 'free',
+        planName: state.activeSubscription ? (state.activeSubscription.planId === 'pro' ? 'AIRA Pro' : 'AIRA Plus') : 'AIRA Free',
+        currency: state.activeSubscription?.currency || 'INR',
         credits: state.credits,
-        activeSubscription: null,
-        subscriptions: state.subscriptions
+        checkoutAvailable: true,
+        billingStatus: state.activeSubscription ? 'active' : 'free',
+        activeSubscription: state.activeSubscription || null,
+        subscriptions: state.subscriptions,
+        paymentMethods: state.paymentMethods || [],
+        billingProfile: state.billingProfile || {
+          country: 'IN',
+          accountType: 'individual',
+          stateCode: '09',
+          stateName: 'Uttar Pradesh',
+          isB2b: false
+        }
       }));
       return;
     }
 
     if (pathname === '/api/billing/entitlements') {
+      const plan = state.activeSubscription ? state.activeSubscription.planId : 'free';
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
-        tier: 'free',
-        credits: state.credits,
+        plan: plan,
+        dailyStandardChatRemaining: 50,
+        dailyStandardChatLimit: 50,
+        availableCredits: state.credits || 100,
+        reasoningBoostsRemaining: 20,
+        tier: plan,
+        credits: state.credits || 100,
         features: {}
       }));
       return;

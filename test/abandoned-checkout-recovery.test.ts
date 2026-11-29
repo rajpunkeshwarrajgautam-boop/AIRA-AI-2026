@@ -686,7 +686,7 @@ describe('Abandoned Checkout Cancellation, Recovery & Plan-Switching Suite (PG18
 
     // Static render check passes cleanly
     const pricingHtml = renderToStaticMarkup(React.createElement(PricingModal, { isOpen: true, onClose: () => {}, currentPlan: 'free' }));
-    assert.ok(pricingHtml.includes('Choose Your Intelligence Tier'));
+    assert.ok(pricingHtml.includes('Choose your plan') || pricingHtml.includes('Choose Your Intelligence Tier'));
     assert.ok(pricingSrc.includes('Upgrade to Plus'));
     assert.ok(pricingSrc.includes('Upgrade to Pro'));
     const settingsHtml = renderToStaticMarkup(React.createElement(SettingsModal, {

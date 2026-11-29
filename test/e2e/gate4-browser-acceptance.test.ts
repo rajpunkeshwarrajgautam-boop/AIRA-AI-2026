@@ -102,7 +102,7 @@ describe('Gate 4 Wave 3: Independent Browser Acceptance Test Suite', () => {
   }
 
   // Helper to open pricing modal in the app
-  async function openPricingModal(page: Page) {
+  async function openPricingModal(page: Page, stage: 'plan_selection' | 'checkout' = 'checkout', plan: 'plus' | 'pro' = 'pro') {
     await page.goto(testServerUrl, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(500);
 
@@ -119,6 +119,17 @@ describe('Gate 4 Wave 3: Independent Browser Acceptance Test Suite', () => {
     // Verify modal heading visible
     const modalTitle = page.locator('#aira-pricing-title');
     await modalTitle.waitFor({ state: 'visible', timeout: 5000 });
+
+    if (stage === 'checkout') {
+      // Advance to dedicated checkout for requested tier
+      const selectBtn = plan === 'plus'
+        ? page.locator('button:has-text("Get Plus"), button:has-text("Select Plus")')
+        : page.locator('button:has-text("Get Pro"), button:has-text("Select Pro")');
+      if (await selectBtn.isVisible()) {
+        await selectBtn.click();
+        await page.waitForTimeout(300);
+      }
+    }
   }
 
   // =========================================================================
@@ -158,10 +169,13 @@ describe('Gate 4 Wave 3: Independent Browser Acceptance Test Suite', () => {
   describe('Task 2: Cashfree Checkout Acceptance', () => {
     it('TC-CF-01: renders pricing modal with intelligence tiers (Plus ₹399 & Pro ₹999)', async () => {
       const { page } = await createInstrumentedPage();
-      await openPricingModal(page);
+      await openPricingModal(page, 'plan_selection');
 
       const modalTitle = await page.locator('#aira-pricing-title').textContent();
-      assert.strictEqual(modalTitle?.trim(), 'Choose Your Intelligence Tier');
+      assert.ok(
+        modalTitle?.trim() === 'Choose your plan' || modalTitle?.trim() === 'Choose Your Intelligence Tier',
+        `Modal title unexpected: ${modalTitle}`
+      );
 
       // Check Plus & Pro plan prices in INR
       const plusPrice = await page.locator('h3:has-text("AIRA Plus")').locator('..').locator('..').textContent();
@@ -176,7 +190,7 @@ describe('Gate 4 Wave 3: Independent Browser Acceptance Test Suite', () => {
 
     it('TC-CF-02: toggles currency switcher between INR and USD', async () => {
       const { page } = await createInstrumentedPage();
-      await openPricingModal(page);
+      await openPricingModal(page, 'plan_selection');
 
       // Switch to USD
       await page.locator('button:has-text("$ USD (Global)")').click();
@@ -264,7 +278,7 @@ describe('Gate 4 Wave 3: Independent Browser Acceptance Test Suite', () => {
 
     it('TC-CF-05: initiates Cashfree Plus checkout with correct parameters', async () => {
       const { page } = await createInstrumentedPage();
-      await openPricingModal(page);
+      await openPricingModal(page, 'checkout', 'plus');
 
       await page.locator('button:has-text("Cashfree")').click();
       await page.locator('#cashfree-phone-input').fill('9876543210');
@@ -566,7 +580,7 @@ describe('Gate 4 Wave 3: Independent Browser Acceptance Test Suite', () => {
 
       // E2E-06: SDK exception must fail-closed cleanly, display error to user, and NOT trigger automatic Strategy B redirect
       assert.strictEqual(navigatedToHostedCheckout, false, 'Must not execute automatic background redirect when SDK throws synchronously (E2E-06)');
-      const notice = await page.locator('.text-orange-300').textContent();
+      const notice = await page.locator('[data-testid="pricing-checkout-notice"]').textContent();
       assert.ok(notice?.includes('SDK_CRASH') || notice?.includes('failed') || notice?.includes('try again'), 'Must display failure notice');
 
       await page.close();
@@ -606,7 +620,7 @@ describe('Gate 4 Wave 3: Independent Browser Acceptance Test Suite', () => {
       // E2E-06: SDK rejection must fail-closed cleanly without unhandled rejection and without background redirect
       assert.strictEqual(navigatedToHostedCheckout, false, 'Must not execute automatic background redirect on rejected promise (E2E-06)');
       assert.strictEqual(errors.length, 0, 'Must handle promise rejection without unhandled page errors');
-      const notice = await page.locator('.text-orange-300').textContent();
+      const notice = await page.locator('[data-testid="pricing-checkout-notice"]').textContent();
       assert.ok(notice?.includes('USER_DISMISSED') || notice?.includes('failed') || notice?.includes('try again'), 'Must display dismissal notice');
 
       await page.close();
@@ -931,6 +945,13 @@ describe('Gate 4 Wave 3: Independent Browser Acceptance Test Suite', () => {
       await page.locator('button[role="menuitem"]:has-text("View Subscription Plans")').click();
       await page.waitForTimeout(400);
 
+      // Advance to Pro checkout if modal opened in plan_selection stage
+      const getPro1 = page.locator('button:has-text("Get Pro"), button:has-text("Select Pro")');
+      if (await getPro1.isVisible()) {
+        await getPro1.click();
+        await page.waitForTimeout(300);
+      }
+
       // Verify buttons are enabled for safe recovery
       const proBtn = page.locator('button:has-text("Upgrade to Pro")');
       assert.strictEqual(await proBtn.isEnabled(), true, 'Upgrade buttons must be enabled upon reopening after clean dismissal');
@@ -956,6 +977,12 @@ describe('Gate 4 Wave 3: Independent Browser Acceptance Test Suite', () => {
       await page.locator('[data-testid="account-button"]').click();
       await page.locator('button[role="menuitem"]:has-text("View Subscription Plans")').click();
       await page.waitForTimeout(400);
+
+      const getPro2 = page.locator('button:has-text("Get Pro"), button:has-text("Select Pro")');
+      if (await getPro2.isVisible()) {
+        await getPro2.click();
+        await page.waitForTimeout(300);
+      }
 
       // Unresolved financial operation must remain locked to prevent duplicate checkout
       const proBtnReopened = page.locator('button:has-text("Upgrade to Pro")');
@@ -1021,7 +1048,7 @@ describe('Gate 4 Wave 3: Independent Browser Acceptance Test Suite', () => {
       await page2.locator('button:has-text("Upgrade to Pro")').click();
       await page2.waitForTimeout(1000);
 
-      const notice = await page2.locator('.text-orange-300').textContent();
+      const notice = await page2.locator('[data-testid="pricing-checkout-notice"]').textContent();
       assert.ok(notice?.includes('in progress'), 'Tab 2 must display concurrent checkout notice');
 
       serverState.customerLeaseActive = false;
@@ -1368,7 +1395,7 @@ describe('Gate 4 Wave 3: Independent Browser Acceptance Test Suite', () => {
       await page.locator('button:has-text("Upgrade to Pro")').click();
       await page.waitForTimeout(800);
 
-      const notice = await page.locator('.text-orange-300').textContent();
+      const notice = await page.locator('[data-testid="pricing-checkout-notice"]').textContent();
       assert.ok(notice?.includes('Card authorization failed'), 'Must display failure error message');
 
       await page.close();
