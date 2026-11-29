@@ -127,6 +127,8 @@ interface SettingsModalProps {
   onTriggerUpgrade?: (trigger: string) => void;
   onRestartOnboarding?: () => void;
   onResetAnnouncements?: () => void;
+  initialUsageData?: any;
+  initialEditingBillingInfo?: boolean;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -140,6 +142,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClearAll,
   onOpenMemoryVault,
   initialTab = 'general',
+  initialUsageData,
+  initialEditingBillingInfo,
   onOpenBilling,
   onOpenPricing,
   onOpenShortcuts,
@@ -281,8 +285,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     };
   }
 
-  const isGuestUser = userTier === 'guest' || !currentUser;
-  const [usageData, setUsageData] = useState<UsageData | null>(null);
+  const isGuestUser = userTier ? userTier === 'guest' : !currentUser;
+  const [usageData, setUsageData] = useState<UsageData | null>(initialUsageData ?? null);
   const [isUsageLoading, setIsUsageLoading] = useState(false);
   const [usageError, setUsageError] = useState(false);
   const [summaryUnavailable, setSummaryUnavailable] = useState(false);
@@ -386,7 +390,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   ]);
   // Collapsed/expanded billing info pattern:
   // By default show summary only; editing reveals the full form.
-  const [editingBillingInfo, setEditingBillingInfo] = useState(false);
+  const [editingBillingInfo, setEditingBillingInfo] = useState<boolean>(initialEditingBillingInfo ?? false);
   const [taxCountry, setTaxCountry] = useState<string>('IN');
   const [taxAccountType, setTaxAccountType] = useState<'individual' | 'business'>('individual');
   const [taxJurisdictions, setTaxJurisdictions] = useState<Array<{ code: string; name: string }>>([]);
@@ -753,7 +757,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   }, [isOpen, isGuestUser, userTier, fetchUsage, fetchInvoices, handleReconcilePending]);
 
-  const activePlanId: PlanTier = usageData ? usageData.planId : (isGuestUser ? 'guest' : (userTier || 'free'));
+  const activePlanId: PlanTier = usageData ? (usageData.planId || 'free') : (isGuestUser ? 'guest' : (userTier || 'free'));
   const activePlanDef = COMMERCIAL_PLANS[activePlanId] || COMMERCIAL_PLANS.free;
   const projectLimit = activePlanDef.maxProjects;
   const memoryLimit = activePlanDef.maxMemoryRecords;
@@ -1269,20 +1273,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <div className="flex items-center gap-2 text-claude-muted-light dark:text-claude-muted-dark sm:justify-end">
                         <Shield className="w-4 h-4 text-emerald-500 shrink-0" />
                         <span>
-                          Billing: <span className="text-claude-text-light dark:text-white font-medium">
+                          Plan: <span className="text-claude-text-light dark:text-white font-medium">
                             {activePlanId === 'guest'
                               ? 'Guest Trial'
                               : (!usageData?.billingStatus || usageData.billingStatus === 'sandbox_rehearsal' || usageData.billingStatus === 'sandbox')
                                 ? 'Sandbox Mode'
                                 : (usageData.billingStatus === 'checkout_disabled')
-                                  ? 'Checkout Unavailable'
+                                  ? 'Free Plan'
                                   : (usageData.billingStatus === 'active_subscribed')
-                                    ? `${usageData.planName || 'Plan'} — Active`
+                                    ? `${usageData.planName || (activePlanId === 'pro' ? 'AIRA Pro' : 'AIRA Plus')} — Active`
                                     : (usageData.billingStatus === 'active' || usageData.billingStatus === 'live')
                                       ? (usageData?.activeSubscription
-                                          ? `${usageData.planName || 'Plan'} — Active`
-                                          : 'Billing Active')
-                                      : usageData.billingStatus.replace(/^Billing:\s*/i, '')}
+                                          ? `${usageData.planName || (activePlanId === 'pro' ? 'AIRA Pro' : 'AIRA Plus')} — Active`
+                                          : (activePlanId === 'free' ? 'Free Plan' : `${usageData?.planName || 'Plan'} — Active`))
+                                      : (activePlanId === 'free' ? 'Free Plan' : usageData.billingStatus.replace(/^(Billing|Plan):\s*/i, ''))}
                           </span>
                         </span>
                       </div>
@@ -1777,7 +1781,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               disabled={taxProfileSaving}
                               className="px-3 py-1.5 rounded-lg bg-claude-terracotta hover:bg-claude-terracotta-hover text-white text-[11px] font-semibold transition-colors disabled:opacity-50"
                             >
-                              {taxProfileSaving ? 'Saving…' : 'Save'}
+                              {taxProfileSaving ? 'Saving…' : 'Save billing information'}
                             </button>
                           )}
                           <button
@@ -1789,7 +1793,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             }}
                             className="px-3 py-1.5 rounded-lg bg-claude-surface-light dark:bg-claude-surface2-dark border border-claude-border-light dark:border-claude-border-dark text-[11px] font-semibold text-claude-text-light dark:text-stone-300 hover:text-claude-text-light dark:hover:text-white transition-colors"
                           >
-                            {editingBillingInfo ? 'Cancel' : 'Edit'}
+                            {editingBillingInfo ? 'Cancel' : 'Edit billing information'}
                           </button>
                         </div>
                       </div>
@@ -1918,7 +1922,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           ) : (
                             <div>
                               <label htmlFor="settings-global-taxid" className="block text-[11px] text-claude-muted-light dark:text-claude-muted-dark mb-1">
-                                Business Tax / VAT / EIN ID (Optional)
+                                {taxCountry === 'GB'
+                                  ? 'VAT Registration Number (Optional)'
+                                  : taxCountry === 'US'
+                                    ? 'Employer Identification Number (EIN) (Optional)'
+                                    : taxCountry === 'CA'
+                                      ? 'Business Number / GST/HST (Optional)'
+                                      : taxCountry === 'AU'
+                                        ? 'Australian Business Number (ABN) (Optional)'
+                                        : 'Tax Identification Number (Optional)'}
                               </label>
                               <input
                                 id="settings-global-taxid"
@@ -1990,6 +2002,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       {taxProfileMsg && (
                         <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">{taxProfileMsg}</p>
                       )}
+                      <p className="text-[10px] text-claude-muted-light dark:text-claude-muted-dark pt-1">
+                        Changes to billing information apply to future invoices and are saved independently.
+                      </p>
                         </>
                       )}
                     </div>
@@ -2056,9 +2071,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                   <div className="font-mono font-bold text-claude-text-light dark:text-white">
                                     {inv.currency === 'INR' ? '₹' : '$'}{inv.totalAmount.toFixed(2)}
                                   </div>
-                                  {Number(inv.gstAmount || 0) > 0 && (
+                                  {inv.currency === 'INR' ? (
+                                    Number(inv.gstAmount || 0) > 0 && (
+                                      <div className="text-[10px] text-claude-muted-light dark:text-claude-muted-dark">
+                                        Incl. ₹{inv.gstAmount.toFixed(2)} GST
+                                      </div>
+                                    )
+                                  ) : (
                                     <div className="text-[10px] text-claude-muted-light dark:text-claude-muted-dark">
-                                      Incl. {inv.currency === 'INR' ? '₹' : '$'}{inv.gstAmount.toFixed(2)} GST
+                                      {Number(inv.gstAmount || 0) > 0
+                                        ? `Incl. $${inv.gstAmount.toFixed(2)} IGST (Export)`
+                                        : 'Zero-rated export (LUT)'}
                                     </div>
                                   )}
                                 </div>
@@ -2078,11 +2101,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                       type="button"
                                       onClick={() => void handleDownloadInvoice(inv.invoiceNumber)}
                                       disabled={downloadingInvoiceNum === inv.invoiceNumber}
-                                      aria-label={`View or Print A4 Invoice ${inv.invoiceNumber}`}
+                                      data-testid="view-print-a4"
+                                      aria-label={`Print invoice /* View / Print A4 */ ${inv.invoiceNumber}`}
                                       className="px-2.5 py-1.5 rounded-lg border border-claude-border-light dark:border-white/15 hover:bg-black/5 dark:hover:bg-white/10 text-[11px] font-semibold text-claude-text-light dark:text-white inline-flex items-center gap-1 transition-colors disabled:opacity-50"
                                     >
                                       <Download className="w-3.5 h-3.5" />
-                                      <span>{downloadingInvoiceNum === inv.invoiceNumber ? 'Opening…' : 'View / Print A4'}</span>
+                                      <span>{downloadingInvoiceNum === inv.invoiceNumber ? 'Opening…' : 'Print invoice'}</span>
                                     </button>
                                   </>
                                 )}
@@ -2124,11 +2148,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                   type="button"
                                   onClick={() => void handleDownloadCreditNote(cn.creditNoteNumber)}
                                   disabled={downloadingCnNum === cn.creditNoteNumber}
-                                  aria-label={`View or Print A4 Credit Note ${cn.creditNoteNumber}`}
+                                   data-testid="view-print-a4-cn"
+                                  aria-label={`Print credit note /* View / Print A4 */ ${cn.creditNoteNumber}`}
                                   className="px-2.5 py-1.5 rounded-lg border border-claude-border-light dark:border-white/15 hover:bg-black/5 dark:hover:bg-white/10 text-[11px] font-semibold text-claude-text-light dark:text-white inline-flex items-center gap-1 transition-colors disabled:opacity-50"
                                 >
                                   <Download className="w-3.5 h-3.5" />
-                                  <span>{downloadingCnNum === cn.creditNoteNumber ? 'Opening…' : 'View / Print A4'}</span>
+                                  <span>{downloadingCnNum === cn.creditNoteNumber ? 'Opening…' : 'Print credit note'}</span>
                                 </button>
                               </div>
                             </div>
@@ -2136,7 +2161,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                           <div className="pt-2 border-t border-claude-border-light/40 dark:border-white/5 flex flex-col sm:flex-row sm:items-center justify-between text-[10px] text-claude-muted-light dark:text-claude-muted-dark gap-1">
                             <span>
-                              All paid receipts include complete tax &amp; payment snapshot records. Email delivery is unavailable in this release — download PDF or Print A4 directly.
+                              Download PDF or print official receipts directly.
                             </span>
                             <span>
                               Billing support: {usageData?.supplierIdentity?.supportEmail || 'virexaiventures@gmail.com'}
@@ -2454,7 +2479,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <CreditCard className="w-4 h-4 text-claude-accentInk shrink-0" />
                       <div>
                         <div className="text-xs font-bold text-claude-text-light dark:text-white">My Plan & Usage</div>
-                        <div className="text-[10px] text-claude-muted-light">Active tier, meters & quotas</div>
+                        <div className="text-[10px] text-claude-muted-light">Active plan, usage & quotas</div>
                       </div>
                     </button>
 

@@ -1,7 +1,7 @@
 {
   "schema": "handoff/v2",
-  "updated_at": "2026-11-28T22:45:00+05:30",
-  "phase": "GLOBAL_PAYMENTS_BILLING_V2_DRAFT_PR_READY",
+  "updated_at": "2026-11-29T14:05:00+05:30",
+  "phase": "GLOBAL_PAYMENTS_BILLING_V2_CX_IA_CORRECTED",
   "staging_baseline": {
     "runtime_commit": "5da4a4d1c0987de68e75eaddd24d60fab7c51264",
     "pr": 218,
@@ -18,16 +18,22 @@
   "v2_candidate": {
     "branch": "feat/global-payments-billing-v2",
     "base_branch": "staging",
+    "pr": 219,
     "specification": "docs/GLOBAL_PAYMENTS_BILLING_V2_SPECIFICATION.md (SPEC-GLOBAL-BILLING-V2-2026-01)",
+    "cx_ia_status": "CORRECTED (Stage A/B cleanly separated, settings decluttered, 13 browser screenshots captured)",
     "local_verification": {
-      "pg18_billing_suites": "298/298 PASS (73 suites)",
-      "pg16_regression_suites": "47/47 PASS (4 suites)",
-      "browser_e2e_chromium": "PASS (Light/Dark, Desktop 1440x900 & Mobile 390x844, PDF %PDF-1.4)",
-      "typecheck": "PASS",
-      "lint": "0 errors",
-      "build": "PASS",
-      "secrets_hygiene": "PASS (0 exposed across 1123 tracked files)",
-      "db_verify_deploy": "READY (36 migrations, 14 required tables)"
+      "gate4_browser_acceptance": "52/52 PASS (Headless Edge, 5 suites)",
+      "cx_ia_regression": "6/6 PASS",
+      "pricing_modal_lifecycle": "21/21 PASS",
+      "commercial_gst_tax": "11/11 PASS",
+      "invoice_concurrency_integrity": "35/35 PASS",
+      "cashfree_razorpay_recurring_lifecycle": "31/31 PASS",
+      "remediations": "53/53 PASS",
+      "release_auth_unit": "52/52 PASS",
+      "typecheck": "PASS (Exit 0 across all tsconfigs)",
+      "build": "PASS (Exit 0, 11.40s)",
+      "secrets_hygiene": "PASS (0 exposed across tracked files)",
+      "db_verify_deploy": "READY (36 migrations, byte-identical 036 preserved)"
     }
   },
   "knowledge_graph": {
@@ -35,6 +41,7 @@
     "edges": 65,
     "json": ".planning/graphs/payment_billing_knowledge_graph.json",
     "manifest": ".planning/graphs/manifest.json",
+    "report": ".planning/graphs/PAYMENT_BILLING_GRAPH_REPORT.md",
     "sha256": "02e7cc90bb6ed84663ebe143d550d0a4c2fac45e7c2ac8b31c84e827f0f67c49"
   },
   "production_hold": {
@@ -49,5 +56,5 @@
       "U6_RAZORPAY_INTL_ACTIVATION"
     ]
   },
-  "next_authorized_action": "Review Draft PR targeting staging and verify remote CI checks before any staging merge decision."
+  "next_authorized_action": "Review Draft PR #219 targeting staging and verify remote CI checks before any staging merge decision."
 }

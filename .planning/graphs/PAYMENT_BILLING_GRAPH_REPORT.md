@@ -165,21 +165,17 @@ In candidate `aaf3974`, the Archaeologist finding regarding subscription renewal
   - *Engineering Dependencies:* Production Neon database migration 036 unapplied while PR #215 remains on STRICT HOLD.
 - **Evidence Status:** **VERIFIED BLOCKED**. Overall Verdict: `COMMERCIAL PLATFORM BLOCKED — REMEDIATION REQUIRED`.
 
-### Q16: Exact Next Authorized Release Decision & Canonical 9-Step Runbook
-- **Graph Path:** Operator / Maintainer Review &rarr; **Migrate-Before-Deploy** Runbook on Staging &rarr; Staging Acceptance.
-- **Source Anchors:** `AGENTS.md:L1-L90`, `docs/GST_INVOICE_PRODUCTION_SPECIFICATION.md:L50-L85`.
-- **Canonical 9-Step Staging Runbook:**
-  1. **Step 1:** Verify certified candidate commit SHA (`aaf3974bdbbef751d502e569dd32cf2c27014994`) and confirm all required GitHub CI checks are green on PR #218.
-  2. **Step 2:** Verify authoritative permanent staging database identity (`mute-frost-50372225`, branch `br-snowy-bonus-b32thjlz`, endpoint `ep-twilight-cherry-b3iz2oqv`, 35 applied migrations, 54 tables).
-  3. **Step 3:** Validate backward compatibility and financial preservation (verify rows in `billing_invoices` for `INV-2026-0001..0005` and credit account balances).
-  4. **Step 4:** Establish a recoverable pre-migration staging checkpoint on Neon.
-  5. **Step 5:** Apply Migration 036 (`036_gst_invoice_compliance_snapshots.ts`) to verified permanent staging database branch `br-snowy-bonus-b32thjlz`.
-  6. **Step 6:** Verify database schema (55 tables, `billing_document_sequences` created, extended snapshot columns present on `billing_invoices`, `billing_credit_notes`, `billing_customers`), and verify existing application compatibility.
-  7. **Step 7:** Merge exact certified PR #218 into `staging` branch.
-  8. **Step 8:** Verify resulting Vercel deployment SHA and canonical staging alias (`https://staging.virexaaiventures.com`).
-  9. **Step 9:** Perform targeted deployed acceptance (inspect `/api/billing/readiness`, verify invoice downloads, test customer tax profile updates).
-  *(All steps remain pending explicit owner authorization. Production remains on STRICT HOLD).*
-- **Evidence Status:** **VERIFIED CANONICAL SEQUENCE**.
+### Q16: Staging Migration 036 History & Production Governance
+- **Historical Execution (28 November 2026):**
+  - **Migration 036 Applied:** Applied to permanent staging Neon branch br-snowy-bonus-b32thjlz (55 tables, billing_document_sequences created, snapshot columns active).
+  - **PR #218 Merged:** Merged into staging at commit 5da4a4d1c0987de68e75eaddd24d60fab7c51264.
+  - **Canonical Staging Deployed:** Live at https://staging.virexaaiventures.com (dpl_4gu8wqpQssa6rFp82s5PYKzpVmGF).
+  - **PR #219 Migration Status:** PR #219 contains ZERO migration changes. Merging PR #219 does NOT execute or trigger Migration 036.
+- **Production Governance Status:**
+  - Production Neon database old-sky-50952395 has NOT received Migration 036.
+  - Production PR #215 targeting prod-release remains on **STRICT HOLD** under statutory blockers U1-U4.
+  - Zero production database operations may be executed without explicit human GO LIVE authorization.
+- **Evidence Status:** **VERIFIED HISTORICAL STAGING EXECUTION & PRODUCTION HOLD**.
 
 ---
 
@@ -214,3 +210,33 @@ If the production environment lacks verified UP 09 GSTIN configuration, approved
 - **Staging Baseline:** `5da4a4d1c0987de68e75eaddd24d60fab7c51264` (`dpl_4gu8wqpQssa6rFp82s5PYKzpVmGF`)
 - **New Nodes Added (`13`):** `spec_global_billing_v2`, `srv_global_billing_catalog`, `srv_pdf_document_renderer`, `rt_billing_profile`, `rt_billing_payment_methods`, `rt_billing_invoice_pdf`, `rt_billing_invoice_email`, `ui_pricing_modal`, `ui_settings_modal`, `ui_account_billing_modal`, `blk_u5_transactional_email`, `blk_u6_razorpay_intl_activation`, `audit_legacy_wallet_delta`.
 - **New Edges Added (`13`):** Specification contracts, USD Razorpay-only / Cashfree fail-closed routing, multi-page WinAnsi `%PDF-1.4` binary generation, masked `PaymentMethodSummary` extraction, `/invoices/:n/email` `503 EMAIL_DELIVERY_NOT_CONFIGURED` blocker, AccountBillingModal endpoint consumption, and staging `38,400` vs `38,300` (`+100` legacy fixture) reconciliation audit.
+
+
+---
+
+## 8. Customer Experience & Information Architecture Correction (Owner Visual Review 29 November 2026)
+- **Status:** **VERIFIED & CERTIFIED**
+- **Trigger:** Owner visual review of 6 initial browser screenshots identifying premature checkout field leakage on Stage A plan cards and technical internal status jargon in settings.
+- **Architectural Corrections:**
+  1. **Stage A / Stage B Separation (`src/components/PricingModal.tsx`):**
+     - **Stage A (Plan Selection):** Displays strictly 3 Plan Cards (Free, Plus, Pro) with quota limits, feature lists, currency switcher (INR/USD), and explicit CTA buttons (`Get Plus`, `Get Pro`). Zero customer information inputs (no country, state, phone, business, or GSTIN fields).
+     - **Stage B (Dedicated Checkout):** Activated only upon user plan selection. Renders 2-column layout: Order Summary on the left, customer payment fields on the right. Submit button displays contextual label (`Upgrade to Plus — ₹399/mo` / `Upgrade to Pro — ₹999/mo` or USD equivalent). Reopening with an unresolved checkout restores Stage B with the locked button.
+  2. **Billing Settings Decluttering (`src/components/SettingsModal.tsx`):**
+     - Removed internal diagnostic tag; header tag updated to `Active plan, usage & quotas`.
+     - Eliminated misleading "Live Billing Active"; replaced with clean customer-facing `${planName} — Active`.
+     - Fixed international export invoice tax display: renders `Zero-rated export (LUT)` for zero-rated export invoices; never displays domestic `$1.22 GST`.
+     - Replaced raw "View / Print A4" buttons with professional `Print invoice` and `Print credit note` actions.
+     - Added clear disclaimer that billing details apply to future invoices and are saved independently.
+  3. **Browser Evidence Collection:**
+     - Captured and verified all 13 required browser screenshots in `browser_evidence/` covering light/dark desktop, mobile viewports, Indian and international checkout flows, subscription management, payment methods, billing info, and history.
+  4. **Regression Verification:**
+     - `test/e2e/gate4-browser-acceptance.test.ts`: 52/52 PASS.
+     - `test/cx-ia-correction.test.ts`: 6/6 PASS.
+     - `test/pricing-modal-lifecycle.test.ts`: 21/21 PASS.
+     - `test/commercial-gst-tax.test.ts`: 11/11 PASS.
+     - `test/invoice-concurrency-integrity.test.ts`: 35/35 PASS.
+     - `test/cashfree-razorpay-recurring-lifecycle.test.ts`: 31/31 PASS.
+     - `npm run test:remediations`: 53/53 PASS.
+     - `npm run test:release-auth:unit`: 52/52 PASS.
+     - `npm run typecheck`: PASS (Exit 0).
+     - `npm run build`: PASS (Exit 0).

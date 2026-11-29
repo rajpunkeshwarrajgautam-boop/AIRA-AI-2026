@@ -8,8 +8,9 @@ import { AccountBillingModal } from '../src/components/AccountBillingModal.tsx';
 import { parseBillingSummary } from '../src/lib/accountBillingTruth.ts';
 
 describe('V2 Slice 3: Customer-Facing Global Billing UI, Role Scoping & Decluttering', () => {
-  it('1. PricingModal renders global tiers without internal GST diagnostic footer clutter', () => {
-    const html = renderToStaticMarkup(
+  it('1. PricingModal renders global tiers without internal GST diagnostic footer clutter in Stage A and Stage B', () => {
+    // Stage A: Plan selection view
+    const htmlStageA = renderToStaticMarkup(
       React.createElement(PricingModal, {
         isOpen: true,
         onClose: () => {},
@@ -17,13 +18,26 @@ describe('V2 Slice 3: Customer-Facing Global Billing UI, Role Scoping & Declutte
       })
     );
 
-    assert.match(html, /Choose Your Intelligence Tier/);
-    assert.match(html, /AIRA Free/);
-    assert.match(html, /AIRA Plus/);
-    assert.match(html, /AIRA Pro/);
-    assert.match(html, /Country \/ Region/);
-    assert.doesNotMatch(html, /GST Provisional Fixture/, 'Customer pricing modal must not expose internal tax fixture warnings');
-    assert.doesNotMatch(html, /SAC 998315/, 'Customer pricing modal footer must not clutter UI with SAC code internals');
+    assert.match(htmlStageA, /Choose your plan/);
+    assert.match(htmlStageA, /AIRA Free/);
+    assert.match(htmlStageA, /AIRA Plus/);
+    assert.match(htmlStageA, /AIRA Pro/);
+    assert.doesNotMatch(htmlStageA, /Country \/ Region/, 'Plan selection must not show checkout country field');
+    assert.doesNotMatch(htmlStageA, /GST Provisional Fixture/, 'Customer pricing modal must not expose internal tax fixture warnings');
+    assert.doesNotMatch(htmlStageA, /SAC 998315/, 'Customer pricing modal footer must not clutter UI with SAC code internals');
+
+    // Stage B: Dedicated checkout view
+    const htmlStageB = renderToStaticMarkup(
+      React.createElement(PricingModal, {
+        isOpen: true,
+        onClose: () => {},
+        currentPlan: 'free',
+        initialStage: 'checkout'
+      })
+    );
+    assert.match(htmlStageB, /Secure checkout/);
+    assert.match(htmlStageB, /Country \/ Region/);
+    assert.match(htmlStageB, /pricing-checkout-submit/);
   });
 
   it('2. SettingsModal guest view hides subscriber payment methods, billing history & billing information forms', () => {

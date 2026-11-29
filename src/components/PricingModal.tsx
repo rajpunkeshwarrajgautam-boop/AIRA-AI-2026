@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { X, Check, Shield } from 'lucide-react';
+import { X, Check, Shield, ArrowRight, Lock, CreditCard } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { PlanTier, CurrencyCode } from '../types/commercial-types';
 import { authenticatedApiFetch } from '../lib/neonAuth';
@@ -307,10 +307,13 @@ interface ActivatedConfirmationSummary {
   paymentRef?: string | null;
 }
 
-interface PricingModalProps {
+export interface PricingModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentPlan?: PlanTier;
+  initialStage?: 'plan_selection' | 'checkout';
+  initialPlanTier?: PlanTier;
+  initialCheckoutAvailable?: boolean;
   onSelectPlan?: (planId: PlanTier, currency: CurrencyCode) => void;
   onSubscriptionActivated?: (planId: PlanTier) => void;
 }
@@ -319,6 +322,9 @@ export const PricingModal: React.FC<PricingModalProps> = ({
   isOpen,
   onClose,
   currentPlan = 'free',
+  initialStage,
+  initialPlanTier,
+  initialCheckoutAvailable,
   onSelectPlan,
   onSubscriptionActivated
 }) => {
@@ -346,10 +352,14 @@ export const PricingModal: React.FC<PricingModalProps> = ({
 
   const setLoadingPlan = (tier: PlanTier | null) => setActivePlanTier(tier);
   // Stage A/B: plan_selection shows ONLY plan cards + currency toggle.
-  // Stage B (checkout) shows billing fields, gateway, pricing disclosure.
-  const [uiStage, setUiStage] = useState<'plan_selection' | 'checkout'>('plan_selection');
+  // Stage B (checkout) shows dedicated order summary, billing fields, gateway, pricing disclosure.
+  const [uiStage, setUiStage] = useState<'plan_selection' | 'checkout'>(
+    initialStage || (typeof window !== 'undefined' && (window as any).__PRICING_STAGE_OVERRIDE__) || 'plan_selection'
+  );
   // Which plan was selected in Stage A before entering Stage B
-  const [selectedPlanTier, setSelectedPlanTier] = useState<PlanTier | null>(null);
+  const [selectedPlanTier, setSelectedPlanTier] = useState<PlanTier | null>(
+    initialPlanTier || (typeof window !== 'undefined' && (window as any).__PRICING_PLAN_OVERRIDE__) || (currentPlan === 'plus' ? 'pro' : 'plus')
+  );
 
   const [checkoutNotice, setCheckoutNotice] = useState<string | null>(null);
   const [activatedSummary, setActivatedSummary] = useState<ActivatedConfirmationSummary | null>(null);
@@ -364,7 +374,15 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     cancellationPending: boolean;
     currentPeriodEnd: number | null;
   } | null>(null);
-  const [checkoutAvailable, setCheckoutAvailable] = useState<boolean>(false);
+  const [checkoutAvailable, setCheckoutAvailable] = useState<boolean>(() => {
+    if (typeof initialCheckoutAvailable === 'boolean') {
+      return initialCheckoutAvailable;
+    }
+    if (typeof window !== 'undefined') {
+      return (window as any).__AIRA_CHECKOUT_AVAILABLE__ ?? true;
+    }
+    return true;
+  });
   const [internationalUsdEnabled, setInternationalUsdEnabled] = useState<boolean>(false);
   const [_billingStatus, setBillingStatus] = useState<string>('checkout_disabled');
   const [customerPhone, setCustomerPhone] = useState<string>('');
@@ -470,6 +488,8 @@ export const PricingModal: React.FC<PricingModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     isDismissedRef.current = false;
+    if (initialStage) setUiStage(initialStage);
+    if (initialPlanTier) setSelectedPlanTier(initialPlanTier);
 
     // Check if browser refresh or prior session left an unresolved checkout in progress
     try {
@@ -480,6 +500,8 @@ export const PricingModal: React.FC<PricingModalProps> = ({
           if (parsed && parsed.status && (Date.now() - (Number(parsed.timestamp) || 0) < 15 * 60 * 1000)) {
             setCheckoutState(parsed.status);
             if (parsed.notice) setCheckoutNotice(parsed.notice);
+            setUiStage('checkout');
+            setSelectedPlanTier(parsed.planId || 'pro');
             return;
           } else {
             sessionStorage.removeItem('aira_unresolved_checkout');
@@ -1280,8 +1302,33 @@ export const PricingModal: React.FC<PricingModalProps> = ({
         {/* Header */}
         <div className="p-4 sm:p-6 md:p-8 border-b border-claude-border-light dark:border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 bg-claude-surface2-light/50 dark:bg-transparent">
           <div>
-            <h2 id="aira-pricing-title" className="text-xl sm:text-2xl font-bold font-serif text-claude-text-light dark:text-white">Choose your plan</h2>
-            <p className="text-claude-muted-light dark:text-stone-400 text-xs mt-1">Choose the plan that fits your needs. Cancel anytime.</p>
+            {uiStage === 'checkout' ? (
+              <div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUiStage('plan_selection');
+                    setSelectedPlanTier(null);
+                  }}
+                  className="mb-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-claude-accentInk dark:text-orange-400 hover:underline"
+                  aria-label="Back to plan selection"
+                >
+                  <ArrowRight className="w-3.5 h-3.5 rotate-180" />
+                  <span>Back to plans</span>
+                </button>
+                <h2 id="aira-pricing-title" className="text-xl sm:text-2xl font-bold font-serif text-claude-text-light dark:text-white">
+                  Secure checkout
+                </h2>
+                <p className="text-claude-muted-light dark:text-stone-400 text-xs mt-1">
+                  Complete your subscription for {selectedPlanTier === 'pro' ? 'AIRA Pro' : 'AIRA Plus'} · Cancel anytime
+                </p>
+              </div>
+            ) : (
+              <div>
+                <h2 id="aira-pricing-title" className="text-xl sm:text-2xl font-bold font-serif text-claude-text-light dark:text-white">Choose your plan</h2>
+                <p className="text-claude-muted-light dark:text-stone-400 text-xs mt-1">Choose the plan that fits your needs. Cancel anytime.</p>
+              </div>
+            )}
           </div>
 
           <div className="flex items-center justify-between sm:justify-end gap-3">
@@ -1507,538 +1554,525 @@ export const PricingModal: React.FC<PricingModalProps> = ({
           </div>
         )}
 
-        {/* Global Country / Region Alignment — only shown in checkout stage */}
-        {uiStage === 'checkout' && <div className="px-4 sm:px-6 md:px-8 pt-3 sm:pt-4 pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 text-xs">
-          <div className="flex items-center gap-2">
-            <label htmlFor="pricing-billing-country" className="text-claude-muted-light dark:text-stone-400 whitespace-nowrap">
-              Country / Region:
-            </label>
-            <select
-              id="pricing-billing-country"
-              disabled={isCheckoutBusy}
-              value={billingCountry}
-              onChange={(e) => {
-                userTouchedCurrencyRef.current = true;
-                const nextCode = e.target.value.toUpperCase();
-                if ((nextCode === 'IN') !== (billingCountry === 'IN')) {
-                  setBillingStateCode('');
-                }
-                setBillingCountry(nextCode);
-                if (nextCode === 'IN') {
-                  setCurrency('INR');
-                } else if (internationalUsdEnabled) {
-                  setCurrency('USD');
-                }
-              }}
-              className="bg-claude-surface2-light dark:bg-claude-surface2-dark border border-claude-border-light dark:border-white/15 rounded-xl px-3 py-1.5 text-xs text-claude-text-light dark:text-white focus:outline-none focus:ring-1 focus:ring-claude-terracotta"
-            >
-              {countries.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.name} ({c.defaultCurrency})
-                </option>
-              ))}
-            </select>
-          </div>
-          <span className="text-[11px] text-claude-muted-light dark:text-stone-400">
-            {currency === 'USD'
-              ? 'Global Card Checkout (Visa / Mastercard / Amex) · Billed in USD'
-              : 'India Domestic Billing (UPI / Card / NetBanking) · GST-inclusive pricing'}
-          </span>
-        </div>}
+        {/* Stage A: Plan Selection Stage */}
+        {uiStage === 'plan_selection' && (
+          <div className="p-4 sm:p-6 md:p-8 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+            {/* FREE */}
+            <div className={`rounded-2xl p-6 border flex flex-col justify-between ${currentPlan === 'free' ? 'bg-claude-surface2-light/90 dark:bg-stone-900/60 border-claude-terracotta/50' : 'bg-claude-surface2-light/50 dark:bg-stone-900/30 border-claude-border-light dark:border-white/10'}`}>
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-bold text-claude-text-light dark:text-white">AIRA Free</h3>
+                  {currentPlan === 'free' && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-claude-surface-light dark:bg-stone-800 text-claude-text-light dark:text-stone-300 border border-claude-border-light dark:border-white/10">Current Plan</span>
+                  )}
+                </div>
+                <div className="text-3xl font-bold font-serif mb-1 text-claude-text-light dark:text-white">
+                  {currency === 'INR' ? '₹0' : '$0'}
+                  <span className="text-xs font-sans text-claude-muted-light dark:text-stone-400 font-normal"> / month</span>
+                </div>
+                <p className="text-xs text-claude-muted-light dark:text-stone-400 mb-6">Essential intelligence for everyday exploration</p>
 
-        {/* Payment Method & Optional Tax Disclosure (Global USD) — checkout stage only */}
-        {uiStage === 'checkout' && currency === 'USD' && (
-          <div className="px-4 sm:px-6 md:px-8 pt-3 space-y-2 text-xs">
-            <div className="rounded-xl border border-claude-border-light dark:border-white/10 bg-claude-surface2-light/70 dark:bg-stone-950/60 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="text-claude-text-light dark:text-stone-300">
-                Pay securely in <strong className="text-claude-text-light dark:text-white">USD</strong> by international credit or debit card.
+                <div className="space-y-3 text-xs text-claude-text-light/85 dark:text-stone-300">
+                  <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>15</strong> standard chats / day</span></div>
+                  <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>150</strong> monthly standard chat units</span></div>
+                  <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>100</strong> monthly premium credits</span></div>
+                  <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>5</strong> complimentary Auto reasoning boosts</span></div>
+                  <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span>Fast & Auto general models included</span></div>
+                  <div className="flex items-center gap-2 text-claude-muted-light dark:text-stone-500"><X className="w-4 h-4 shrink-0" /><span>Builder sandbox not included</span></div>
+                </div>
               </div>
+
               <button
                 type="button"
-                onClick={() => {
-                  const next = !showB2bGstFields;
-                  setShowB2bGstFields(next);
-                  setBillingAccountType(next ? 'business' : 'individual');
-                }}
-                className="text-[11px] font-semibold text-claude-accentInk dark:text-orange-300 hover:underline text-left sm:text-right whitespace-nowrap"
+                disabled
+                className="mt-8 w-full py-2.5 px-4 rounded-xl bg-stone-200 dark:bg-stone-800 text-stone-600 dark:text-stone-400 text-xs font-semibold cursor-not-allowed"
               >
-                {showB2bGstFields ? 'Hide business tax details' : 'Purchasing for a business? Add company & Tax ID (optional)'}
+                {currentPlan === 'free' ? 'Active Plan' : 'Free Tier'}
               </button>
             </div>
-            {showB2bGstFields && (
-              <div className="rounded-xl border border-claude-border-light dark:border-white/10 bg-claude-surface2-light/70 dark:bg-stone-950/60 p-3 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div>
-                  <label htmlFor="global-b2b-name" className="block text-[11px] text-claude-muted-light dark:text-stone-400 mb-1">
-                    Company / Legal Name
-                  </label>
-                  <input
-                    id="global-b2b-name"
-                    type="text"
-                    disabled={isCheckoutBusy}
-                    placeholder="Company LLC or Full Name"
-                    value={billingLegalName}
-                    onChange={(e) => setBillingLegalName(e.target.value)}
-                    className="w-full bg-claude-surface-light dark:bg-claude-surface2-dark border border-claude-border-light dark:border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-claude-text-light dark:text-white placeholder-stone-400 dark:placeholder-stone-500 focus:outline-none focus:ring-1 focus:ring-claude-terracotta"
-                  />
+
+            {/* PLUS */}
+            <div className="relative rounded-2xl p-6 border border-claude-terracotta/50 bg-gradient-to-b from-claude-terracotta/10 to-claude-surface-light dark:to-transparent flex flex-col justify-between shadow-lg">
+              <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-claude-terracotta text-white text-xs font-semibold shadow-sm">
+                Popular value
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-bold text-claude-text-light dark:text-white">AIRA Plus</h3>
+                  {currentPlan === 'plus' && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-claude-terracotta/15 text-claude-accentInk dark:text-orange-300 border border-claude-terracotta/30">Active</span>
+                  )}
                 </div>
-                <div>
-                  <label htmlFor="global-b2b-taxid" className="block text-[11px] text-claude-muted-light dark:text-stone-400 mb-1">
-                    {billingCountry === 'GB' ? 'VAT number (Optional)' : billingCountry === 'US' ? 'EIN or Tax ID (Optional)' : billingCountry === 'CA' ? 'Business Number (Optional)' : billingCountry === 'AU' ? 'ABN (Optional)' : 'Tax ID (Optional)'}
-                  </label>
-                  <input
-                    id="global-b2b-taxid"
-                    type="text"
-                    maxLength={64}
-                    disabled={isCheckoutBusy}
-                    placeholder="e.g. EU123456789 or EIN-88-9911223"
-                    value={billingTaxId}
-                    onChange={(e) => setBillingTaxId(e.target.value)}
-                    className="w-full bg-claude-surface-light dark:bg-claude-surface2-dark border border-claude-border-light dark:border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-claude-text-light dark:text-white placeholder-stone-400 dark:placeholder-stone-500 focus:outline-none focus:ring-1 focus:ring-claude-terracotta"
-                  />
+                <div className="text-3xl font-bold font-serif mb-1 text-claude-text-light dark:text-white">
+                  {currency === 'INR' ? '₹399' : '$7.99'}
+                  <span className="text-xs font-sans text-claude-muted-light dark:text-stone-400 font-normal"> / month</span>
                 </div>
-                <div>
-                  <label htmlFor="global-b2b-address" className="block text-[11px] text-claude-muted-light dark:text-stone-400 mb-1">
-                    Billing Address (Optional)
-                  </label>
-                  <input
-                    id="global-b2b-address"
-                    type="text"
-                    disabled={isCheckoutBusy}
-                    placeholder="Street, City, Postal Code"
-                    value={billingAddress}
-                    onChange={(e) => setBillingAddress(e.target.value)}
-                    className="w-full bg-claude-surface-light dark:bg-claude-surface2-dark border border-claude-border-light dark:border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-claude-text-light dark:text-white placeholder-stone-400 dark:placeholder-stone-500 focus:outline-none focus:ring-1 focus:ring-claude-terracotta"
-                  />
+                <p className="text-[11px] text-claude-muted-light dark:text-stone-400 mb-6">
+                  {currency === 'INR' ? 'Pay ₹399 now (₹338.14 + 18% GST) · Auto-renews monthly' : 'Pay $7.99 now · Auto-renews monthly'}
+                </p>
+
+                <div className="space-y-3 text-xs text-claude-text-light/85 dark:text-stone-300">
+                  <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>50</strong> standard chats / day</span></div>
+                  <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>700</strong> monthly standard chat units</span></div>
+                  <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>3,000</strong> monthly premium credits</span></div>
+                  <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>50</strong> complimentary Auto reasoning boosts</span></div>
+                  <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span>AIRA Vision (Understand, Generate, Edit)</span></div>
+                  <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>3</strong> saved autonomous agents</span></div>
+                  <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span>Builder sandbox limited trial</span></div>
                 </div>
               </div>
-            )}
+
+              {currentPlan === 'plus' ? (
+                <button
+                  type="button"
+                  disabled
+                  className="mt-8 w-full py-2.5 px-4 rounded-xl text-xs font-semibold bg-stone-200 dark:bg-stone-800 text-stone-600 dark:text-stone-400 cursor-not-allowed border border-claude-border-light dark:border-white/5"
+                >
+                  Active Plan
+                </button>
+              ) : !checkoutAvailable ? (
+                <div className="mt-8 space-y-1.5">
+                  <button
+                    type="button"
+                    disabled
+                    className="w-full py-2.5 px-4 rounded-xl text-xs font-semibold bg-stone-200 dark:bg-stone-800 text-stone-600 dark:text-stone-400 cursor-not-allowed border border-claude-border-light dark:border-white/5"
+                  >
+                    Checkout Unavailable
+                  </button>
+                  <p className="text-[10px] text-center text-claude-muted-light dark:text-stone-500">
+                    Online checkout currently offline · Entitlements operational for active accounts
+                  </p>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedPlanTier('plus');
+                    setUiStage('checkout');
+                  }}
+                  className="mt-8 w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-claude-terracotta hover:bg-claude-terracotta-hover text-white transition-colors motion-reduce:transition-none shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-claude-terracotta active:scale-[0.99]"
+                >
+                  {currentPlan === 'pro' ? 'Select Plus' : 'Get Plus'}
+                </button>
+              )}
+            </div>
+
+            {/* PRO */}
+            <div className="rounded-2xl p-6 border border-claude-border-light dark:border-white/10 bg-claude-surface2-light/50 dark:bg-stone-900/30 flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-bold text-claude-text-light dark:text-white">AIRA Pro</h3>
+                  {currentPlan === 'pro' && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-claude-surface-light dark:bg-stone-800 text-claude-text-light dark:text-stone-300 border border-claude-border-light dark:border-white/10">Active</span>
+                  )}
+                </div>
+                <div className="text-3xl font-bold font-serif mb-1 text-claude-text-light dark:text-white">
+                  {currency === 'INR' ? '₹999' : '$19.99'}
+                  <span className="text-xs font-sans text-claude-muted-light dark:text-stone-400 font-normal"> / month</span>
+                </div>
+                <p className="text-[11px] text-claude-muted-light dark:text-stone-400 mb-6">
+                  {currency === 'INR' ? 'Pay ₹999 now (₹846.61 + 18% GST) · Auto-renews monthly' : 'Pay $19.99 now · Auto-renews monthly'}
+                </p>
+
+                <div className="space-y-3 text-xs text-claude-text-light/85 dark:text-stone-300">
+                  <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>150</strong> standard chats / day</span></div>
+                  <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>2,000</strong> monthly standard chat units</span></div>
+                  <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>7,500</strong> monthly premium credits</span></div>
+                  <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>200</strong> complimentary Auto reasoning boosts</span></div>
+                  <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span>Vision Studio & Deep Research priority</span></div>
+                  <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>20</strong> saved autonomous agents</span></div>
+                  <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span>AIRA Builder metered access</span></div>
+                  <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>2</strong> concurrent inferences</span></div>
+                </div>
+              </div>
+
+              {currentPlan === 'pro' ? (
+                <button
+                  type="button"
+                  disabled
+                  className="mt-8 w-full py-2.5 px-4 rounded-xl text-xs font-semibold bg-stone-200 dark:bg-stone-800 text-stone-600 dark:text-stone-400 cursor-not-allowed border border-claude-border-light dark:border-white/5"
+                >
+                  Active Plan
+                </button>
+              ) : !checkoutAvailable ? (
+                <div className="mt-8 space-y-1.5">
+                  <button
+                    type="button"
+                    disabled
+                    className="w-full py-2.5 px-4 rounded-xl text-xs font-semibold bg-stone-200 dark:bg-stone-800 text-stone-600 dark:text-stone-400 cursor-not-allowed border border-claude-border-light dark:border-white/5"
+                  >
+                    Checkout Unavailable
+                  </button>
+                  <p className="text-[10px] text-center text-claude-muted-light dark:text-stone-500">
+                    Online checkout currently offline · Entitlements operational for active accounts
+                  </p>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedPlanTier('pro');
+                    setUiStage('checkout');
+                  }}
+                  className="mt-8 w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-claude-terracotta hover:bg-claude-terracotta-hover text-white transition-colors motion-reduce:transition-none shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-claude-terracotta active:scale-[0.99]"
+                >
+                  Get Pro
+                </button>
+              )}
+            </div>
           </div>
         )}
 
-        {/* Payment Gateway Selector & Customer Phone for INR — checkout stage only */}
-        {uiStage === 'checkout' && currency === 'INR' && (
-          <div className="px-4 sm:px-6 md:px-8 pt-3 pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 text-xs">
-            <div className="flex items-center gap-2">
-              <span className="text-claude-muted-light dark:text-stone-400">Payment method:</span>
-              <div className="inline-flex items-center bg-claude-surface2-light dark:bg-stone-950/80 p-0.5 rounded-lg border border-claude-border-light dark:border-white/10">
-                <button
-                  type="button"
-                  disabled={isCheckoutBusy}
-                  onClick={() => setGateway('razorpay')}
-                  aria-pressed={gateway === 'razorpay'}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors ${gateway === 'razorpay' ? 'bg-claude-terracotta text-white shadow-sm' : 'text-claude-muted-light dark:text-stone-400 hover:text-claude-text-light dark:hover:text-white'} ${isCheckoutBusy ? 'opacity-50 cursor-not-allowed' : ''}`}
-                >
-                  Razorpay
-                </button>
-                <button
-                  type="button"
-                  disabled={isCheckoutBusy}
-                  onClick={() => setGateway('cashfree')}
-                  aria-pressed={gateway === 'cashfree'}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors ${gateway === 'cashfree' ? 'bg-claude-terracotta text-white shadow-sm' : 'text-claude-muted-light dark:text-stone-400 hover:text-claude-text-light dark:hover:text-white'} ${isCheckoutBusy ? 'opacity-50 cursor-not-allowed' : ''}`}
-                >
-                  Cashfree
-                </button>
+        {/* Stage B: Dedicated Secure Checkout Stage */}
+        {uiStage === 'checkout' && (
+          <div className="p-4 sm:p-6 md:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8">
+            {/* Left Column: Order Summary Card (5 cols) */}
+            <div className="lg:col-span-5 space-y-4">
+              <div className="rounded-2xl p-5 border border-claude-border-light dark:border-white/10 bg-claude-surface2-light/60 dark:bg-stone-900/40 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="text-[10px] font-bold tracking-wider uppercase text-claude-accentInk dark:text-orange-400">Order Summary · Selected Plan</span>
+                    <h3 className="text-xl font-bold font-serif text-claude-text-light dark:text-white">
+                      {selectedPlanTier === 'pro' ? 'AIRA Pro' : 'AIRA Plus'}
+                    </h3>
+                  </div>
+                  <span className="text-xs px-2.5 py-1 rounded-full font-semibold bg-claude-terracotta/15 text-claude-accentInk dark:text-orange-300 border border-claude-terracotta/30">
+                    Monthly billing
+                  </span>
+                </div>
+
+                {/* Price Breakdown */}
+                <div className="py-3 border-y border-claude-border-light/60 dark:border-white/10 space-y-2 text-xs">
+                  <div className="flex justify-between text-claude-muted-light dark:text-stone-400">
+                    <span>Plan base price</span>
+                    <span className="font-mono text-claude-text-light dark:text-stone-300">
+                      {currency === 'INR' ? (selectedPlanTier === 'pro' ? '₹846.61' : '₹338.14') : (selectedPlanTier === 'pro' ? '$19.99' : '$7.99')}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-claude-muted-light dark:text-stone-400">
+                    <span>{currency === 'INR' ? 'Applicable GST (18%)' : 'Estimated Tax (LUT export)'}</span>
+                    <span className="font-mono text-claude-text-light dark:text-stone-300">
+                      {currency === 'INR' ? (selectedPlanTier === 'pro' ? '₹152.39' : '₹60.86') : '$0.00'}
+                    </span>
+                  </div>
+                  <div className="pt-2 border-t border-claude-border-light/40 dark:border-white/5 flex justify-between font-bold text-sm text-claude-text-light dark:text-white">
+                    <span>Total due today</span>
+                    <span className="font-mono text-claude-terracotta dark:text-orange-400 text-base">
+                      {currency === 'INR' ? (selectedPlanTier === 'pro' ? '₹999.00' : '₹399.00') : (selectedPlanTier === 'pro' ? '$19.99' : '$7.99')}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="text-[11px] text-claude-muted-light dark:text-stone-400 leading-relaxed bg-black/5 dark:bg-white/5 p-3 rounded-xl border border-claude-border-light/40 dark:border-white/5">
+                  First payment charged today. Unlocks {selectedPlanTier === 'pro' ? '7,500' : '3,000'} premium credits and full {selectedPlanTier === 'pro' ? 'Pro' : 'Plus'} entitlements immediately. Auto-renews monthly until cancelled in Settings.
+                </div>
+
+                {/* Key Plan Entitlements */}
+                <div className="space-y-2 text-xs text-claude-text-light/85 dark:text-stone-300 pt-1">
+                  <div className="font-semibold text-[11px] text-claude-muted-light dark:text-stone-400 uppercase tracking-wider">Plan Highlights</div>
+                  {selectedPlanTier === 'pro' ? (
+                    <>
+                      <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>150</strong> daily chats · <strong>2,000</strong> monthly chat units</span></div>
+                      <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>7,500</strong> monthly premium credits</span></div>
+                      <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>200</strong> complimentary reasoning boosts</span></div>
+                      <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span>Vision Studio & Deep Research priority</span></div>
+                      <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>20</strong> saved autonomous agents</span></div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>50</strong> daily chats · <strong>700</strong> monthly chat units</span></div>
+                      <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>3,000</strong> monthly premium credits</span></div>
+                      <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>50</strong> complimentary reasoning boosts</span></div>
+                      <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span>AIRA Vision (Understand, Generate, Edit)</span></div>
+                      <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>3</strong> saved autonomous agents</span></div>
+                    </>
+                  )}
+                </div>
               </div>
             </div>
 
-            {/* Mobile number collection required for Cashfree e-mandate */}
-            <div className="flex items-center gap-2">
-              <label htmlFor="cashfree-phone-input" className="text-claude-muted-light dark:text-stone-400 whitespace-nowrap">
-                {gateway === 'cashfree' ? 'Mobile for Mandate *:' : 'Mobile (optional):'}
-              </label>
-              <input
-                id="cashfree-phone-input"
-                type="tel"
-                disabled={isCheckoutBusy}
-                placeholder="10-digit mobile"
-                value={customerPhone}
-                onChange={(e) => {
-                  setCustomerPhone(e.target.value);
-                  if (phoneError) setPhoneError(null);
-                  if (checkoutState === 'DEFINITIVE_FAILURE') {
-                    setCheckoutState('IDLE');
-                    setCheckoutNotice(null);
-                  }
-                }}
-                aria-label="Mobile Number for Cashfree Mandate Notifications"
-                aria-invalid={!!phoneError}
-                aria-describedby={phoneError ? 'cashfree-phone-error' : undefined}
-                className={`w-full sm:w-44 bg-claude-surface-light dark:bg-claude-surface2-dark border rounded-xl px-3 py-1.5 sm:py-2 text-xs text-claude-text-light dark:text-white placeholder-stone-400 dark:placeholder-stone-500 focus:outline-none focus:ring-1 focus:ring-claude-terracotta ${phoneError ? 'border-red-500/60' : 'border-claude-border-light dark:border-white/15'} ${isCheckoutBusy ? 'opacity-50 cursor-not-allowed' : ''}`}
-                maxLength={14}
-              />
-            </div>
-          </div>
-        )}
-
-        {phoneError && (
-          <div className="px-4 sm:px-6 md:px-8 pt-1">
-            <p id="cashfree-phone-error" className="text-[11px] text-red-600 dark:text-red-400 font-medium">
-              {phoneError}
-            </p>
-          </div>
-        )}
-
-        {/* Indian GST Place of Supply & Optional B2B GSTIN — checkout stage only */}
-        {uiStage === 'checkout' && currency === 'INR' && (
-          <div className="px-4 sm:px-6 md:px-8 pt-2.5 sm:pt-3 space-y-2 text-xs">
-            <div className="rounded-xl border border-claude-border-light dark:border-white/10 bg-claude-surface2-light/70 dark:bg-stone-950/60 p-2.5 sm:p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
-              <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-1">
-                <label htmlFor="gst-billing-state" className="text-claude-text-light dark:text-stone-300 font-medium whitespace-nowrap">
-                  Billing state:
+            {/* Right Column: Payment & Billing Form (7 cols) */}
+            <div className="lg:col-span-7 space-y-4">
+              {/* Billing Country */}
+              <div>
+                <label htmlFor="pricing-billing-country" className="block text-xs font-medium text-claude-text-light dark:text-stone-300 mb-1.5">
+                  Billing Country / Region
                 </label>
                 <select
-                  id="gst-billing-state"
+                  id="pricing-billing-country"
                   disabled={isCheckoutBusy}
-                  value={billingStateCode}
+                  value={billingCountry}
                   onChange={(e) => {
-                    setBillingStateCode(e.target.value);
-                    if (billingStateError) setBillingStateError(null);
-                    if (checkoutState === 'DEFINITIVE_FAILURE') {
-                      setCheckoutState('IDLE');
-                      setCheckoutNotice(null);
+                    userTouchedCurrencyRef.current = true;
+                    const nextCode = e.target.value.toUpperCase();
+                    if ((nextCode === 'IN') !== (billingCountry === 'IN')) {
+                      setBillingStateCode('');
+                    }
+                    setBillingCountry(nextCode);
+                    if (nextCode === 'IN') {
+                      setCurrency('INR');
+                    } else if (internationalUsdEnabled) {
+                      setCurrency('USD');
                     }
                   }}
-                  aria-required="true"
-                  aria-invalid={!!billingStateError}
-                  aria-describedby={billingStateError ? 'gst-billing-state-error' : undefined}
-                  className={`w-full sm:w-64 bg-claude-surface-light dark:bg-claude-surface2-dark border rounded-xl px-3 py-1.5 text-xs text-claude-text-light dark:text-white focus:outline-none focus:ring-1 focus:ring-claude-terracotta ${billingStateError ? 'border-red-500/60' : 'border-claude-border-light dark:border-white/15'} ${isCheckoutBusy ? 'opacity-50 cursor-not-allowed' : ''}`}
+                  className="w-full bg-claude-surface-light dark:bg-claude-surface2-dark border border-claude-border-light dark:border-white/15 rounded-xl px-3 py-2 text-xs text-claude-text-light dark:text-white focus:outline-none focus:ring-1 focus:ring-claude-terracotta"
                 >
-                  <option value="">Select State / Union Territory…</option>
-                  {gstJurisdictions.map((j) => (
-                    <option key={j.code} value={j.code}>
-                      {j.code} - {j.name}
+                  {countries.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.name} ({c.defaultCurrency})
                     </option>
                   ))}
                 </select>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowB2bGstFields((v) => !v)}
-                className="text-[11px] font-semibold text-claude-accentInk dark:text-orange-300 hover:underline text-left sm:text-right whitespace-nowrap"
-              >
-                {showB2bGstFields ? 'Hide B2B GSTIN Details' : 'Purchasing for a business? Add GSTIN (optional)'}
-              </button>
-            </div>
 
-            {billingStateError && (
-              <p id="gst-billing-state-error" className="text-[11px] text-red-600 dark:text-red-400 font-medium">
-                {billingStateError}
-              </p>
-            )}
-
-            {showB2bGstFields && (
-              <div className="rounded-xl border border-claude-border-light dark:border-white/10 bg-claude-surface2-light/70 dark:bg-stone-950/60 p-3 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div>
-                  <label htmlFor="gst-b2b-name" className="block text-[11px] text-claude-muted-light dark:text-stone-400 mb-1">
-                    Business / Legal Name
+              {/* Payment Method Selector */}
+              {currency === 'INR' ? (
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-claude-text-light dark:text-stone-300">
+                    Payment Method
                   </label>
-                  <input
-                    id="gst-b2b-name"
-                    type="text"
-                    disabled={isCheckoutBusy}
-                    placeholder="Registered company or full name"
-                    value={billingLegalName}
-                    onChange={(e) => setBillingLegalName(e.target.value)}
-                    className="w-full bg-claude-surface-light dark:bg-claude-surface2-dark border border-claude-border-light dark:border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-claude-text-light dark:text-white placeholder-stone-400 dark:placeholder-stone-500 focus:outline-none focus:ring-1 focus:ring-claude-terracotta"
-                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={isCheckoutBusy}
+                      onClick={() => setGateway('cashfree')}
+                      aria-pressed={gateway === 'cashfree'}
+                      className={`p-3 rounded-xl border text-left transition-colors flex flex-col justify-between ${
+                        gateway === 'cashfree'
+                          ? 'border-claude-terracotta bg-claude-terracotta/10 text-claude-text-light dark:text-white ring-1 ring-claude-terracotta'
+                          : 'border-claude-border-light dark:border-white/10 bg-claude-surface2-light/50 dark:bg-stone-900/30 text-claude-muted-light dark:text-stone-400 hover:text-claude-text-light dark:hover:text-white'
+                      }`}
+                    >
+                      <div className="font-semibold text-xs flex items-center justify-between">
+                        <span>UPI AutoPay</span>
+                        <span className="text-[10px] font-normal opacity-75">Cashfree</span>
+                      </div>
+                      <span className="text-[10px] mt-1 text-claude-muted-light dark:text-stone-400">Google Pay, PhonePe, Paytm</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isCheckoutBusy}
+                      onClick={() => setGateway('razorpay')}
+                      aria-pressed={gateway === 'razorpay'}
+                      className={`p-3 rounded-xl border text-left transition-colors flex flex-col justify-between ${
+                        gateway === 'razorpay'
+                          ? 'border-claude-terracotta bg-claude-terracotta/10 text-claude-text-light dark:text-white ring-1 ring-claude-terracotta'
+                          : 'border-claude-border-light dark:border-white/10 bg-claude-surface2-light/50 dark:bg-stone-900/30 text-claude-muted-light dark:text-stone-400 hover:text-claude-text-light dark:hover:text-white'
+                      }`}
+                    >
+                      <div className="font-semibold text-xs flex items-center justify-between">
+                        <span>Cards</span>
+                        <span className="text-[10px] font-normal opacity-75">Razorpay</span>
+                      </div>
+                      <span className="text-[10px] mt-1 text-claude-muted-light dark:text-stone-400">Visa, Mastercard, RuPay</span>
+                    </button>
+                  </div>
                 </div>
+              ) : (
+                <div className="p-3.5 rounded-xl border border-claude-border-light dark:border-white/10 bg-claude-surface2-light/70 dark:bg-stone-950/60 flex items-center gap-3">
+                  <CreditCard className="w-5 h-5 text-claude-accentInk shrink-0" />
+                  <div>
+                    <div className="font-semibold text-xs text-claude-text-light dark:text-white">Credit or Debit Card</div>
+                    <div className="text-[11px] text-claude-muted-light dark:text-stone-400">Global Card Checkout (Visa, Mastercard, American Express) · Billed in USD</div>
+                  </div>
+                </div>
+              )}
+
+              {/* Mobile Phone for Cashfree */}
+              {currency === 'INR' && gateway === 'cashfree' && (
                 <div>
-                  <label htmlFor="gst-b2b-gstin" className="block text-[11px] text-claude-muted-light dark:text-stone-400 mb-1">
-                    15-Char GSTIN (Optional)
+                  <label htmlFor="cashfree-phone-input" className="block text-xs font-medium text-claude-text-light dark:text-stone-300 mb-1">
+                    Mobile Number for Mandate Notification <span className="text-claude-terracotta">*</span>
                   </label>
                   <input
-                    id="gst-b2b-gstin"
-                    type="text"
-                    maxLength={15}
+                    id="cashfree-phone-input"
+                    type="tel"
                     disabled={isCheckoutBusy}
-                    placeholder="e.g. 27AABCU9603R1ZM"
-                    value={billingGstin}
-                    aria-invalid={!!billingGstinError}
-                    aria-describedby={billingGstinError ? 'gst-b2b-gstin-error' : undefined}
+                    placeholder="10-digit mobile (e.g. 9876543210)"
+                    value={customerPhone}
                     onChange={(e) => {
-                      const val = e.target.value.toUpperCase();
-                      setBillingGstin(val);
-                      if (billingGstinError) setBillingGstinError(null);
-                      if (val.length >= 2 && /^[0-9]{2}/.test(val) && val.slice(0, 2) !== '25') {
-                        const match = gstJurisdictions.find((j) => j.code === val.slice(0, 2));
-                        if (match) setBillingStateCode(match.code);
+                      setCustomerPhone(e.target.value);
+                      if (phoneError) setPhoneError(null);
+                      if (checkoutState === 'DEFINITIVE_FAILURE') {
+                        setCheckoutState('IDLE');
+                        setCheckoutNotice(null);
                       }
                     }}
-                    className={`w-full bg-claude-surface-light dark:bg-claude-surface2-dark border rounded-lg px-2.5 py-1.5 text-xs font-mono text-claude-text-light dark:text-white placeholder-stone-400 dark:placeholder-stone-500 focus:outline-none focus:ring-1 focus:ring-claude-terracotta ${billingGstinError ? 'border-red-500/60' : 'border-claude-border-light dark:border-white/15'}`}
+                    aria-label="Mobile Number for Cashfree Mandate Notifications"
+                    aria-invalid={!!phoneError}
+                    aria-describedby={phoneError ? 'cashfree-phone-error' : undefined}
+                    className={`w-full bg-claude-surface-light dark:bg-claude-surface2-dark border rounded-xl px-3 py-2 text-xs text-claude-text-light dark:text-white placeholder-stone-400 dark:placeholder-stone-500 focus:outline-none focus:ring-1 focus:ring-claude-terracotta ${phoneError ? 'border-red-500/60' : 'border-claude-border-light dark:border-white/15'}`}
+                    maxLength={14}
                   />
-                  {billingGstinError && (
-                    <p id="gst-b2b-gstin-error" className="text-[10px] text-red-600 dark:text-red-400 mt-1">{billingGstinError}</p>
+                  {phoneError && (
+                    <p id="cashfree-phone-error" className="text-[11px] text-red-600 dark:text-red-400 font-medium mt-1">
+                      {phoneError}
+                    </p>
                   )}
                 </div>
-                <div>
-                  <label htmlFor="gst-b2b-address" className="block text-[11px] text-claude-muted-light dark:text-stone-400 mb-1">
-                    Billing Address (Optional)
-                  </label>
-                  <input
-                    id="gst-b2b-address"
-                    type="text"
-                    disabled={isCheckoutBusy}
-                    placeholder="Street, City, PIN"
-                    value={billingAddress}
-                    onChange={(e) => setBillingAddress(e.target.value)}
-                    className="w-full bg-claude-surface-light dark:bg-claude-surface2-dark border border-claude-border-light dark:border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-claude-text-light dark:text-white placeholder-stone-400 dark:placeholder-stone-500 focus:outline-none focus:ring-1 focus:ring-claude-terracotta"
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Pricing Cards — Stage A: Back button + plan cards. Stage B: plan cards + billing fields above */}
-        {uiStage === 'checkout' && (
-          <div className="px-4 sm:px-6 md:px-8 pt-2 flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                setUiStage('plan_selection');
-                setSelectedPlanTier(null);
-              }}
-              className="flex items-center gap-1.5 text-xs text-claude-muted-light dark:text-stone-400 hover:text-claude-text-light dark:hover:text-white transition-colors"
-              aria-label="Back to plan selection"
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
-              Back to plans
-            </button>
-            {selectedPlanTier && (
-              <span className="text-[11px] text-claude-muted-light dark:text-stone-400">
-                Selected: <strong className="text-claude-text-light dark:text-white">{selectedPlanTier === 'plus' ? 'AIRA Plus' : 'AIRA Pro'}</strong>
-              </span>
-            )}
-          </div>
-        )}
-
-        {uiStage === 'checkout' && <div className="px-4 sm:px-6 md:px-8 pt-2">
-          {activeSubSummary?.cancelAtPeriodEnd && (currentPlan === 'plus' || currentPlan === 'pro') && (
-            <div className="mb-3 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-950 dark:text-amber-100 space-y-1">
-              <div className="font-bold text-claude-text-light dark:text-white flex flex-wrap items-center gap-2">
-                <span>
-                  {currentPlan === 'pro' ? 'AIRA Pro' : 'AIRA Plus'} — Active until{' '}
-                  {activeSubSummary.currentPeriodEnd
-                    ? new Date(activeSubSummary.currentPeriodEnd).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium' })
-                    : 'period end'}
-                </span>
-                <span className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/30 text-[10px] font-semibold text-amber-900 dark:text-amber-200">
-                  {activeSubSummary.cancellationPending ? 'Cancellation Pending Confirmation' : 'Automatic renewal: Cancelled'}
-                </span>
-              </div>
-              <p className="text-[11px] text-amber-900/90 dark:text-amber-200/90">
-                {activeSubSummary.cancellationPending
-                  ? 'Cancellation request is pending gateway confirmation. Paid plan features and credits remain active.'
-                  : 'No further recurring payments will be charged for this subscription. Paid plan features and remaining credits remain active through the paid billing period.'}
-              </p>
-            </div>
-          )}
-          <div className="rounded-xl border border-claude-border-light dark:border-white/10 bg-claude-surface2-light/70 dark:bg-stone-950/60 px-3.5 py-2 text-[11px] text-claude-text-light/85 dark:text-stone-300 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2">
-            <div>
-              {currency === 'INR' ? (
-                <>
-                  <strong className="text-claude-text-light dark:text-white">Immediate Activation ({gateway === 'cashfree' ? 'Cashfree UPI AutoPay / Card' : 'Razorpay'}):</strong>{' '}
-                  Full Cycle 1 payment (Plus ₹399 or Pro ₹999, GST inclusive) unlocks paid access, credits, and your invoice immediately upon confirmation.
-                </>
-              ) : (
-                <>
-                  <strong className="text-claude-text-light dark:text-white">Immediate Activation:</strong>{' '}
-                  Full Cycle 1 payment ($7.99 Plus / $19.99 Pro) charges today with immediate plan & credit unlock.
-                </>
               )}
-            </div>
-            <span className="hidden sm:inline text-claude-muted-light dark:text-stone-400 whitespace-nowrap shrink-0">
-              Monthly auto-debits follow card / mandate rules · Cancel anytime
-            </span>
-          </div>
-        </div>}
 
-        {/* Pricing Cards Grid */}
-        <div className="p-4 sm:p-6 md:p-8 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-          {/* FREE */}
-          <div className={`rounded-2xl p-6 border flex flex-col justify-between ${currentPlan === 'free' ? 'bg-claude-surface2-light/90 dark:bg-stone-900/60 border-claude-terracotta/50' : 'bg-claude-surface2-light/50 dark:bg-stone-900/30 border-claude-border-light dark:border-white/10'}`}>
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-bold text-claude-text-light dark:text-white">AIRA Free</h3>
-                {currentPlan === 'free' && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-claude-surface-light dark:bg-stone-800 text-claude-text-light dark:text-stone-300 border border-claude-border-light dark:border-white/10">Current Plan</span>
-                )}
-              </div>
-              <div className="text-3xl font-bold font-serif mb-1 text-claude-text-light dark:text-white">
-                {currency === 'INR' ? '₹0' : '$0'}
-                <span className="text-xs font-sans text-claude-muted-light dark:text-stone-400 font-normal"> / month</span>
-              </div>
-              <p className="text-xs text-claude-muted-light dark:text-stone-400 mb-6">Essential intelligence for everyday exploration</p>
+              {/* Billing State for INR */}
+              {currency === 'INR' && (
+                <div>
+                  <label htmlFor="gst-billing-state" className="block text-xs font-medium text-claude-text-light dark:text-stone-300 mb-1">
+                    Billing State / Union Territory <span className="text-claude-terracotta">*</span>
+                  </label>
+                  <select
+                    id="gst-billing-state"
+                    disabled={isCheckoutBusy}
+                    value={billingStateCode}
+                    onChange={(e) => {
+                      setBillingStateCode(e.target.value);
+                      if (billingStateError) setBillingStateError(null);
+                      if (checkoutState === 'DEFINITIVE_FAILURE') {
+                        setCheckoutState('IDLE');
+                        setCheckoutNotice(null);
+                      }
+                    }}
+                    aria-required="true"
+                    aria-invalid={!!billingStateError}
+                    aria-describedby={billingStateError ? 'gst-billing-state-error' : undefined}
+                    className={`w-full bg-claude-surface-light dark:bg-claude-surface2-dark border rounded-xl px-3 py-2 text-xs text-claude-text-light dark:text-white focus:outline-none focus:ring-1 focus:ring-claude-terracotta ${billingStateError ? 'border-red-500/60' : 'border-claude-border-light dark:border-white/15'}`}
+                  >
+                    <option value="">Select State / Union Territory…</option>
+                    {gstJurisdictions.map((j) => (
+                      <option key={j.code} value={j.code}>
+                        {j.code} - {j.name}
+                      </option>
+                    ))}
+                  </select>
+                  {billingStateError && (
+                    <p id="gst-billing-state-error" className="text-[11px] text-red-600 dark:text-red-400 font-medium mt-1">
+                      {billingStateError}
+                    </p>
+                  )}
+                </div>
+              )}
 
-              <div className="space-y-3 text-xs text-claude-text-light/85 dark:text-stone-300">
-                <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>15</strong> standard chats / day</span></div>
-                <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>150</strong> monthly standard chat units</span></div>
-                <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>100</strong> monthly premium credits</span></div>
-                <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>5</strong> complimentary Auto reasoning boosts</span></div>
-                <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span>Fast & Auto general models included</span></div>
-                <div className="flex items-center gap-2 text-claude-muted-light dark:text-stone-500"><X className="w-4 h-4 shrink-0" /><span>Builder sandbox not included</span></div>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              disabled
-              className="mt-8 w-full py-2.5 px-4 rounded-xl bg-stone-200 dark:bg-stone-800 text-stone-600 dark:text-stone-400 text-xs font-semibold cursor-not-allowed"
-            >
-              {currentPlan === 'free' ? 'Active Plan' : 'Free Tier'}
-            </button>
-          </div>
-
-          {/* PLUS */}
-          <div className="relative rounded-2xl p-6 border border-claude-terracotta/50 bg-gradient-to-b from-claude-terracotta/10 to-claude-surface-light dark:to-transparent flex flex-col justify-between shadow-lg">
-            <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-claude-terracotta text-white text-xs font-semibold shadow-sm">
-              Popular value
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-bold text-claude-text-light dark:text-white">AIRA Plus</h3>
-                {currentPlan === 'plus' && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-claude-terracotta/15 text-claude-accentInk dark:text-orange-300 border border-claude-terracotta/30">Active</span>
-                )}
-              </div>
-              <div className="text-3xl font-bold font-serif mb-1 text-claude-text-light dark:text-white">
-                {currency === 'INR' ? '₹399' : '$7.99'}
-                <span className="text-xs font-sans text-claude-muted-light dark:text-stone-400 font-normal"> / month</span>
-              </div>
-              <p className="text-[11px] text-claude-muted-light dark:text-stone-400 mb-6">
-                {currency === 'INR' ? 'Pay ₹399 now (₹338.14 + 18% GST) · Auto-renews monthly' : 'Pay $7.99 now · Auto-renews monthly'}
-              </p>
-
-              <div className="space-y-3 text-xs text-claude-text-light/85 dark:text-stone-300">
-                <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>50</strong> standard chats / day</span></div>
-                <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>700</strong> monthly standard chat units</span></div>
-                <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>3,000</strong> monthly premium credits</span></div>
-                <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>50</strong> complimentary Auto reasoning boosts</span></div>
-                <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span>AIRA Vision (Understand, Generate, Edit)</span></div>
-                <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>3</strong> saved autonomous agents</span></div>
-                <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span>Builder sandbox limited trial</span></div>
-              </div>
-            </div>
-
-            {currentPlan === 'plus' ? (
-              <button
-                type="button"
-                disabled
-                className="mt-8 w-full py-2.5 px-4 rounded-xl text-xs font-semibold bg-stone-200 dark:bg-stone-800 text-stone-600 dark:text-stone-400 cursor-not-allowed border border-claude-border-light dark:border-white/5"
-              >
-                Active Plan
-              </button>
-            ) : !checkoutAvailable ? (
-              <div className="mt-8 space-y-1.5">
+              {/* Optional Business Details Toggle */}
+              <div className="pt-1">
                 <button
                   type="button"
-                  disabled
-                  className="w-full py-2.5 px-4 rounded-xl text-xs font-semibold bg-stone-200 dark:bg-stone-800 text-stone-600 dark:text-stone-400 cursor-not-allowed border border-claude-border-light dark:border-white/5"
+                  onClick={() => {
+                    const next = !showB2bGstFields;
+                    setShowB2bGstFields(next);
+                    setBillingAccountType(next ? 'business' : 'individual');
+                  }}
+                  className="text-xs font-semibold text-claude-accentInk dark:text-orange-300 hover:underline inline-flex items-center gap-1"
                 >
-                  Checkout Unavailable
+                  <span>{showB2bGstFields ? 'Hide business details' : currency === 'INR' ? 'Purchasing for a business? Add GSTIN (optional)' : 'Purchasing for a business? Add company & Tax ID (optional)'}</span>
                 </button>
-                <p className="text-[10px] text-center text-claude-muted-light dark:text-stone-500">
-                  Online checkout currently offline · Entitlements operational for active accounts
-                </p>
               </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  if (uiStage === 'plan_selection') {
-                    setSelectedPlanTier('plus');
-                    setUiStage('checkout');
-                  } else {
-                    handleSubscribe('plus');
-                  }
-                }}
-                disabled={loadingPlan !== null}
-                className="mt-8 w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-claude-terracotta hover:bg-claude-terracotta-hover text-white transition-colors motion-reduce:transition-none shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-claude-terracotta active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {activePlanTier === 'plus' && isCheckoutBusy
-                  ? 'Initiating Checkout…'
-                  : uiStage === 'plan_selection'
-                  ? (currentPlan === 'pro' ? 'Select Plus' : 'Get Plus')
-                  : (currentPlan === 'pro' ? 'Downgrade to Plus' : 'Upgrade to Plus')}
-              </button>
-            )}
-          </div>
 
-          {/* PRO */}
-          <div className="rounded-2xl p-6 border border-claude-border-light dark:border-white/10 bg-claude-surface2-light/50 dark:bg-stone-900/30 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-bold text-claude-text-light dark:text-white">AIRA Pro</h3>
-                {currentPlan === 'pro' && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-claude-surface-light dark:bg-stone-800 text-claude-text-light dark:text-stone-300 border border-claude-border-light dark:border-white/10">Active</span>
-                )}
-              </div>
-              <div className="text-3xl font-bold font-serif mb-1 text-claude-text-light dark:text-white">
-                {currency === 'INR' ? '₹999' : '$19.99'}
-                <span className="text-xs font-sans text-claude-muted-light dark:text-stone-400 font-normal"> / month</span>
-              </div>
-              <p className="text-[11px] text-claude-muted-light dark:text-stone-400 mb-6">
-                {currency === 'INR' ? 'Pay ₹999 now (₹846.61 + 18% GST) · Auto-renews monthly' : 'Pay $19.99 now · Auto-renews monthly'}
-              </p>
+              {showB2bGstFields && (
+                <div className="p-3.5 rounded-xl border border-claude-border-light dark:border-white/10 bg-claude-surface2-light/50 dark:bg-stone-950/60 space-y-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label htmlFor={currency === 'INR' ? 'gst-b2b-name' : 'global-b2b-name'} className="block text-[11px] text-claude-muted-light dark:text-stone-400 mb-1">
+                        Company / Legal Name
+                      </label>
+                      <input
+                        id={currency === 'INR' ? 'gst-b2b-name' : 'global-b2b-name'}
+                        type="text"
+                        disabled={isCheckoutBusy}
+                        placeholder="Registered business name"
+                        value={billingLegalName}
+                        onChange={(e) => setBillingLegalName(e.target.value)}
+                        className="w-full bg-claude-surface-light dark:bg-claude-surface2-dark border border-claude-border-light dark:border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-claude-text-light dark:text-white placeholder-stone-400 focus:outline-none focus:ring-1 focus:ring-claude-terracotta"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor={currency === 'INR' ? 'gst-b2b-gstin' : 'global-b2b-taxid'} className="block text-[11px] text-claude-muted-light dark:text-stone-400 mb-1">
+                        {currency === 'INR' ? '15-Char GSTIN (Optional)' : billingCountry === 'GB' ? 'VAT number (Optional)' : billingCountry === 'US' ? 'EIN or Tax ID (Optional)' : 'Tax ID (Optional)'}
+                      </label>
+                      <input
+                        id={currency === 'INR' ? 'gst-b2b-gstin' : 'global-b2b-taxid'}
+                        type="text"
+                        maxLength={currency === 'INR' ? 15 : 64}
+                        disabled={isCheckoutBusy}
+                        placeholder={currency === 'INR' ? 'e.g. 27AABCU9603R1ZM' : 'e.g. GB123456789 or EIN-88-9911223'}
+                        value={currency === 'INR' ? billingGstin : billingTaxId}
+                        onChange={(e) => {
+                          const val = e.target.value.toUpperCase();
+                          if (currency === 'INR') {
+                            setBillingGstin(val);
+                            if (billingGstinError) setBillingGstinError(null);
+                            if (val.length >= 2 && /^[0-9]{2}/.test(val) && val.slice(0, 2) !== '25') {
+                              const match = gstJurisdictions.find((j) => j.code === val.slice(0, 2));
+                              if (match) setBillingStateCode(match.code);
+                            }
+                          } else {
+                            setBillingTaxId(val);
+                          }
+                        }}
+                        className={`w-full bg-claude-surface-light dark:bg-claude-surface2-dark border rounded-lg px-2.5 py-1.5 text-xs font-mono text-claude-text-light dark:text-white placeholder-stone-400 focus:outline-none focus:ring-1 focus:ring-claude-terracotta ${currency === 'INR' && billingGstinError ? 'border-red-500/60' : 'border-claude-border-light dark:border-white/15'}`}
+                      />
+                      {currency === 'INR' && billingGstinError && (
+                        <p id="gst-b2b-gstin-error" className="text-[10px] text-red-600 dark:text-red-400 mt-1">{billingGstinError}</p>
+                      )}
+                    </div>
+                  </div>
+                  <div>
+                    <label htmlFor={currency === 'INR' ? 'gst-b2b-address' : 'global-b2b-address'} className="block text-[11px] text-claude-muted-light dark:text-stone-400 mb-1">
+                      Billing Address (Optional)
+                    </label>
+                    <input
+                      id={currency === 'INR' ? 'gst-b2b-address' : 'global-b2b-address'}
+                      type="text"
+                      disabled={isCheckoutBusy}
+                      placeholder="Street, City, Postal Code"
+                      value={billingAddress}
+                      onChange={(e) => setBillingAddress(e.target.value)}
+                      className="w-full bg-claude-surface-light dark:bg-claude-surface2-dark border border-claude-border-light dark:border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-claude-text-light dark:text-white placeholder-stone-400 focus:outline-none focus:ring-1 focus:ring-claude-terracotta"
+                    />
+                  </div>
+                </div>
+              )}
 
-              <div className="space-y-3 text-xs text-claude-text-light/85 dark:text-stone-300">
-                <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>150</strong> standard chats / day</span></div>
-                <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>2,000</strong> monthly standard chat units</span></div>
-                <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>7,500</strong> monthly premium credits</span></div>
-                <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>200</strong> complimentary Auto reasoning boosts</span></div>
-                <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span>Vision Studio & Deep Research priority</span></div>
-                <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>20</strong> saved autonomous agents</span></div>
-                <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span>AIRA Builder metered access</span></div>
-                <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span><strong>2</strong> concurrent inferences</span></div>
-              </div>
-            </div>
+              {/* Active Subscription Cancellation Notice */}
+              {activeSubSummary?.cancelAtPeriodEnd && (currentPlan === 'plus' || currentPlan === 'pro') && (
+                <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-950 dark:text-amber-100 space-y-1">
+                  <div className="font-bold flex items-center gap-2">
+                    <span>
+                      {currentPlan === 'pro' ? 'AIRA Pro' : 'AIRA Plus'} — Active until{' '}
+                      {activeSubSummary.currentPeriodEnd
+                        ? new Date(activeSubSummary.currentPeriodEnd).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium' })
+                        : 'period end'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-amber-900/90 dark:text-amber-200/90">
+                    Upgrading replaces your current plan immediately with fresh credits unlocked.
+                  </p>
+                </div>
+              )}
 
-            {currentPlan === 'pro' ? (
-              <button
-                type="button"
-                disabled
-                className="mt-8 w-full py-2.5 px-4 rounded-xl text-xs font-semibold bg-stone-200 dark:bg-stone-800 text-stone-600 dark:text-stone-400 cursor-not-allowed border border-claude-border-light dark:border-white/5"
-              >
-                Active Plan
-              </button>
-            ) : !checkoutAvailable ? (
-              <div className="mt-8 space-y-1.5">
+              {/* Primary Submit Button */}
+              <div className="pt-2">
                 <button
                   type="button"
-                  disabled
-                  className="w-full py-2.5 px-4 rounded-xl text-xs font-semibold bg-stone-200 dark:bg-stone-800 text-stone-600 dark:text-stone-400 cursor-not-allowed border border-claude-border-light dark:border-white/5"
+                  id="pricing-checkout-submit"
+                  onClick={() => handleSubscribe(selectedPlanTier || 'plus')}
+                  disabled={loadingPlan !== null || isCheckoutBusy}
+                  className="w-full py-3 px-4 rounded-xl text-sm font-bold bg-claude-terracotta hover:bg-claude-terracotta-hover text-white transition-colors motion-reduce:transition-none shadow-md flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-claude-terracotta active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Checkout Unavailable
+                  <Lock className="w-4 h-4 shrink-0" />
+                  <span>
+                    {isCheckoutBusy
+                      ? 'Initiating Checkout…'
+                      : selectedPlanTier === 'pro'
+                        ? (currency === 'INR' ? 'Upgrade to Pro — ₹999/mo' : 'Upgrade to Pro — $19.99/mo')
+                        : (currency === 'INR' ? 'Upgrade to Plus — ₹399/mo' : 'Upgrade to Plus — $7.99/mo')}
+                  </span>
                 </button>
-                <p className="text-[10px] text-center text-claude-muted-light dark:text-stone-500">
-                  Online checkout currently offline · Entitlements operational for active accounts
+                <p className="text-[11px] text-center text-claude-muted-light dark:text-stone-400 mt-2">
+                  First payment charged today. Renews monthly until cancelled in Settings.
                 </p>
               </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  if (uiStage === 'plan_selection') {
-                    setSelectedPlanTier('pro');
-                    setUiStage('checkout');
-                  } else {
-                    handleSubscribe('pro');
-                  }
-                }}
-                disabled={loadingPlan !== null}
-                className="mt-8 w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-claude-terracotta hover:bg-claude-terracotta-hover text-white transition-colors motion-reduce:transition-none shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-claude-terracotta active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {activePlanTier === 'pro' && isCheckoutBusy
-                  ? 'Initiating Checkout…'
-                  : uiStage === 'plan_selection'
-                  ? 'Get Pro'
-                  : 'Upgrade to Pro'}
-              </button>
-            )}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Footer info */}
         <div className="p-4 sm:p-6 md:p-8 bg-claude-surface2-light dark:bg-stone-950/60 border-t border-claude-border-light dark:border-white/10 flex flex-col md:flex-row items-center justify-between text-xs text-claude-muted-light dark:text-stone-400 gap-3 sm:gap-4">
