@@ -2067,7 +2067,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                   </span>
                 </button>
                 <p className="text-[11px] text-center text-claude-muted-light dark:text-stone-400 mt-2">
-                  First payment charged today. Renews monthly until cancelled in Settings.
+                  Immediate Activation · First payment charged today. Renews monthly until cancelled in Settings.
                 </p>
               </div>
             </div>

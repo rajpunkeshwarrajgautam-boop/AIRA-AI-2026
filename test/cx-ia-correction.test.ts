@@ -243,4 +243,25 @@ describe('CX & Information Architecture Correction Regression Suite (Owner Visua
       assert.match(html, /Edit billing information|Save billing information/);
     });
   });
+
+  // -------------------------------------------------------------------------
+  // Finding 9: Frontend Contract Disclosures & Immediate Activation Verification
+  // -------------------------------------------------------------------------
+  describe('Finding 9: Frontend Contract Disclosures & Immediate Activation', () => {
+    it('verifies PricingModal contains Immediate Activation and printable invoice CTA contracts', async () => {
+      const fs = await import('node:fs');
+      const path = await import('node:path');
+      const rootDir = process.cwd();
+      const pricingSrc = fs.readFileSync(path.join(rootDir, 'src/components/PricingModal.tsx'), 'utf8');
+
+      assert.ok(!pricingSrc.includes('nominal ₹1 mandate verification today'), 'Obsolete ₹1 T+1 notice must be removed');
+      assert.ok(pricingSrc.includes('Immediate Activation'), 'PricingModal must disclose immediate Cycle 1 activation');
+      assert.ok(pricingSrc.includes('cashfree.subscriptionsCheckout('), 'Cashfree SDK subscriptionsCheckout must remain intact');
+      assert.ok(pricingSrc.includes("redirectTarget: '_self'"), 'Cashfree redirectTarget _self must remain intact');
+      assert.ok(
+        pricingSrc.includes('View / Print A4 Invoice') || pricingSrc.includes('Download GST Invoice'),
+        'PricingModal confirmation banner must provide printable A4 GST invoice CTA'
+      );
+    });
+  });
 });
