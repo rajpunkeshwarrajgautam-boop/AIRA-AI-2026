@@ -595,7 +595,7 @@ describe('Cashfree & Razorpay Recurring Subscriptions, Webhook Security & GST In
       assert.ok(audit);
     });
 
-    it('handles cancellation state machine: records CANCELLATION_REQUESTED then CANCELLATION_CONFIRMED on webhook', async () => {
+    it('handles cancellation state machine: records CANCELLATION_PENDING then CANCELLATION_CONFIRMED on webhook', async () => {
       const { dbClient, tables } = createMockDb();
       const service = new PaymentGatewayService();
       service.setDbClient(dbClient);
@@ -632,7 +632,7 @@ describe('Cashfree & Razorpay Recurring Subscriptions, Webhook Security & GST In
         updated_at: now
       });
 
-      // 1. Principal initiates cancellation -> CANCELLATION_REQUESTED
+      // 1. Principal initiates cancellation -> CANCELLATION_PENDING
       const res = await service.cancelSubscription(principalId);
       assert.equal(res.success, true);
       assert.equal(res.gatewayCancelled, true);
@@ -640,7 +640,7 @@ describe('Cashfree & Razorpay Recurring Subscriptions, Webhook Security & GST In
       const requestedSub = tables.subscriptions.find(s => s.id === 'pur_sub_cancel_flow_01');
       assert.equal(requestedSub.cancel_at_period_end, true);
       const requestedMeta = JSON.parse(requestedSub.metadata);
-      assert.equal(requestedMeta.cancellation_status, 'CANCELLATION_REQUESTED');
+      assert.equal(requestedMeta.cancellation_status, 'CANCELLATION_PENDING');
 
       // 2. Gateway delivers subscription.cancelled webhook -> CANCELLATION_CONFIRMED & status: 'cancelled'
       const cancelWebhookPayload = {
