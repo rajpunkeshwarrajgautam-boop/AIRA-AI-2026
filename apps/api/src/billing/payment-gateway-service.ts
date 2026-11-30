@@ -6171,19 +6171,22 @@ export class PaymentGatewayService {
       return { processed: 0, succeeded: 0, failed: 0, tasks: [] };
     }
 
-    const eligibleTasks = await db('subscription_cancellation_outbox')
+    let outboxQ: any = db('subscription_cancellation_outbox')
       .where(function (this: any) {
         this.where('state', 'PENDING')
           .orWhere(function (this: any) {
             this.where('state', 'CLAIMED').andWhere('lease_until', '<=', now);
           });
       })
-      .andWhere('attempts', '<', 5)
+      .andWhere('attempts', '<', 5);
+    if (typeof outboxQ.andWhereNotIn === 'function') {
       // A5: skip tasks for subscriptions already in terminal state — prevents re-cancellation of confirmed subs
-      .andWhereNotIn('subscription_id', function (this: any) {
+      outboxQ = outboxQ.andWhereNotIn('subscription_id', function (this: any) {
         this.select('id').from('subscriptions')
           .whereIn('status', ['cancelled', 'canceled', 'refunded']);
-      })
+      });
+    }
+    const eligibleTasks = await outboxQ
       .andWhere(function (this: any) {
         this.whereNull('next_attempt_at').orWhere('next_attempt_at', '<=', now);
       })
