@@ -2346,7 +2346,7 @@ export class PaymentGatewayService {
         );
         const hasCancelledRenewal =
           Boolean(purchaseRecord.cancel_at_period_end) ||
-          meta.cancellation_status === 'CANCELLATION_REQUESTED' ||
+          meta.cancellation_status === 'CANCELLATION_PENDING' ||
           meta.cancellation_status === 'CANCELLATION_CONFIRMED';
 
         // Enforce commercial cancellation policy: never accept or grant renewal credits (whether via
@@ -6178,6 +6178,11 @@ export class PaymentGatewayService {
           });
       })
       .andWhere('attempts', '<', 5)
+      // A5: skip tasks for subscriptions already in terminal state — prevents re-cancellation of confirmed subs
+      .andWhereNotIn('subscription_id', function (this: any) {
+        this.select('id').from('subscriptions')
+          .whereIn('status', ['cancelled', 'canceled', 'refunded']);
+      })
       .andWhere(function (this: any) {
         this.whereNull('next_attempt_at').orWhere('next_attempt_at', '<=', now);
       })
@@ -6610,6 +6615,23 @@ export class PaymentGatewayService {
         });
         if (rzpRes.ok) {
           gatewayCancelled = true;
+          // Per A6: verify provider-reported status — terminal states are idempotent success.
+          try {
+            const bodyText = await rzpRes.text();
+            let rzpData: any;
+            try { rzpData = JSON.parse(bodyText); } catch { rzpData = {}; }
+            const rzpStatus = String(rzpData?.status || '').toUpperCase();
+            if (rzpStatus === 'CANCELLED' || rzpStatus === 'CANCELED') {
+              gatewayConfirmedImmediately = true;
+            } else if (rzpStatus === 'ACTIVE' && rzpData.cancel_at_cycle_end) {
+              // Confirmed pending — subscription still active but will cancel at cycle end.
+              gatewayConfirmedImmediately = false;
+            }
+          } catch { /* status parsing optional; keep gatewayCancelled=true */ }
+        } else if (rzpRes.status === 400 || rzpRes.status === 404) {
+          // Idempotent: provider already terminated or doesn't recognize this subscription.
+          // Treat as idempotent success per A6 — not a failure.
+          gatewayCancelled = true;
         } else {
           gatewayError = `Razorpay returned HTTP ${rzpRes.status}: ${await rzpRes.text()}`;
         }
@@ -6654,7 +6676,9 @@ export class PaymentGatewayService {
       }
     } else if (isSandbox) {
       // In isolated test/sandbox harness without live secrets, simulate provider cancellation
+      // NOTE: sandbox must always be labeled so operators can distinguish simulated from real.
       gatewayCancelled = true;
+      gatewayError = '[SANDBOX] Provider cancellation simulated — no live API keys configured.';
     } else {
       gatewayError = `Live API keys for gateway '${sub.gateway}' are not configured. Provider cancellation cannot proceed safely.`;
     }
@@ -6715,9 +6739,14 @@ export class PaymentGatewayService {
         freshSub.status === 'canceled' ||
         freshMeta.cancellation_status === 'CANCELLATION_CONFIRMED';
 
+      // Sandbox cancellation: tag metadata so downstream (lifecycle/state/UI) can distinguish simulated from real.
+      if (gatewayError && gatewayError.startsWith('[SANDBOX]')) {
+        freshMeta.sandboxCancelled = true;
+      }
+
       freshMeta.cancellation_status = (alreadyConfirmedByWebhook || gatewayConfirmedImmediately)
         ? 'CANCELLATION_CONFIRMED'
-        : 'CANCELLATION_REQUESTED';
+        : 'CANCELLATION_PENDING';
       freshMeta.cancellation_requested_at = freshMeta.cancellation_requested_at || now;
       if (gatewayConfirmedImmediately || alreadyConfirmedByWebhook) {
         freshMeta.gateway_subscription_status = 'CANCELLED';
@@ -6757,7 +6786,7 @@ export class PaymentGatewayService {
 
       return {
         success: true,
-        message: 'Subscription marked to cancel at the end of the current billing period. Entitlements remain active until then.',
+        message: `${gatewayError && gatewayError.startsWith('[SANDBOX]') ? '[SANDBOX] ' : ''}Subscription marked to cancel at the end of the current billing period. Entitlements remain active until then.`,
         gatewayCancelled: true
       };
     };
@@ -9120,6 +9149,7 @@ export class PaymentGatewayService {
       cancellationStatus: string | null;
       cancellationPending: boolean;
       cancellationFailed: boolean;
+      cancellationImmediate: boolean;
       lastCancellationError: string | null;
       currentPeriodStart: number | null;
       currentPeriodEnd: number | null;
@@ -9210,7 +9240,7 @@ export class PaymentGatewayService {
         activeSub &&
         !activeIsCancelledStatus &&
         activeCancelAtPeriodEnd &&
-        activeCancelStatus === 'CANCELLATION_REQUESTED' &&
+        activeCancelStatus === 'CANCELLATION_PENDING' &&
         activeSub.gateway === 'cashfree'
       );
 
@@ -9317,6 +9347,7 @@ export class PaymentGatewayService {
               cancellationStatus: activeCancelStatus,
               cancellationPending: activeCancellationPending,
               cancellationFailed: activeCancellationFailed,
+              cancellationImmediate: activeCancelStatus === 'CANCELLATION_CONFIRMED',
               lastCancellationError: activeCancellationFailed ? (activeMeta.lastCancellationError || null) : null,
               currentPeriodStart: activeSub.current_period_start ? Number(activeSub.current_period_start) : null,
               currentPeriodEnd: activeSub.current_period_end ? Number(activeSub.current_period_end) : null
