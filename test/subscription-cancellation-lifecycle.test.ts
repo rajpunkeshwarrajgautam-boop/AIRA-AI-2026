@@ -741,8 +741,9 @@ describe('Paid Subscription Cancellation & Credit Lifecycle Regression Suite (17
       paymentId: `pay_late_1_${Date.now()}`
     });
 
-    global.fetch = (async () => new Response(JSON.stringify({ id: gwSubId, status: 'active' }), { status: 200 })) as any;
-    await paymentGatewayService.cancelSubscription(p);
+    global.fetch = (async () => new Response(JSON.stringify({ id: gwSubId, status: 'active', has_scheduled_changes: true }), { status: 200 })) as any;
+    const cancelRes = await paymentGatewayService.cancelSubscription(p);
+    assert.equal(cancelRes.success, true);
 
     const lateRaw = JSON.stringify({
       event_id: `evt_late_charge_${Date.now()}`,
@@ -972,7 +973,9 @@ describe('Paid Subscription Cancellation & Credit Lifecycle Regression Suite (17
     const activeMeta = lifecycle.activeSubscription
       ? (await db('subscriptions').where({ id: lifecycle.activeSubscription.id }).first()).metadata
       : null;
-    const metaParsed = activeMeta ? JSON.parse(String(activeMeta)) : {};
+    const metaParsed = typeof activeMeta === 'string'
+      ? JSON.parse(activeMeta)
+      : (activeMeta || {});
 
     assert.equal(
       metaParsed.sandboxCancelled,
@@ -1065,44 +1068,47 @@ describe('Paid Subscription Cancellation & Credit Lifecycle Regression Suite (17
 
   // ─── T4: Definitive CANCELLED → cancellationImmediate (D4) ───
   it('20. Definitive CANCELLED confirms immediately and sets cancellationImmediate: true', async () => {
-    const savedEnv = { ...process.env };
-    delete process.env.RAZORPAY_KEY_ID;
-    delete process.env.RAZORPAY_KEY_SECRET;
-    delete process.env.CASHFREE_APP_ID;
-    delete process.env.CASHFREE_SECRET_KEY;
-    process.env.AIRA_ENABLE_TEST_FULFILLMENT = 'true';
+    const savedAppId = process.env.CASHFREE_APP_ID;
+    const savedSecret = process.env.CASHFREE_SECRET_KEY;
+    process.env.CASHFREE_APP_ID = 'cf_test_imm_app';
+    process.env.CASHFREE_SECRET_KEY = 'cf_test_imm_secret';
 
-    const p = uid('immediate_cancel');
-    const gwSubId = `cf_immediate_${Date.now()}`;
-    await seedPaidSubscription({
-      principalId: p,
-      planId: 'pro',
-      gateway: 'cashfree',
-      gatewaySubId: gwSubId,
-      paymentId: `cf_pay_imm_${Date.now()}`
-    });
+    try {
+      const p = uid('immediate_cancel');
+      const gwSubId = `cf_immediate_${Date.now()}`;
+      await seedPaidSubscription({
+        principalId: p,
+        planId: 'pro',
+        gateway: 'cashfree',
+        gatewaySubId: gwSubId,
+        paymentId: `cf_pay_imm_${Date.now()}`
+      });
 
-    // Cashfree /manage CANCEL returns definitive CANCELLED
-    global.fetch = (async () => new Response(JSON.stringify({ subscription_status: 'CANCELLED' }), { status: 200 })) as any;
+      // Cashfree /manage CANCEL returns definitive CANCELLED
+      global.fetch = (async () => new Response(JSON.stringify({ subscription_status: 'CANCELLED' }), { status: 200 })) as any;
 
-    const cancelRes = await paymentGatewayService.cancelSubscription(p);
-    assert.equal(cancelRes.success, true);
+      const cancelRes = await paymentGatewayService.cancelSubscription(p);
+      assert.equal(cancelRes.success, true);
 
-    const lifecycle = await paymentGatewayService.getCustomerBillingLifecycleState(p);
-    assert.ok(
-      lifecycle.activeSubscription?.cancellationImmediate,
-      'Definitive CANCELLED must set cancellationImmediate: true'
-    );
-    assert.equal(lifecycle.latestSubscriptionLifecycle?.state, 'ACTIVE_CANCEL_SCHEDULED');
-
-    Object.assign(process.env, savedEnv);
+      const lifecycle = await paymentGatewayService.getCustomerBillingLifecycleState(p);
+      assert.ok(
+        lifecycle.activeSubscription?.cancellationImmediate,
+        'Definitive CANCELLED must set cancellationImmediate: true'
+      );
+      assert.equal(lifecycle.latestSubscriptionLifecycle?.state, 'ACTIVE_CANCEL_SCHEDULED');
+    } finally {
+      if (savedAppId === undefined) delete process.env.CASHFREE_APP_ID;
+      else process.env.CASHFREE_APP_ID = savedAppId;
+      if (savedSecret === undefined) delete process.env.CASHFREE_SECRET_KEY;
+      else process.env.CASHFREE_SECRET_KEY = savedSecret;
+    }
   });
 
   // ─── T6: Pending → webhook CONFIRMED → UI copy flip (A2) ──────────
   it('22. Pending cancellation webhooks to CONFIRMED flips lifecycle state without corrupting period-end', async () => {
     const p = uid('pending_webhook_flip');
     const gwSubId = `cf_pending_wf_${Date.now()}`;
-    await seedPaidSubscription({
+    const { subId } = await seedPaidSubscription({
       principalId: p,
       planId: 'pro',
       gateway: 'cashfree',
@@ -1119,15 +1125,16 @@ describe('Paid Subscription Cancellation & Credit Lifecycle Regression Suite (17
     assert.equal(lifecycle.latestSubscriptionLifecycle?.state, 'CANCELLATION_PENDING');
 
     // Now webhook delivers definitive CANCELLED
-    const subs = await db('subscriptions').where({ id: `pur_*` }).first();
-    const currentPeriodEnd = (await db('subscriptions').whereRaw("id LIKE ?", [`usr_cancel_pending_webhook_flip%`]).first()).current_period_end;
+    const subRow = await db('subscriptions').where({ id: subId }).first();
+    assert.ok(subRow, 'Seeded subscription must exist');
+    const currentPeriodEnd = Number(subRow.current_period_end);
 
     const whRaw = JSON.stringify({
       type: 'SUBSCRIPTION_STATUS_CHANGED',
       event_time: new Date().toISOString(),
       data: {
         subscription_details: {
-          subscription_id: (await db('subscriptions').whereRaw("id LIKE ?", [`pur_pending_wf_${Date.now()}%`]).first()).id,
+          subscription_id: subId,
           cf_subscription_id: gwSubId,
           subscription_status: 'CANCELLED'
         }
@@ -1142,6 +1149,7 @@ describe('Paid Subscription Cancellation & Credit Lifecycle Regression Suite (17
       lifecycle.activeSubscription?.cancellationImmediate,
       'Webhook CANCELLED must flip cancellationImmediate to true'
     );
+    assert.equal(lifecycle.activeSubscription?.currentPeriodEnd, currentPeriodEnd);
   });
 
   // ─── T7: Late/duplicate webhook → no double-transition (A2) ──────────
