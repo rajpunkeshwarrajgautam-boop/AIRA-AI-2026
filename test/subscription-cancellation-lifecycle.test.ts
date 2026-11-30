@@ -352,7 +352,7 @@ describe('Paid Subscription Cancellation & Credit Lifecycle Regression Suite (17
     assert.equal(ent.savedAgentsLimit, 3);
   });
 
-  it('3. Razorpay Pro & Plus cancellation uses cancel_at_cycle_end: 1 and preserves paid entitlements cleanly', async () => {
+  it('3. Razorpay Pro & Plus cancellation uses boolean cancel_at_cycle_end: true, verifies has_scheduled_changes, and preserves paid entitlements cleanly', async () => {
     const p = uid('rzp_cancel');
     const gwSubId = `sub_rzp_${Date.now()}`;
     await seedPaidSubscription({
@@ -366,12 +366,12 @@ describe('Paid Subscription Cancellation & Credit Lifecycle Regression Suite (17
     let sentCancelBody: any = null;
     global.fetch = (async (_url: any, init: any) => {
       sentCancelBody = JSON.parse(String(init?.body || '{}'));
-      return new Response(JSON.stringify({ id: gwSubId, status: 'active', cancel_at_cycle_end: 1 }), { status: 200 });
+      return new Response(JSON.stringify({ id: gwSubId, status: 'active', has_scheduled_changes: true, change_scheduled_at: futureMonth() }), { status: 200 });
     }) as any;
 
     const cancelRes = await paymentGatewayService.cancelSubscription(p);
     assert.equal(cancelRes.success, true);
-    assert.deepEqual(sentCancelBody, { cancel_at_cycle_end: 1 });
+    assert.deepEqual(sentCancelBody, { cancel_at_cycle_end: true });
 
     // Even before end-of-cycle webhook or immediately if subscription.cancelled fires early:
     const whRaw = JSON.stringify({

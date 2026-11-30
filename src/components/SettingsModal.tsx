@@ -771,18 +771,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       return;
     }
     setIsCancellingSub(true);
+    setCancelMessage(null);
     try {
       const res = await authenticatedApiFetch('/api/billing/subscription/cancel', {
         method: 'POST'
       });
       const data = await res.json().catch(() => ({} as Record<string, any>));
-      if (res.ok && data.success) {
-        setCancelMessage(data.message || 'Subscription cancellation scheduled at period end.');
+      if (res.ok && data.success && data.gatewayCancelled) {
+        setCancelMessage(data.message || 'Subscription cancellation confirmed for end of billing period.');
         await fetchUsage();
         await fetchInvoices();
       } else {
         await fetchUsage();
-        alert(data.error || data.message || 'Failed to cancel subscription.');
+        alert(data.error || data.message || 'Failed to verify subscription cancellation with payment provider.');
       }
     } catch (err: any) {
       await fetchUsage().catch(() => {});
@@ -1735,7 +1736,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                 </>
                               ) : isRenewalCancelled ? (
                                 <>
-                                  Automatic renewal: Cancelled · No further recurring payments will be charged for this subscription. Paid plan features and remaining credits stay active until {endDateText} IST.
+                                  Automatic renewal: Cancellation requested · Awaiting final provider confirmation. Paid plan features and remaining credits stay active until {endDateText} IST.
                                 </>
                               ) : activeSub?.currentPeriodEnd ? (
                                 <>Next automatic renewal: {endDateText} IST. Cancel anytime before renewal without losing your current paid cycle.</>
