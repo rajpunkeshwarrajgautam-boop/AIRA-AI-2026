@@ -767,6 +767,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     });
 
   const handleCancelSubscription = async () => {
+    if (isCancellingSub) return;
     if (!window.confirm('Are you sure you want to cancel your recurring subscription? Your entitlements will remain active until the end of the current billing cycle.')) {
       return;
     }
@@ -778,12 +779,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       });
       const data = await res.json().catch(() => ({} as Record<string, any>));
       if (res.ok && data.success && data.gatewayCancelled) {
-        setCancelMessage(data.message || 'Subscription cancellation confirmed for end of billing period.');
+        setCancelMessage(data.message || 'Cancellation request submitted. Waiting for provider confirmation.');
         await fetchUsage();
         await fetchInvoices();
       } else {
         await fetchUsage();
-        alert(data.error || data.message || 'Failed to verify subscription cancellation with payment provider.');
+        alert(data.error || data.message || `Failed to verify subscription cancellation with payment provider (HTTP ${res.status}).`);
       }
     } catch (err: any) {
       await fetchUsage().catch(() => {});
@@ -1706,9 +1707,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                   Cancellation Confirmed
                                 </span>
                               )}
-                              {isRenewalCancelled && !isCancellationPending && !isSandboxCancelled && (
+                              {isRenewalCancelled && !isCancellationPending && !isSandboxCancelled && !isCancellationImmediate && (
                                 <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-[10px] font-semibold">
-                                  Automatic renewal: Cancelled
+                                  Awaiting confirmation
                                 </span>
                               )}
                               {!isRenewalCancelled && !isCancellationPending && !isSandboxCancelled && !isCancellationFailed && (
@@ -1759,7 +1760,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             </span>
                           ) : isRenewalCancelled ? (
                             <span className="px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-semibold whitespace-nowrap self-start sm:self-center">
-                              Automatic renewal: Cancelled
+                              Awaiting confirmation
                             </span>
                           ) : (
                             <button

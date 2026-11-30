@@ -247,4 +247,86 @@ describe('Razorpay Subscription Cancellation Integrity (Bounded Remediation)', (
     assert.equal(lifecycle.activeSubscription?.cancellationPending, true);
     assert.equal(lifecycle.activeSubscription?.cancellationImmediate, false);
   });
+
+  it('6. Fails closed on Razorpay HTTP 404 (does NOT mark subscription cancelled)', async () => {
+    const mockDb = seedActiveRazorpaySub();
+    paymentGatewayService.setDbClient(mockDb);
+
+    global.fetch = (async () =>
+      new Response(
+        JSON.stringify({ error: { code: 'BAD_REQUEST_ERROR', description: 'The id provided does not exist' } }),
+        { status: 404 }
+      )) as any;
+
+    const res = await paymentGatewayService.cancelSubscription('usr_1');
+    assert.equal(res.success, false);
+    assert.equal(res.gatewayCancelled, false);
+
+    const sub = mockDb._data.subscriptions[0];
+    assert.equal(sub.status, 'active');
+    assert.equal(sub.cancel_at_period_end, false);
+    assert.equal(JSON.parse(sub.metadata).cancellation_status, 'CANCELLATION_FAILED');
+  });
+
+  it('7. Does NOT false-match Razorpay HTTP 400 non-terminal cancellation errors', async () => {
+    const mockDb = seedActiveRazorpaySub();
+    paymentGatewayService.setDbClient(mockDb);
+
+    global.fetch = (async () =>
+      new Response(
+        JSON.stringify({ error: { code: 'BAD_REQUEST_ERROR', description: 'Cannot cancel: scheduled cancellation already exists' } }),
+        { status: 400 }
+      )) as any;
+
+    const res = await paymentGatewayService.cancelSubscription('usr_1');
+    assert.equal(res.success, false);
+    assert.equal(res.gatewayCancelled, false);
+
+    const sub = mockDb._data.subscriptions[0];
+    assert.equal(sub.status, 'active');
+    assert.equal(sub.cancel_at_period_end, false);
+  });
+
+  it('8. Deduplicates concurrent cancelSubscription calls for the same principal', async () => {
+    const mockDb = seedActiveRazorpaySub();
+    paymentGatewayService.setDbClient(mockDb);
+
+    let fetchCount = 0;
+    global.fetch = (async () => {
+      fetchCount++;
+      await new Promise((r) => setTimeout(r, 25));
+      return new Response(
+        JSON.stringify({
+          id: 'sub_test123',
+          status: 'active',
+          has_scheduled_changes: true,
+          change_scheduled_at: 1798223400
+        }),
+        { status: 200 }
+      );
+    }) as any;
+
+    const [res1, res2] = await Promise.all([
+      paymentGatewayService.cancelSubscription('usr_1'),
+      paymentGatewayService.cancelSubscription('usr_1')
+    ]);
+    assert.equal(fetchCount, 1, 'Concurrent calls must share a single in-flight gateway request');
+    assert.equal(res1.success, true);
+    assert.equal(res2.success, true);
+  });
+
+  it('9. Projects sandboxCancelled onto activeSubscription in getCustomerBillingLifecycleState', async () => {
+    const mockDb = seedActiveRazorpaySub({
+      cancel_at_period_end: true,
+      metadata: JSON.stringify({
+        principalId: 'usr_1',
+        cancellation_status: 'CANCELLATION_PENDING',
+        sandboxCancelled: true
+      })
+    });
+    paymentGatewayService.setDbClient(mockDb);
+
+    const lifecycle = await paymentGatewayService.getCustomerBillingLifecycleState('usr_1');
+    assert.equal(lifecycle.activeSubscription?.sandboxCancelled, true);
+  });
 });
