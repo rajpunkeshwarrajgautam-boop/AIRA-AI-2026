@@ -2809,7 +2809,12 @@ export class PaymentGatewayService {
       let hasPaidFulfillment =
         existingSub.status === 'active' ||
         existingSub.status === 'refunded' ||
-        Number(meta.fulfilledCycle || 0) >= 1;
+        Number(meta.fulfilledCycle || 0) >= 1 ||
+        (
+          meta.hadPaidSubscription === true &&
+          meta.lifecycleStage === 'PAID_SUBSCRIPTION_CANCELLED' &&
+          Boolean(meta.initialPaymentId || meta.lastPaymentId)
+        );
 
       if (!hasPaidFulfillment) {
         try {
@@ -6608,11 +6613,136 @@ export class PaymentGatewayService {
       (sub.gateway === 'cashfree' && (process.env.CASHFREE_ENV === 'TEST' || process.env.CASHFREE_APP_ID?.startsWith('TEST')));
     let gatewayCancelled = false;
     let gatewayConfirmedImmediately = false;
-    let scheduledCancelVerified = false;
-    let changeScheduledAt: number | null = null;
-    let gatewayError: string | null = null;
+    // New Razorpay cancellations use immediate provider cancellation.
 
-    if (this.customGatewayTransport && sub.gateway_subscription_id) {
+    let gatewayError: string | null = null;
+    let cancellationOutcomeUnknown = false;
+
+    const verifyProviderCancellation = async (): Promise<
+      'cancelled' | 'retryable' | 'unknown'
+    > => {
+      try {
+        const subscriptionId = sub.gateway_subscription_id;
+
+        if (!subscriptionId) return 'unknown';
+
+        let response: Response;
+
+        if (
+          sub.gateway === 'razorpay' &&
+          subscriptionId.startsWith('sub_') &&
+          process.env.RAZORPAY_KEY_ID &&
+          process.env.RAZORPAY_KEY_SECRET
+        ) {
+          const auth = 'Basic ' + Buffer.from(
+            `${process.env.RAZORPAY_KEY_ID}:${process.env.RAZORPAY_KEY_SECRET}`
+          ).toString('base64');
+
+          response = await fetch(
+            `https://api.razorpay.com/v1/subscriptions/${encodeURIComponent(subscriptionId)}`,
+            {
+              method: 'GET',
+              headers: { Authorization: auth },
+              signal: AbortSignal.timeout(8000),
+              redirect: 'error'
+            }
+          );
+        } else if (
+          sub.gateway === 'cashfree' &&
+          process.env.CASHFREE_APP_ID &&
+          process.env.CASHFREE_SECRET_KEY
+        ) {
+          const baseUrl = isSandbox
+            ? 'https://sandbox.cashfree.com/pg/subscriptions'
+            : 'https://api.cashfree.com/pg/subscriptions';
+
+          response = await fetch(
+            `${baseUrl}/${encodeURIComponent(subscriptionId)}`,
+            {
+              method: 'GET',
+              headers: {
+                'x-client-id': process.env.CASHFREE_APP_ID,
+                'x-client-secret': process.env.CASHFREE_SECRET_KEY,
+                'x-api-version': '2023-08-01'
+              },
+              signal: AbortSignal.timeout(8000),
+              redirect: 'error'
+            }
+          );
+        } else {
+          return 'unknown';
+        }
+
+        if (!response.ok) return 'unknown';
+
+        const data: any = await response.json().catch(() => null);
+
+        const identity = sub.gateway === 'razorpay'
+          ? data?.id
+          : data?.subscription_id;
+
+        if (identity !== subscriptionId) return 'unknown';
+
+        const rawStatus = sub.gateway === 'razorpay'
+          ? data?.status
+          : data?.subscription_status;
+
+        const status = typeof rawStatus === 'string'
+          ? rawStatus.trim().toUpperCase()
+          : '';
+
+        if (status === 'CANCELLED' || status === 'CANCELED') {
+          return 'cancelled';
+        }
+
+        if (status === 'ACTIVE' || status === 'AUTHENTICATED') {
+          return 'retryable';
+        }
+
+        return 'unknown';
+      } catch {
+        return 'unknown';
+      }
+    };
+
+    const reconcileAmbiguousCancellation = async () => {
+      const verification = await verifyProviderCancellation();
+
+      gatewayCancelled = verification === 'cancelled';
+      gatewayConfirmedImmediately = gatewayCancelled;
+      cancellationOutcomeUnknown = !gatewayCancelled;
+
+      gatewayError = gatewayCancelled
+        ? null
+        : 'Provider cancellation outcome remains unconfirmed. Independent reconciliation is required before another cancellation attempt.';
+    };
+
+    // An earlier ambiguous request must be reconciled before another POST.
+    const previousCancellationMeta =
+      this.parseJsonRecordSafe(sub.metadata);
+
+    let skipProviderMutation = false;
+
+    if (
+      previousCancellationMeta.cancellationOutcomeUnknown === true &&
+      !this.customGatewayTransport
+    ) {
+      const verification = await verifyProviderCancellation();
+
+      if (verification === 'cancelled') {
+        gatewayCancelled = true;
+        gatewayConfirmedImmediately = true;
+        skipProviderMutation = true;
+      } else if (verification !== 'retryable') {
+        cancellationOutcomeUnknown = true;
+        gatewayError = 'Previous cancellation remains unconfirmed. Provider verification is required.';
+        skipProviderMutation = true;
+      }
+    }
+
+    if (skipProviderMutation) {
+      // Provider state was reconciled above; do not repeat the POST.
+    } else if (this.customGatewayTransport && sub.gateway_subscription_id) {
       try {
         const res = await this.customGatewayTransport({
           gateway: (sub.gateway as 'razorpay' | 'cashfree') || 'razorpay',
@@ -6639,31 +6769,35 @@ export class PaymentGatewayService {
         const rzpRes = await fetch(`https://api.razorpay.com/v1/subscriptions/${sub.gateway_subscription_id}/cancel`, {
           method: 'POST',
           headers: { 'Authorization': authHeader, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ cancel_at_cycle_end: true }),
+          body: JSON.stringify({ cancel_at_cycle_end: false }),
           signal: AbortSignal.timeout(8000)
         });
         if (rzpRes.ok) {
           const bodyText = await rzpRes.text();
           interface RazorpayCancelResponse {
+            id?: string;
             status?: string;
-            has_scheduled_changes?: boolean;
-            change_scheduled_at?: number;
           }
           let rzpData: RazorpayCancelResponse | null = null;
-          try { rzpData = JSON.parse(bodyText) as RazorpayCancelResponse; } catch { rzpData = null; }
-          const rzpStatus = String(rzpData?.status || '').toUpperCase();
-          if (rzpStatus === 'CANCELLED' || rzpStatus === 'CANCELED') {
+          try {
+            rzpData = JSON.parse(bodyText) as RazorpayCancelResponse;
+          } catch {
+            rzpData = null;
+          }
+
+          const rzpStatus = typeof rzpData?.status === 'string'
+            ? rzpData.status.trim().toUpperCase()
+            : '';
+
+          if (
+            rzpData?.id === sub.gateway_subscription_id &&
+            (rzpStatus === 'CANCELLED' || rzpStatus === 'CANCELED')
+          ) {
             gatewayCancelled = true;
             gatewayConfirmedImmediately = true;
-          } else if (rzpStatus === 'ACTIVE' && rzpData?.has_scheduled_changes === true) {
-            // Razorpay confirmed scheduled cycle-end cancellation via has_scheduled_changes: true.
-            gatewayCancelled = true;
-            scheduledCancelVerified = true;
-            changeScheduledAt = typeof rzpData.change_scheduled_at === 'number' ? rzpData.change_scheduled_at : null;
-            gatewayConfirmedImmediately = false;
           } else {
             gatewayCancelled = false;
-            gatewayError = `Razorpay did not confirm scheduled cancellation (status=${rzpStatus || 'unknown'}, has_scheduled_changes=${String(rzpData?.has_scheduled_changes)}).`;
+            gatewayError = 'Razorpay cancellation was not verified by a matching terminal subscription response.';
           }
         } else if (rzpRes.status === 404) {
           const errText = await rzpRes.text().catch(() => '');
@@ -6672,8 +6806,34 @@ export class PaymentGatewayService {
         } else if (rzpRes.status === 400) {
           const errText = await rzpRes.text().catch(() => '');
           if (/subscription\s+is\s+already\s+cancel+ed/i.test(errText)) {
-            gatewayCancelled = true;
-            gatewayConfirmedImmediately = true;
+            // Error text alone is not authoritative cancellation evidence.
+            const verifyRes = await fetch(
+              `https://api.razorpay.com/v1/subscriptions/${encodeURIComponent(sub.gateway_subscription_id)}`,
+              {
+                method: 'GET',
+                headers: { Authorization: authHeader },
+                signal: AbortSignal.timeout(8000),
+                redirect: 'error'
+              }
+            );
+
+            const verifiedData = verifyRes.ok
+              ? await verifyRes.json().catch(() => null)
+              : null;
+
+            const verifiedStatus = typeof verifiedData?.status === 'string'
+              ? verifiedData.status.trim().toUpperCase()
+              : '';
+
+            gatewayCancelled =
+              verifiedData?.id === sub.gateway_subscription_id &&
+              (verifiedStatus === 'CANCELLED' || verifiedStatus === 'CANCELED');
+
+            gatewayConfirmedImmediately = gatewayCancelled;
+
+            if (!gatewayCancelled) {
+              gatewayError = 'Razorpay already-cancelled response could not be independently verified.';
+            }
           } else {
             gatewayCancelled = false;
             gatewayError = `Razorpay returned HTTP 400: ${errText}`;
@@ -6681,10 +6841,14 @@ export class PaymentGatewayService {
         } else {
           const errText = await rzpRes.text().catch(() => '');
           gatewayError = `Razorpay returned HTTP ${rzpRes.status}: ${errText}`;
+          if (rzpRes.status >= 500 || rzpRes.status === 408) {
+            await reconcileAmbiguousCancellation();
+          }
         }
       } catch (err: any) {
         gatewayError = err.message;
         console.warn(`[PaymentGateway] Razorpay provider cancel API error for ${sub.id}:`, err.message);
+        await reconcileAmbiguousCancellation();
       }
     } else if (sub.gateway === 'cashfree' && sub.gateway_subscription_id && process.env.CASHFREE_APP_ID && process.env.CASHFREE_SECRET_KEY) {
       try {
@@ -6706,24 +6870,70 @@ export class PaymentGatewayService {
           signal: AbortSignal.timeout(8000)
         });
         if (cfRes.ok) {
-          gatewayCancelled = true;
           try {
             const cfData: any = await cfRes.clone().json();
-            const cfStatus = String(cfData?.subscription_status || cfData?.status || '').toUpperCase();
-            if (cfStatus === 'CANCELLED' || cfStatus === 'CANCELED') {
+            const rawStatus = cfData?.subscription_status ?? cfData?.status;
+            const cfStatus = typeof rawStatus === 'string'
+              ? rawStatus.trim().toUpperCase()
+              : '';
+
+            if (
+              (
+                cfData?.subscription_id !== undefined ||
+                cfStatus === 'CANCELLED' ||
+                cfStatus === 'CANCELED'
+              ) &&
+              cfData?.subscription_id !== sub.gateway_subscription_id
+            ) {
+              gatewayCancelled = false;
+              gatewayError = 'Cashfree cancellation response subscription identity mismatch.';
+            } else if (cfStatus === 'CANCELLED' || cfStatus === 'CANCELED') {
+              gatewayCancelled = true;
               gatewayConfirmedImmediately = true;
+            } else if (
+              cfStatus === 'ACTIVE' ||
+              cfStatus === 'PENDING' ||
+              cfStatus === 'ON_HOLD' ||
+              cfStatus === 'SCHEDULED_CANCEL' ||
+              (rawStatus === undefined && cfData?.ok === true)
+            ) {
+              // Preserve accepted-request semantics while awaiting
+              // definitive provider cancellation confirmation.
+              gatewayCancelled = true;
+              gatewayConfirmedImmediately = false;
+            } else {
+              gatewayCancelled = false;
+              gatewayError = 'Cashfree cancellation response did not contain a recognized subscription status.';
             }
-          } catch (parseErr: any) {
-            console.warn(`[PaymentGateway] Cashfree cancel response JSON parse warning for ${sub.id}:`, parseErr?.message || parseErr);
+          } catch {
+            gatewayCancelled = false;
+            gatewayError = 'Cashfree cancellation response could not be parsed safely.';
           }
         } else {
           gatewayError = `Cashfree returned HTTP ${cfRes.status}: ${await cfRes.text()}`;
+          if (cfRes.status >= 500 || cfRes.status === 408) {
+            await reconcileAmbiguousCancellation();
+          }
         }
       } catch (err: any) {
         gatewayError = err.message;
         console.warn(`[PaymentGateway] Cashfree provider cancel API error for ${sub.id}:`, err.message);
+        await reconcileAmbiguousCancellation();
       }
-    } else if (isSandbox) {
+    } else if (
+      !isProductionRuntime() &&
+      (
+        (
+          process.env.VERCEL_ENV !== 'preview' &&
+          process.env.AIRA_ENVIRONMENT !== 'staging' &&
+          (
+            process.env.NODE_ENV === 'test' ||
+            process.env.AIRA_ENABLE_TEST_FULFILLMENT === 'true'
+          )
+        ) ||
+        isStagingSandboxRehearsalActive()
+      )
+    ) {
       // In isolated test/sandbox harness without live secrets, simulate provider cancellation
       // NOTE: sandbox must always be labeled so operators can distinguish simulated from real.
       gatewayCancelled = true;
@@ -6751,6 +6961,7 @@ export class PaymentGatewayService {
           freshMeta.cancellation_status = 'CANCELLATION_FAILED';
           freshMeta.lastCancellationError = gatewayError || 'Unknown gateway rejection';
           freshMeta.lastCancellationAttemptAt = now;
+          freshMeta.cancellationOutcomeUnknown = cancellationOutcomeUnknown;
           await trx('subscriptions').where({ id: freshSub.id, customer_id: customerId }).update({
             metadata: JSON.stringify(freshMeta),
             updated_at: now
@@ -6772,7 +6983,9 @@ export class PaymentGatewayService {
         }
         return {
           success: false,
-          message: `Provider-side cancellation failed: ${gatewayError || 'Unknown gateway rejection'}. Subscription remains active.`,
+          message: cancellationOutcomeUnknown
+            ? 'Cancellation outcome is unconfirmed. Your existing paid access is preserved, but automatic renewal cancellation has not been verified.'
+            : `Provider-side cancellation failed: ${gatewayError || 'Unknown gateway rejection'}. Subscription remains active.`,
           gatewayCancelled: false
         };
       }
@@ -6787,6 +7000,7 @@ export class PaymentGatewayService {
       }
 
       delete freshMeta.lastCancellationError;
+      delete freshMeta.cancellationOutcomeUnknown;
       const alreadyConfirmedByWebhook =
         freshSub.status === 'cancelled' ||
         freshSub.status === 'canceled' ||
@@ -6797,21 +7011,27 @@ export class PaymentGatewayService {
         freshMeta.sandboxCancelled = true;
       }
 
-      if (scheduledCancelVerified) {
-        freshMeta.scheduledCancellationVerified = true;
-        if (changeScheduledAt !== null) {
-          freshMeta.changeScheduledAt = changeScheduledAt;
-        }
-      }
 
-      freshMeta.cancellation_status = (alreadyConfirmedByWebhook || gatewayConfirmedImmediately || scheduledCancelVerified)
+
+      freshMeta.cancellation_status = (alreadyConfirmedByWebhook || gatewayConfirmedImmediately)
         ? 'CANCELLATION_CONFIRMED'
         : 'CANCELLATION_PENDING';
       freshMeta.cancellation_requested_at = freshMeta.cancellation_requested_at || now;
       if (gatewayConfirmedImmediately || alreadyConfirmedByWebhook) {
         freshMeta.gateway_subscription_status = 'CANCELLED';
-        freshMeta.hadPaidSubscription = true;
-        freshMeta.lifecycleStage = 'PAID_SUBSCRIPTION_CANCELLED';
+        const hasPaidHistory =
+          freshSub.status === 'active' ||
+          Number(freshMeta.fulfilledCycle || 0) >= 1 ||
+          (
+            freshMeta.hadPaidSubscription === true &&
+            Boolean(freshMeta.initialPaymentId || freshMeta.lastPaymentId) &&
+            freshMeta.lifecycleStage === 'PAID_SUBSCRIPTION_CANCELLED'
+          );
+
+        freshMeta.hadPaidSubscription = hasPaidHistory;
+        freshMeta.lifecycleStage = hasPaidHistory
+          ? 'PAID_SUBSCRIPTION_CANCELLED'
+          : 'UNPAID_CHECKOUT_CANCELLED';
         freshMeta.cancelled_at = freshMeta.cancelled_at || now;
       }
 
@@ -6822,7 +7042,10 @@ export class PaymentGatewayService {
       await trx('subscriptions').where({ id: freshSub.id, customer_id: customerId }).update({
         status: nextStatus,
         ...(nextStatus === 'cancelled' || nextStatus === 'canceled' ? { cancelled_at: freshSub.cancelled_at || now } : {}),
-        cancel_at_period_end: true,
+        cancel_at_period_end:
+          nextStatus === 'cancelled' || nextStatus === 'canceled'
+            ? freshMeta.hadPaidSubscription === true
+            : true,
         metadata: JSON.stringify(freshMeta),
         updated_at: now
       });

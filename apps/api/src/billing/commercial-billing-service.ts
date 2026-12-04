@@ -32,8 +32,12 @@ export function hasPaidSubscriptionEvidence(sub: any): boolean {
   if (meta.hadPaidSubscription === false || meta.lifecycleStage === 'UNPAID_CHECKOUT_CANCELLED' || meta.lifecycleStage === 'UNPAID_CHECKOUT_EXPIRED') {
     return false;
   }
-  if (sub.status === 'active' || sub.status === 'authenticated') {
+  if (sub.status === 'active') {
     return true;
+  }
+  if (sub.status === 'authenticated') {
+    // Mandate authentication alone is not a paid fulfillment.
+    return Number(meta.fulfilledCycle || 0) >= 1;
   }
   return Boolean(
     meta.hadPaidSubscription === true ||
@@ -63,7 +67,7 @@ export function hasPaidPeriodEntitlement(sub: any, now = Date.now()): boolean {
     return false;
   }
   if (status === 'active' || status === 'authenticated') {
-    return true;
+    return hasPaidSubscriptionEvidence(sub);
   }
   if (status === 'cancelled' || status === 'canceled') {
     return hasPaidSubscriptionEvidence(sub);
