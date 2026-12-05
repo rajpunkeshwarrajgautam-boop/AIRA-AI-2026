@@ -268,6 +268,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     cancellationStatus?: string | null;
     cancellationPending?: boolean;
     cancellationFailed?: boolean;
+    cancellationImmediate?: boolean;
+    sandboxCancelled?: boolean;
     lastCancellationError?: string | null;
     currentPeriodStart: number | null;
     currentPeriodEnd: number | null;
@@ -765,22 +767,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     });
 
   const handleCancelSubscription = async () => {
+    if (isCancellingSub) return;
     if (!window.confirm('Are you sure you want to cancel your recurring subscription? Your entitlements will remain active until the end of the current billing cycle.')) {
       return;
     }
     setIsCancellingSub(true);
+    setCancelMessage(null);
     try {
       const res = await authenticatedApiFetch('/api/billing/subscription/cancel', {
         method: 'POST'
       });
       const data = await res.json().catch(() => ({} as Record<string, any>));
-      if (res.ok && data.success) {
-        setCancelMessage(data.message || 'Subscription cancellation scheduled at period end.');
+      if (res.ok && data.success && data.gatewayCancelled) {
+        setCancelMessage(data.message || 'Cancellation request submitted. Waiting for provider confirmation.');
         await fetchUsage();
         await fetchInvoices();
       } else {
         await fetchUsage();
-        alert(data.error || data.message || 'Failed to cancel subscription.');
+        alert(data.error || data.message || `Failed to verify subscription cancellation with payment provider (HTTP ${res.status}).`);
       }
     } catch (err: any) {
       await fetchUsage().catch(() => {});
@@ -1673,26 +1677,42 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       ? `${new Date(activeSub.currentPeriodEnd).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium' })}`
                       : 'end of current period';
                     const isCancellationFailed = Boolean(activeSub?.cancellationFailed || lifecycleState === 'CANCELLATION_FAILED');
-                    const isCancellationPending = Boolean(activeSub?.cancellationPending || lifecycleState === 'CANCELLATION_PENDING');
+                    const isCancellationPending = Boolean(activeSub?.cancellationPending || lifecycleState === 'CANCELLATION_PENDING') && !activeSub?.sandboxCancelled;
                     const isRenewalCancelled = Boolean(activeSub?.cancelAtPeriodEnd || lifecycleState === 'ACTIVE_CANCEL_SCHEDULED');
+                    const isSandboxCancelled = Boolean(activeSub?.sandboxCancelled);
+                    const isCancellationImmediate = Boolean(activeSub?.cancellationImmediate);
                     return (
                       <div className="p-4 rounded-xl border border-claude-border-light dark:border-claude-border-dark bg-claude-surface2-light/40 dark:bg-claude-surface2-dark/40 space-y-3">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                           <div className="space-y-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <h4 className="text-xs font-bold text-claude-text-light dark:text-white">
-                                {isRenewalCancelled && !isCancellationPending
-                                  ? `${activePlanDef.name} — Active until ${endDateText}`
-                                  : isCancellationPending
-                                    ? `${activePlanDef.name} — Cancellation Pending`
-                                    : `${activePlanDef.name} — Active and renewing`}
+                                {isSandboxCancelled
+                                  ? `${activePlanDef.name} — Sandbox Simulated Cancellation`
+                                  : isCancellationImmediate
+                                    ? `${activePlanDef.name} — Active until ${endDateText}`
+                                    : isRenewalCancelled && !isCancellationPending
+                                      ? `${activePlanDef.name} — Active until ${endDateText}`
+                                      : isCancellationPending
+                                        ? `${activePlanDef.name} — Cancellation Pending`
+                                        : `${activePlanDef.name} — Active and renewing`}
                               </h4>
-                              {isRenewalCancelled && !isCancellationPending && (
-                                <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-[10px] font-semibold">
-                                  Automatic renewal: Cancelled
+                              {isSandboxCancelled && (
+                                <span className="px-2 py-0.5 rounded-md bg-orange-500/15 border border-orange-500/30 text-orange-700 dark:text-orange-300 text-[10px] font-semibold">
+                                  Sandbox Simulated
                                 </span>
                               )}
-                              {!isRenewalCancelled && !isCancellationFailed && (
+                              {isCancellationImmediate && !isSandboxCancelled && (
+                                <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold">
+                                  Cancellation Confirmed
+                                </span>
+                              )}
+                              {isRenewalCancelled && !isCancellationPending && !isSandboxCancelled && !isCancellationImmediate && (
+                                <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-[10px] font-semibold">
+                                  Awaiting confirmation
+                                </span>
+                              )}
+                              {!isRenewalCancelled && !isCancellationPending && !isSandboxCancelled && !isCancellationFailed && (
                                 <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold">
                                   Active and renewing
                                 </span>
@@ -1703,13 +1723,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                 <>
                                   Cancellation could not be confirmed with the payment provider ({activeSub?.lastCancellationError || 'Gateway error'}). Automatic renewal remains active — please retry cancellation.
                                 </>
+                              ) : isSandboxCancelled ? (
+                                <>
+                                  <span className="text-orange-600 dark:text-orange-400 font-semibold">[SANDBOX]</span> Cancellation simulated in test environment — no live provider call was made. Your paid entitlements remain active until {endDateText} IST while confirmation settles.
+                                </>
+                              ) : isCancellationImmediate ? (
+                                <>
+                                  Automatic renewal: Cancelled · No further recurring payments will be charged for this subscription. Paid plan features and remaining credits stay active until {endDateText} IST.
+                                </>
                               ) : isCancellationPending ? (
                                 <>
-                                  Cancellation requested with the payment gateway. Your paid entitlements remain active until {endDateText} IST while confirmation settles.
+                                  Cancellation requested with the payment gateway ({activeSub?.gateway || 'provider'}). Your paid entitlements remain active until {endDateText} IST while confirmation settles.
                                 </>
                               ) : isRenewalCancelled ? (
                                 <>
-                                  Automatic renewal: Cancelled · No further recurring payments will be charged for this subscription. Paid plan features and remaining credits stay active until {endDateText} IST.
+                                  Automatic renewal: Cancellation requested · Awaiting final provider confirmation. Paid plan features and remaining credits stay active until {endDateText} IST.
                                 </>
                               ) : activeSub?.currentPeriodEnd ? (
                                 <>Next automatic renewal: {endDateText} IST. Cancel anytime before renewal without losing your current paid cycle.</>
@@ -1718,13 +1746,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               )}
                             </p>
                           </div>
-                          {isCancellationPending ? (
+                          {isSandboxCancelled ? (
+                            <span className="px-3 py-1.5 rounded-lg bg-orange-500/15 border border-orange-500/30 text-orange-700 dark:text-orange-300 text-xs font-semibold whitespace-nowrap self-start sm:self-center">
+                              Sandbox Simulated
+                            </span>
+                          ) : isCancellationImmediate ? (
+                            <span className="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-semibold whitespace-nowrap self-start sm:self-center">
+                              Cancellation Confirmed
+                            </span>
+                          ) : isCancellationPending ? (
                             <span className="px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-semibold whitespace-nowrap self-start sm:self-center">
                               Cancellation Pending
                             </span>
                           ) : isRenewalCancelled ? (
                             <span className="px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-semibold whitespace-nowrap self-start sm:self-center">
-                              Automatic renewal: Cancelled
+                              Awaiting confirmation
                             </span>
                           ) : (
                             <button

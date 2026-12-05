@@ -374,6 +374,8 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     planId: PlanTier;
     cancelAtPeriodEnd: boolean;
     cancellationPending: boolean;
+    cancellationImmediate?: boolean;
+    sandboxCancelled?: boolean;
     currentPeriodEnd: number | null;
   } | null>(null);
   const [checkoutAvailable, setCheckoutAvailable] = useState<boolean>(() => {
@@ -580,6 +582,8 @@ export const PricingModal: React.FC<PricingModalProps> = ({
             planId: summary.activeSubscription.planId,
             cancelAtPeriodEnd: Boolean(summary.activeSubscription.cancelAtPeriodEnd),
             cancellationPending: Boolean(summary.activeSubscription.cancellationPending),
+            cancellationImmediate: Boolean(summary.activeSubscription?.cancellationImmediate),
+            sandboxCancelled: Boolean(summary.activeSubscription?.sandboxCancelled),
             currentPeriodEnd: summary.activeSubscription.currentPeriodEnd ? Number(summary.activeSubscription.currentPeriodEnd) : null
           });
         } else {
@@ -2037,18 +2041,28 @@ export const PricingModal: React.FC<PricingModalProps> = ({
               )}
 
               {/* Active Subscription Cancellation Notice */}
-              {activeSubSummary?.cancelAtPeriodEnd && (currentPlan === 'plus' || currentPlan === 'pro') && (
-                <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-950 dark:text-amber-100 space-y-1">
+              {(activeSubSummary?.cancelAtPeriodEnd || activeSubSummary?.cancellationImmediate || activeSubSummary?.sandboxCancelled) && (currentPlan === 'plus' || currentPlan === 'pro') && (
+                <div className={`rounded-xl border px-3.5 py-2.5 text-xs text-amber-950 dark:text-amber-100 space-y-1 ${activeSubSummary?.sandboxCancelled ? 'border-orange-500/35 bg-orange-500/10' : activeSubSummary?.cancellationImmediate ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-950 dark:text-emerald-100' : 'border-amber-500/35 bg-amber-500/10'}`}>
                   <div className="font-bold flex items-center gap-2">
                     <span>
-                      {currentPlan === 'pro' ? 'AIRA Pro' : 'AIRA Plus'} — Active until{' '}
-                      {activeSubSummary.currentPeriodEnd
-                        ? new Date(activeSubSummary.currentPeriodEnd).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium' })
-                        : 'period end'}
+                      {activeSubSummary.sandboxCancelled ? (
+                        <>[SANDBOX] Sandbox Simulated Cancellation — {currentPlan === 'pro' ? 'AIRA Pro' : 'AIRA Plus'} active until</>
+                      ) : (
+                        <>
+                          {currentPlan === 'pro' ? 'AIRA Pro' : 'AIRA Plus'} — Active until{' '}
+                          {activeSubSummary.currentPeriodEnd
+                            ? new Date(activeSubSummary.currentPeriodEnd).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium' })
+                            : 'period end'}
+                        </>
+                      )}
                     </span>
                   </div>
                   <p className="text-[11px] text-amber-900/90 dark:text-amber-200/90">
-                    Upgrading replaces your current plan immediately with fresh credits unlocked.
+                    {activeSubSummary.sandboxCancelled
+                      ? 'Cancellation was simulated in a test environment — no live provider call was made.'
+                      : activeSubSummary.cancellationImmediate
+                        ? 'Automatic renewal cancelled. Paid plan features and remaining credits stay active until the end of your billing cycle.'
+                        : 'Upgrading replaces your current plan immediately with fresh credits unlocked.'}
                   </p>
                 </div>
               )}

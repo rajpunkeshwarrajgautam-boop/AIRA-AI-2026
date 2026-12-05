@@ -272,7 +272,7 @@ describe('Paid Subscription Cancellation & Credit Lifecycle Regression Suite (17
     });
 
     // Cashfree /manage { action: CANCEL } returns OK, then fires SUBSCRIPTION_STATUS_CHANGED CANCELLED
-    global.fetch = (async () => new Response(JSON.stringify({ subscription_status: 'CANCELLED' }), { status: 200 })) as any;
+    global.fetch = (async () => new Response(JSON.stringify({ subscription_id: gwSubId, subscription_status: 'CANCELLED' }), { status: 200 })) as any;
 
     const cancelRes = await paymentGatewayService.cancelSubscription(p);
     assert.equal(cancelRes.success, true);
@@ -331,7 +331,7 @@ describe('Paid Subscription Cancellation & Credit Lifecycle Regression Suite (17
       paymentId: `cf_pay_plus_${Date.now()}`
     });
 
-    global.fetch = (async () => new Response(JSON.stringify({ subscription_status: 'CANCELLED' }), { status: 200 })) as any;
+    global.fetch = (async () => new Response(JSON.stringify({ subscription_id: gwSubId, subscription_status: 'CANCELLED' }), { status: 200 })) as any;
     await paymentGatewayService.cancelSubscription(p);
 
     const whBody = JSON.stringify({
@@ -352,7 +352,7 @@ describe('Paid Subscription Cancellation & Credit Lifecycle Regression Suite (17
     assert.equal(ent.savedAgentsLimit, 3);
   });
 
-  it('3. Razorpay Pro & Plus cancellation uses cancel_at_cycle_end: 1 and preserves paid entitlements cleanly', async () => {
+  it('3. Razorpay Pro immediate cancellation preserves paid entitlements before and after webhook reconciliation', async () => {
     const p = uid('rzp_cancel');
     const gwSubId = `sub_rzp_${Date.now()}`;
     await seedPaidSubscription({
@@ -366,14 +366,30 @@ describe('Paid Subscription Cancellation & Credit Lifecycle Regression Suite (17
     let sentCancelBody: any = null;
     global.fetch = (async (_url: any, init: any) => {
       sentCancelBody = JSON.parse(String(init?.body || '{}'));
-      return new Response(JSON.stringify({ id: gwSubId, status: 'active', cancel_at_cycle_end: 1 }), { status: 200 });
+      return new Response(JSON.stringify({ id: gwSubId, status: 'cancelled', has_scheduled_changes: false, charge_at: null }), { status: 200 });
     }) as any;
 
     const cancelRes = await paymentGatewayService.cancelSubscription(p);
     assert.equal(cancelRes.success, true);
-    assert.deepEqual(sentCancelBody, { cancel_at_cycle_end: 1 });
+    assert.deepEqual(sentCancelBody, { cancel_at_cycle_end: false });
 
-    // Even before end-of-cycle webhook or immediately if subscription.cancelled fires early:
+    // Verify paid access immediately, before cancellation webhook delivery.
+    const entBeforeWebhook =
+      await commercialBillingService.getEntitlements(p);
+
+    assert.equal(entBeforeWebhook.plan, 'pro');
+    assert.equal(entBeforeWebhook.availableCredits, 7600);
+
+    const cancelledBeforeWebhook = await db('subscriptions')
+      .where({ gateway_subscription_id: gwSubId })
+      .first();
+
+    assert.equal(cancelledBeforeWebhook.status, 'cancelled');
+    assert.equal(cancelledBeforeWebhook.cancel_at_period_end, true);
+
+    const originalPaidEnd = cancelledBeforeWebhook.current_period_end;
+
+    // Provider cancellation is terminal; paid access expires independently.
     const whRaw = JSON.stringify({
       event_id: `evt_rzp_cancel_${Date.now()}`,
       event: 'subscription.cancelled',
@@ -387,6 +403,12 @@ describe('Paid Subscription Cancellation & Credit Lifecycle Regression Suite (17
     assert.equal(ent.availableCredits, 7600);
     const subRow = await db('subscriptions').where({ gateway_subscription_id: gwSubId }).first();
     assert.equal(subRow.cancel_at_period_end, true);
+    assert.equal(subRow.status, 'cancelled');
+    assert.equal(
+      subRow.current_period_end,
+      originalPaidEnd,
+      'Cancellation webhook must preserve the paid period end'
+    );
   });
 
   it('4. Cashfree SUBSCRIPTION_STATUS_CHANGED CANCELLED webhook preserves historical paid invoice and period-end state', async () => {
@@ -673,11 +695,22 @@ describe('Paid Subscription Cancellation & Credit Lifecycle Regression Suite (17
     assert.equal(failedLifecycle.activeSubscription?.cancelAtPeriodEnd, false);
     assert.equal((failedLifecycle as any).latestSubscriptionLifecycle?.state, 'CANCELLATION_FAILED');
 
-    // Retry succeeds
-    global.fetch = (async () => new Response(JSON.stringify({ subscription_status: 'CANCELLED' }), { status: 200 })) as any;
+    // Retry must reconcile the ambiguous previous attempt before POST.
+    const retryRequests: string[] = [];
+
+    global.fetch = (async (_url: any, init: any) => {
+      const method = init?.method || 'GET';
+      retryRequests.push(method);
+
+      return new Response(JSON.stringify({
+        subscription_id: gwSubId,
+        subscription_status: method === 'GET' ? 'ACTIVE' : 'CANCELLED'
+      }), { status: 200 });
+    }) as any;
     const okRes = await paymentGatewayService.cancelSubscription(p);
     assert.equal(okRes.success, true);
     assert.equal(okRes.gatewayCancelled, true);
+    assert.deepEqual(retryRequests, ['GET', 'POST']);
   });
 
   it('13. Attempting same-tier repurchase during active cancelled period is blocked; upgrading Plus->Pro is permitted', async () => {
@@ -741,8 +774,9 @@ describe('Paid Subscription Cancellation & Credit Lifecycle Regression Suite (17
       paymentId: `pay_late_1_${Date.now()}`
     });
 
-    global.fetch = (async () => new Response(JSON.stringify({ id: gwSubId, status: 'active' }), { status: 200 })) as any;
-    await paymentGatewayService.cancelSubscription(p);
+    global.fetch = (async () => new Response(JSON.stringify({ id: gwSubId, status: 'cancelled', has_scheduled_changes: false, charge_at: null }), { status: 200 })) as any;
+    const cancelRes = await paymentGatewayService.cancelSubscription(p);
+    assert.equal(cancelRes.success, true);
 
     const lateRaw = JSON.stringify({
       event_id: `evt_late_charge_${Date.now()}`,
@@ -773,7 +807,7 @@ describe('Paid Subscription Cancellation & Credit Lifecycle Regression Suite (17
       paymentId: `cf_pay_conc_${Date.now()}`
     });
 
-    global.fetch = (async () => new Response(JSON.stringify({ subscription_status: 'CANCELLED' }), { status: 200 })) as any;
+    global.fetch = (async () => new Response(JSON.stringify({ subscription_id: gwSubId, subscription_status: 'CANCELLED' }), { status: 200 })) as any;
 
     const ts = String(Math.floor(Date.now() / 1000));
     const raw = JSON.stringify({
@@ -818,7 +852,7 @@ describe('Paid Subscription Cancellation & Credit Lifecycle Regression Suite (17
 
     global.fetch = (async (url: any, init?: any) => {
       if (String(url).includes('cashfree.com') || String(url).includes('razorpay.com')) {
-        return new Response(JSON.stringify({ subscription_status: 'CANCELLED' }), { status: 200 });
+        return new Response(JSON.stringify({ subscription_id: gwA, subscription_status: 'CANCELLED' }), { status: 200 });
       }
       return origFetch(url, init);
     }) as any;
@@ -939,4 +973,503 @@ describe('Paid Subscription Cancellation & Credit Lifecycle Regression Suite (17
     assert.equal(sPendingPay.subscriptionLifecycle?.state, 'PAYMENT_PENDING');
     assert.ok(sPendingPay.pendingSubscription);
   });
+
+  // ─── T2: Sandbox cancellation labeling (D3) ───────────────────────
+  it('18. Sandbox cancellation includes [SANDBOX] prefix and sandboxCancelled metadata flag', async () => {
+    // Ensure sandbox mode is active and no live API keys are present
+    const savedEnv = { ...process.env };
+    delete process.env.RAZORPAY_KEY_ID;
+    delete process.env.RAZORPAY_KEY_SECRET;
+    delete process.env.CASHFREE_APP_ID;
+    delete process.env.CASHFREE_SECRET_KEY;
+    // This scenario intentionally tests isolated local simulation,
+    // not deployed staging simulation authorization.
+    delete process.env.VERCEL;
+    delete process.env.VERCEL_ENV;
+    delete process.env.AIRA_ENVIRONMENT;
+    process.env.NODE_ENV = 'test';
+    process.env.AIRA_ENABLE_TEST_FULFILLMENT = 'true';
+
+    const p = uid('sandbox_cancel_label');
+    const gwSubId = `cf_sandbox_${Date.now()}`;
+    await seedPaidSubscription({
+      principalId: p,
+      planId: 'pro',
+      gateway: 'cashfree',
+      gatewaySubId: gwSubId,
+      paymentId: `cf_pay_sandbox_${Date.now()}`
+    });
+
+    const cancelRes = await paymentGatewayService.cancelSubscription(p);
+
+    // The sandbox path MUST label itself so operators can distinguish simulated from real
+    assert.ok(
+      cancelRes.message.includes('[SANDBOX]'),
+      `Expected [SANDBOX] prefix in message, got: "${cancelRes.message}"`
+    );
+
+    const lifecycle = await paymentGatewayService.getCustomerBillingLifecycleState(p);
+    const activeMeta = lifecycle.activeSubscription
+      ? (await db('subscriptions').where({ id: lifecycle.activeSubscription.id }).first()).metadata
+      : null;
+    const metaParsed = typeof activeMeta === 'string'
+      ? JSON.parse(activeMeta)
+      : (activeMeta || {});
+
+    assert.equal(
+      metaParsed.sandboxCancelled,
+      true,
+      'Sandbox cancellation must set sandboxCancelled: true in subscription metadata'
+    );
+
+    // Restore env
+    Object.assign(process.env, savedEnv);
+  });
+
+  // ─── T1: Razorpay already-terminal → idempotent success (D1 + A6) ──
+  it('21. Razorpay POST to already-CANCELLED subscription returns idempotent success (not double-cancel)', async () => {
+    const savedEnv = { ...process.env };
+    delete process.env.CASHFREE_APP_ID;
+    delete process.env.CASHFREE_SECRET_KEY;
+    delete process.env.AIRA_ENABLE_TEST_FULFILLMENT;
+
+    const p = uid('rzp_already_cancelled');
+    const gwSubId = `sub_rzp_alr_${Date.now()}`;
+    await seedPaidSubscription({
+      principalId: p,
+      planId: 'pro',
+      gateway: 'razorpay',
+      gatewaySubId: gwSubId,
+      paymentId: `rzp_pay_lrd_${Date.now()}`
+    });
+
+    // Razorpay cancel POST returns 200 but subscription is ALREADY CANCELLED — this should be idempotent success
+    let called = false;
+    global.fetch = (async (url: any) => {
+      called = true;
+      if (String(url).includes('/cancel')) {
+        // POST /cancel returns 200 OK (provider accepted, but sub already CANCELLED)
+        return new Response(JSON.stringify({
+          id: gwSubId,
+          entity: 'subscription',
+          status: 'cancelled',
+          cancel_at_cycle_end: false
+        }), { status: 200 });
+      }
+      return origFetch(url);
+    }) as any;
+
+    const cancelRes = await paymentGatewayService.cancelSubscription(p);
+
+    // Per A6: provider-reported already-terminal = idempotent success, not double-cancel
+    assert.ok(called, 'Razorpay cancel endpoint was called');
+    assert.equal(cancelRes.success, true, 'Already-terminal must return success (idempotent)');
+    assert.equal(cancelRes.gatewayCancelled, true);
+
+    Object.assign(process.env, savedEnv);
+  });
+
+  // ─── T3: Pending lifecycle state (D4) ────────────────────────
+  it('19. Cashfree pending cancellation maps to CANCELLATION_PENDING lifecycle state', async () => {
+    const savedEnv = { ...process.env };
+    delete process.env.RAZORPAY_KEY_ID;
+    delete process.env.RAZORPAY_KEY_SECRET;
+    delete process.env.CASHFREE_APP_ID;
+    delete process.env.CASHFREE_SECRET_KEY;
+    // This scenario intentionally tests isolated local simulation,
+    // not deployed staging simulation authorization.
+    delete process.env.VERCEL;
+    delete process.env.VERCEL_ENV;
+    delete process.env.AIRA_ENVIRONMENT;
+    process.env.NODE_ENV = 'test';
+    process.env.AIRA_ENABLE_TEST_FULFILLMENT = 'true';
+
+    const p = uid('pending_cancel_state');
+    const gwSubId = `cf_pending_${Date.now()}`;
+    await seedPaidSubscription({
+      principalId: p,
+      planId: 'pro',
+      gateway: 'cashfree',
+      gatewaySubId: gwSubId,
+      paymentId: `cf_pay_pending_${Date.now()}`
+    });
+
+    // Cashfree /manage CANCEL returns SCHEDULED_CANCEL (not confirmed immediately)
+    global.fetch = (async () => new Response(JSON.stringify({ subscription_status: 'SCHEDULED_CANCEL' }), { status: 200 })) as any;
+
+    const cancelRes = await paymentGatewayService.cancelSubscription(p);
+    assert.equal(cancelRes.success, true);
+
+    const lifecycle = await paymentGatewayService.getCustomerBillingLifecycleState(p);
+    assert.equal(
+      lifecycle.latestSubscriptionLifecycle?.state,
+      'CANCELLATION_PENDING',
+      `Expected CANCELLATION_PENDING but got: ${lifecycle.latestSubscriptionLifecycle?.state}`
+    );
+    assert.equal(lifecycle.activeSubscription?.cancellationImmediate, false);
+
+    Object.assign(process.env, savedEnv);
+  });
+
+  // ─── T4: Definitive CANCELLED → cancellationImmediate (D4) ───
+  it('20. Definitive CANCELLED confirms immediately and sets cancellationImmediate: true', async () => {
+    const savedAppId = process.env.CASHFREE_APP_ID;
+    const savedSecret = process.env.CASHFREE_SECRET_KEY;
+    process.env.CASHFREE_APP_ID = 'cf_test_imm_app';
+    process.env.CASHFREE_SECRET_KEY = 'cf_test_imm_secret';
+
+    try {
+      const p = uid('immediate_cancel');
+      const gwSubId = `cf_immediate_${Date.now()}`;
+      await seedPaidSubscription({
+        principalId: p,
+        planId: 'pro',
+        gateway: 'cashfree',
+        gatewaySubId: gwSubId,
+        paymentId: `cf_pay_imm_${Date.now()}`
+      });
+
+      // Cashfree /manage CANCEL returns definitive CANCELLED
+      global.fetch = (async () => new Response(JSON.stringify({ subscription_id: gwSubId, subscription_status: 'CANCELLED' }), { status: 200 })) as any;
+
+      const cancelRes = await paymentGatewayService.cancelSubscription(p);
+      assert.equal(cancelRes.success, true);
+
+      const lifecycle = await paymentGatewayService.getCustomerBillingLifecycleState(p);
+      assert.ok(
+        lifecycle.activeSubscription?.cancellationImmediate,
+        'Definitive CANCELLED must set cancellationImmediate: true'
+      );
+      assert.equal(lifecycle.latestSubscriptionLifecycle?.state, 'ACTIVE_CANCEL_SCHEDULED');
+    } finally {
+      if (savedAppId === undefined) delete process.env.CASHFREE_APP_ID;
+      else process.env.CASHFREE_APP_ID = savedAppId;
+      if (savedSecret === undefined) delete process.env.CASHFREE_SECRET_KEY;
+      else process.env.CASHFREE_SECRET_KEY = savedSecret;
+    }
+  });
+
+  // ─── T6: Pending → webhook CONFIRMED → UI copy flip (A2) ──────────
+  it('22. Pending cancellation webhooks to CONFIRMED flips lifecycle state without corrupting period-end', async () => {
+    const p = uid('pending_webhook_flip');
+    const gwSubId = `cf_pending_wf_${Date.now()}`;
+    const { subId } = await seedPaidSubscription({
+      principalId: p,
+      planId: 'pro',
+      gateway: 'cashfree',
+      gatewaySubId: gwSubId,
+      paymentId: `cf_pay_wf_${Date.now()}`
+    });
+
+    // Simulate pending cancellation (Cashfree SCHEDULED_CANCEL → CANCELLATION_PENDING)
+    global.fetch = (async () => new Response(JSON.stringify({ subscription_status: 'SCHEDULED_CANCEL' }), { status: 200 })) as any;
+    const cancelRes = await paymentGatewayService.cancelSubscription(p);
+    assert.equal(cancelRes.success, true);
+
+    let lifecycle = await paymentGatewayService.getCustomerBillingLifecycleState(p);
+    assert.equal(lifecycle.latestSubscriptionLifecycle?.state, 'CANCELLATION_PENDING');
+
+    // Now webhook delivers definitive CANCELLED
+    const subRow = await db('subscriptions').where({ id: subId }).first();
+    assert.ok(subRow, 'Seeded subscription must exist');
+    const currentPeriodEnd = Number(subRow.current_period_end);
+
+    const whRaw = JSON.stringify({
+      type: 'SUBSCRIPTION_STATUS_CHANGED',
+      event_time: new Date().toISOString(),
+      data: {
+        subscription_details: {
+          subscription_id: subId,
+          cf_subscription_id: gwSubId,
+          subscription_status: 'CANCELLED'
+        }
+      }
+    });
+    const evId = `evt_wf_cancelled_${Date.now()}`;
+    createdEventIds.push(evId);
+    await paymentGatewayService.processCashfreeWebhook(whRaw, signCashfree(whRaw, String(Math.floor(Date.now() / 1000))), String(Math.floor(Date.now() / 1000)), evId);
+
+    lifecycle = await paymentGatewayService.getCustomerBillingLifecycleState(p);
+    assert.ok(
+      lifecycle.activeSubscription?.cancellationImmediate,
+      'Webhook CANCELLED must flip cancellationImmediate to true'
+    );
+    assert.equal(lifecycle.activeSubscription?.currentPeriodEnd, currentPeriodEnd);
+  });
+
+  // ─── T7: Late/duplicate webhook → no double-transition (A2) ──────────
+  it('23. Duplicate cancellation webhooks are idempotent — no double-transition or period corruption', async () => {
+    const p = uid('dup_webhook');
+    const gwSubId = `cf_dup_${Date.now()}`;
+    await seedPaidSubscription({
+      principalId: p,
+      planId: 'pro',
+      gateway: 'cashfree',
+      gatewaySubId: gwSubId,
+      paymentId: `cf_pay_dup_${Date.now()}`
+    });
+
+    // First webhook: CANCELLED
+    let whRaw = JSON.stringify({
+      type: 'SUBSCRIPTION_STATUS_CHANGED',
+      event_time: new Date().toISOString(),
+      data: {
+        subscription_details: {
+          cf_subscription_id: gwSubId,
+          subscription_status: 'CANCELLED'
+        }
+      }
+    });
+    const ev1 = `evt_dup_1_${Date.now()}`;
+    createdEventIds.push(ev1);
+    await paymentGatewayService.processCashfreeWebhook(whRaw, signCashfree(whRaw, String(Math.floor(Date.now() / 1000))), String(Math.floor(Date.now() / 1000)), ev1);
+
+    let lifecycle = await paymentGatewayService.getCustomerBillingLifecycleState(p);
+    assert.ok(lifecycle.activeSubscription?.cancellationImmediate);
+    const periodEnd1 = lifecycle.activeSubscription.currentPeriodEnd;
+
+    // Duplicate webhook (same content, different event_id)
+    whRaw = JSON.stringify({
+      type: 'SUBSCRIPTION_STATUS_CHANGED',
+      event_time: new Date().toISOString(),
+      data: {
+        subscription_details: {
+          cf_subscription_id: gwSubId,
+          subscription_status: 'CANCELLED'
+        }
+      }
+    });
+    const ev2 = `evt_dup_2_${Date.now()}`;
+    createdEventIds.push(ev2);
+    await paymentGatewayService.processCashfreeWebhook(whRaw, signCashfree(whRaw, String(Math.floor(Date.now() / 1000))), String(Math.floor(Date.now() / 1000)), ev2);
+
+    lifecycle = await paymentGatewayService.getCustomerBillingLifecycleState(p);
+    assert.equal(lifecycle.activeSubscription?.currentPeriodEnd, periodEnd1, 'Duplicate webhook must not alter period-end');
+    assert.ok(lifecycle.activeSubscription?.cancellationImmediate);
+  });
+
+
+  // SECURITY_CERT_20261204
+  // Preserve original payment fixtures and verify cancellation evidence.
+
+  const invalidCancellationResponses = [
+    { name: 'malformed JSON', body: '{invalid-json' },
+    { name: 'empty object', body: '{}' },
+    { name: 'unknown status', body: '{"subscription_status":"UNKNOWN_STATE"}' },
+    { name: 'invalid status type', body: '{"subscription_status":123}' }
+  ];
+
+  for (const scenario of invalidCancellationResponses) {
+    it(`Security: Cashfree rejects ${scenario.name} without revoking paid access`, async () => {
+      const p = uid('cf_security_negative');
+      const gwSubId = `cf_sec_${crypto.randomUUID()}`;
+
+      const { subId, periodEnd } = await seedPaidSubscription({
+        principalId: p,
+        planId: 'pro',
+        gateway: 'cashfree',
+        gatewaySubId: gwSubId,
+        paymentId: `cf_pay_${crypto.randomUUID()}`
+      });
+
+      const before = await commercialBillingService.getEntitlements(p);
+
+      assert.equal(before.plan, 'pro');
+      assert.equal(before.availableCredits, 7600);
+
+      global.fetch = (async () =>
+        new Response(scenario.body, { status: 200 })
+      ) as any;
+
+      const result = await paymentGatewayService.cancelSubscription(p);
+
+      assert.equal(result.success, false);
+      assert.equal(result.gatewayCancelled, false);
+
+      const row = await db('subscriptions').where({ id: subId }).first();
+
+      assert.ok(row);
+      assert.equal(row.status, 'active');
+      assert.equal(row.cancel_at_period_end, false);
+      assert.equal(Number(row.current_period_end), periodEnd);
+
+      const after = await commercialBillingService.getEntitlements(p);
+
+      assert.equal(after.plan, 'pro');
+      assert.equal(after.availableCredits, before.availableCredits);
+    });
+  }
+
+  it('Security: Cashfree pending acknowledgement preserves paid access without immediate confirmation', async () => {
+    const p = uid('cf_security_pending');
+    const gwSubId = `cf_pending_${crypto.randomUUID()}`;
+
+    const { periodEnd } = await seedPaidSubscription({
+      principalId: p,
+      planId: 'pro',
+      gateway: 'cashfree',
+      gatewaySubId: gwSubId,
+      paymentId: `cf_pay_${crypto.randomUUID()}`
+    });
+
+    global.fetch = (async () =>
+      new Response(
+        JSON.stringify({ subscription_status: 'ACTIVE' }),
+        { status: 200 }
+      )
+    ) as any;
+
+    const result = await paymentGatewayService.cancelSubscription(p);
+    assert.equal(result.success, true);
+
+    const lifecycle = await paymentGatewayService.getCustomerBillingLifecycleState(p);
+
+    assert.equal(
+      lifecycle.latestSubscriptionLifecycle?.state,
+      'CANCELLATION_PENDING'
+    );
+
+    assert.equal(lifecycle.activeSubscription?.cancellationImmediate, false);
+    assert.equal(lifecycle.activeSubscription?.currentPeriodEnd, periodEnd);
+
+    const ent = await commercialBillingService.getEntitlements(p);
+
+    assert.equal(ent.plan, 'pro');
+    assert.equal(ent.availableCredits, 7600);
+  });
+
+  it('Security: Cashfree definitive cancellation preserves paid entitlement until period end', async () => {
+    const p = uid('cf_security_confirmed');
+    const gwSubId = `cf_confirmed_${crypto.randomUUID()}`;
+
+    const { periodEnd } = await seedPaidSubscription({
+      principalId: p,
+      planId: 'pro',
+      gateway: 'cashfree',
+      gatewaySubId: gwSubId,
+      paymentId: `cf_pay_${crypto.randomUUID()}`
+    });
+
+    global.fetch = (async () =>
+      new Response(
+        JSON.stringify({ subscription_id: gwSubId, subscription_status: 'CANCELLED' }),
+        { status: 200 }
+      )
+    ) as any;
+
+    const result = await paymentGatewayService.cancelSubscription(p);
+
+    assert.equal(result.success, true);
+    assert.equal(result.gatewayCancelled, true);
+
+    const lifecycle = await paymentGatewayService.getCustomerBillingLifecycleState(p);
+
+    assert.equal(lifecycle.activeSubscription?.cancellationImmediate, true);
+    assert.equal(lifecycle.activeSubscription?.currentPeriodEnd, periodEnd);
+
+    const ent = await commercialBillingService.getEntitlements(p);
+
+    assert.equal(ent.plan, 'pro');
+    assert.equal(ent.availableCredits, 7600);
+  });
+
+
+  // AUTHENTICATED_UNPAID_ENTITLEMENT_20261204
+
+  for (const plan of ['plus', 'pro'] as const) {
+    it(`Security: authenticated unpaid ${plan} checkout cannot unlock paid access`, async () => {
+      const p = uid(`unpaid_authenticated_${plan}`);
+      const customer =
+        await commercialBillingService.getOrCreateCustomer(p);
+
+      const now = Date.now();
+      const subId = `pur_${crypto.randomUUID()}`;
+      const gwSubId = `sub_unpaid_${crypto.randomUUID()}`;
+
+      await db('subscriptions').insert({
+        id: subId,
+        customer_id: customer.id,
+        plan_id: plan,
+        price_id: `price_${plan}_inr`,
+        status: 'authenticated',
+        gateway: 'razorpay',
+        gateway_subscription_id: gwSubId,
+        currency: 'INR',
+        amount_minor_units: plan === 'pro' ? 99900 : 39900,
+        current_period_start: now,
+        current_period_end: futureMonth(now),
+        cancel_at_period_end: false,
+        metadata: JSON.stringify({
+          principalId: p,
+          auth_payment_id: `pay_auth_${crypto.randomUUID()}`,
+          fulfilledCycle: 0
+        }),
+        created_at: now,
+        updated_at: now
+      });
+
+      const before =
+        await commercialBillingService.getEntitlements(p);
+
+      assert.equal(before.plan, 'free');
+      assert.equal(before.availableCredits, 100);
+      assert.equal(before.dailyStandardChatLimit, 15);
+
+      const tier = await resolveCallerTier({
+        principal: { userId: p }
+      } as any);
+
+      assert.equal(tier, 'free');
+
+      assert.deepEqual(
+        await paymentGatewayService.getInvoices(p),
+        []
+      );
+
+      const summary =
+        await paymentGatewayService.getCustomerBillingLifecycleState(p);
+
+      assert.equal(summary.activeSubscription, null);
+
+      global.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            id: gwSubId,
+            status: 'cancelled',
+            charge_at: null
+          }),
+          { status: 200 }
+        )
+      ) as any;
+
+      const cancellation =
+        await paymentGatewayService.cancelSubscription(p);
+
+      assert.equal(cancellation.success, true);
+      assert.equal(cancellation.gatewayCancelled, true);
+
+      const row =
+        await db('subscriptions').where({ id: subId }).first();
+
+      const meta = typeof row.metadata === 'string'
+        ? JSON.parse(row.metadata)
+        : row.metadata;
+
+      assert.equal(row.status, 'cancelled');
+      assert.equal(row.cancel_at_period_end, false);
+      assert.equal(meta.hadPaidSubscription, false);
+      assert.equal(meta.lifecycleStage, 'UNPAID_CHECKOUT_CANCELLED');
+
+      const after =
+        await commercialBillingService.getEntitlements(p);
+
+      assert.equal(after.plan, 'free');
+      assert.equal(after.availableCredits, 100);
+
+      assert.deepEqual(
+        await paymentGatewayService.getInvoices(p),
+        []
+      );
+    });
+  }
 });

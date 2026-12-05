@@ -298,8 +298,9 @@ test.describe('Real PostgreSQL Payment-Integrity & Failure Scenarios Matrix (T1â
 
   // T3: Missing billing period / renewal with missing end date & Insufficient evidence handling
   test('T3: Renewal with missing end date anchors strictly to previous period end; Insufficient evidence fails closed', async () => {
-    const initialStart = Date.now() - 30 * 86400000;
-    const initialEnd = Date.now(); // Period ends now
+    // Fixed timestamps for deterministic test results
+    const initialStart = Date.parse('2023-12-31T00:00:00.000Z');
+    const initialEnd = Date.parse('2024-01-31T00:00:00.000Z'); // calendar month end
     const subId = 'sub_t3_003';
     const gwSubId = 'sub_gw_t3_003';
     const custId = 'cust_t3_003';
@@ -316,13 +317,13 @@ test.describe('Real PostgreSQL Payment-Integrity & Failure Scenarios Matrix (T1â
       status: 'active',
       currentPeriodStart: initialStart,
       currentPeriodEnd: initialEnd,
-      meta: { principalId: princId, customerId: custId, tier: 'plus', fulfilledCycle: 1, initialPaymentId: 'pay_t3_init' }
+      meta: { principalId: princId, customerId: custId, tier: 'plus', fulfilledCycle: 1, initialPaymentId: 'pay_t3_init', billingAnchorDay: 31 }
     });
 
     // Part A: Legitimate renewal with cycleNumber=2 and new payment ID, but MISSING current_end
     const renewalPayload = {
       event: 'subscription.charged',
-      id: `evt_t3_renew_${Date.now()}`,
+      id: `evt_t3_renew_2023-12-31T00:00:00.000Z`,
       payload: {
         subscription: {
           entity: {
@@ -347,15 +348,22 @@ test.describe('Real PostgreSQL Payment-Integrity & Failure Scenarios Matrix (T1â
     const resRenewal = await service.processRazorpayWebhook(rawRenewal, sigRenewal);
     assert.strictEqual(resRenewal.status, 'PROCESSED');
 
-    // Verify that current_period_end was anchored to initialEnd + 30 days (NOT Date.now() + 30 days)
+    // Verify that current_period_end was anchored to initialEnd + calendar month (NOT 30 days)
     const updatedSub = await db('subscriptions').where({ id: subId }).first();
-    assert.strictEqual(Number(updatedSub.current_period_end), initialEnd + 30 * 86400000);
+
+    // Independently specified calendar-month renewal end.
+    const expectedEnd = Date.parse('2024-02-29T00:00:00.000Z');
+    assert.strictEqual(
+      Number(updatedSub.current_period_end),
+      expectedEnd,
+      'Renewal must end on the correct calendar-month date'
+    );
     assert.strictEqual(Number(updatedSub.current_period_start), initialEnd);
 
     // Part B: Active subscription with an event claiming renewal (subscription.renewed) but ZERO evidence
     const unevidencedPayload = {
       event: 'subscription.renewed',
-      id: `evt_t3_fake_${Date.now()}`,
+      id: `evt_t3_fake_2023-12-31T00:00:00.000Z`,
       payload: {
         subscription: {
           entity: {

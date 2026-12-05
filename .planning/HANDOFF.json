@@ -1,7 +1,7 @@
-{
+﻿{
   "schema": "handoff/v2",
-  "updated_at": "2026-11-29T14:05:00+05:30",
-  "phase": "GLOBAL_PAYMENTS_BILLING_V2_CX_IA_CORRECTED",
+  "updated_at": "2026-11-30T14:30:00+05:30",
+  "phase": "RAZORPAY_CANCELLATION_INTEGRITY_REMEDIATION",
   "staging_baseline": {
     "runtime_commit": "5da4a4d1c0987de68e75eaddd24d60fab7c51264",
     "pr": 218,
@@ -12,29 +12,43 @@
     "staging_neon_endpoint": "ep-twilight-cherry-b3iz2oqv",
     "applied_migrations": 36,
     "latest_migration": "036_gst_invoice_compliance_snapshots.ts",
+    "migration_036_applied": "2026-11-28 (before PR #218 merge) — do NOT re-apply",
     "public_tables": 55,
     "historical_invoices_preserved": 5
   },
-  "v2_candidate": {
+  "v2_ci_verified": {
+    "sha": "f3bc06a5e11c0d2e3307c65d1e9035252d97c3fe",
     "branch": "feat/global-payments-billing-v2",
-    "base_branch": "staging",
     "pr": 219,
-    "specification": "docs/GLOBAL_PAYMENTS_BILLING_V2_SPECIFICATION.md (SPEC-GLOBAL-BILLING-V2-2026-01)",
-    "cx_ia_status": "CORRECTED (Stage A/B cleanly separated, settings decluttered, 13 browser screenshots captured)",
-    "local_verification": {
-      "gate4_browser_acceptance": "52/52 PASS (Headless Edge, 5 suites)",
-      "cx_ia_regression": "6/6 PASS",
-      "pricing_modal_lifecycle": "21/21 PASS",
-      "commercial_gst_tax": "11/11 PASS",
-      "invoice_concurrency_integrity": "35/35 PASS",
-      "cashfree_razorpay_recurring_lifecycle": "31/31 PASS",
-      "remediations": "53/53 PASS",
-      "release_auth_unit": "52/52 PASS",
-      "typecheck": "PASS (Exit 0 across all tsconfigs)",
-      "build": "PASS (Exit 0, 11.40s)",
-      "secrets_hygiene": "PASS (0 exposed across tracked files)",
-      "db_verify_deploy": "READY (36 migrations, byte-identical 036 preserved)"
-    }
+    "status": "CI_PASS",
+    "ci_fast_ci_push": "SUCCESS (run 46181981854, 4m28s)",
+    "ci_fast_ci_pr": "SUCCESS (run 46181987184, 10m3s)",
+    "ci_pg_cert": "SUCCESS (run 46181987201, 2m25s)",
+    "key_fix": "Three-way lutAvailable GST logic (true/false/undefined) for export invoicing",
+    "cx_ia_status": "CORRECTED — Stage A/B separated, settings decluttered, 13 browser screenshots captured"
+  },
+  "cancellation_fix": {
+    "branch": "fix/subscription-cancellation-integrity-20261129",
+    "head_sha": "f115ed7",
+    "worktree": "D:\\AIRA-QWEN",
+    "defects_addressed": ["D1", "D3", "D4", "D5", "D5b"],
+    "files_changed": [
+      "apps/api/src/billing/payment-gateway-service.ts",
+      "src/components/SettingsModal.tsx",
+      "test/razorpay-cancellation-integrity.test.ts",
+      "test/subscription-cancellation-lifecycle.test.ts",
+      "docs/handoffs/cancellation-integrity.md"
+    ],
+    "tests": {
+      "razorpay-cancellation-integrity.test.ts": "5/5 PASS (local 2026-11-30)",
+      "subscription-cancellation-lifecycle.test.ts": "PG-dependent tests require CI (local ECONNREFUSED 5432)"
+    },
+    "local_quality_gates": {
+      "tsc_noEmit": "PASS (exit 0)",
+      "vite_build": "PASS (exit 0, 5.38s)",
+      "governance_exclusions": ["QWEN.md", ".playwright-mcp/", ".serena/"]
+    },
+    "status": "IMPLEMENTED_VERIFIED_PENDING_PUSH_AND_CI"
   },
   "knowledge_graph": {
     "nodes": 53,
@@ -42,11 +56,13 @@
     "json": ".planning/graphs/payment_billing_knowledge_graph.json",
     "manifest": ".planning/graphs/manifest.json",
     "report": ".planning/graphs/PAYMENT_BILLING_GRAPH_REPORT.md",
-    "sha256": "02e7cc90bb6ed84663ebe143d550d0a4c2fac45e7c2ac8b31c84e827f0f67c49"
+    "sha256": "02e7cc90bb6ed84663ebe143d550d0a4c2fac45e7c2ac8b31c84e827f0f67c49",
+    "note": "Requires update with cancellation fix nodes after CI pass"
   },
   "production_hold": {
     "pr_215": "STRICT_HOLD",
     "prod_branch": "prod-release",
+    "prod_neon": "old-sky-50952395",
     "external_blockers": [
       "U1_GST_AMENDMENT",
       "U2_CA_SIGNOFF",
@@ -56,5 +72,5 @@
       "U6_RAZORPAY_INTL_ACTIVATION"
     ]
   },
-  "next_authorized_action": "Review Draft PR #219 targeting staging and verify remote CI checks before any staging merge decision."
+  "next_authorized_action": "Await security review result, push fix/subscription-cancellation-integrity-20261129, open PR targeting feat/global-payments-billing-v2, verify CI, update knowledge graph with cancellation fix nodes."
 }
