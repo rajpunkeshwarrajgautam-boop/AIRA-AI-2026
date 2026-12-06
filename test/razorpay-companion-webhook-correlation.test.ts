@@ -262,6 +262,7 @@ describe('Gate 4 Razorpay Recurring Subscription Companion Webhook Correlation S
     const subMeta = JSON.parse(sub.metadata);
     assert.equal(subMeta.lastPaymentId, PAYMENT_ID);
     assert.equal(subMeta.fulfilledCycle, 1);
+    assert.equal(subMeta.reconciliationStatus, 'PROVIDER_CONFIRMED_PAID');
 
     // Verified GST invoice generated
     assert.equal(tables.billing_invoices.length, 1);
@@ -819,7 +820,11 @@ describe('Gate 4 Razorpay Recurring Subscription Companion Webhook Correlation S
     // Final Invariant Checks
     assert.equal(tables.subscriptions[0].status, 'active');
     assert.equal(tables.billing_invoices.length, 1);
-    assert.equal(tables.billing_invoices[0].invoice_number, 'INV-2026-0001');
+    const istNow = new Date(Date.now() + 330 * 60_000);
+    const fyStart = istNow.getUTCFullYear() - (istNow.getUTCMonth() < 3 ? 1 : 0);
+    const compactFy = `${String(fyStart).slice(-2)}-${String(fyStart + 1).slice(-2)}`;
+    assert.equal(tables.billing_invoices[0].invoice_number, `INV/${compactFy}/00001`);
+    assert.equal(JSON.parse(tables.subscriptions[0].metadata).reconciliationStatus, 'PROVIDER_CONFIRMED_PAID');
 
     assert.equal(Number(tables.billing_invoices[0].total_amount), 999);
     assert.equal(tables.payment_gateway_events.length, 5);

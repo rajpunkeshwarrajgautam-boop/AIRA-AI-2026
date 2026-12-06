@@ -301,6 +301,17 @@ export function createBillingRoutes(): Router {
       const lifecycle = await paymentGatewayService.getCustomerBillingLifecycleState(principal.userId);
       const taxProfile = await commercialBillingService.getBillingTaxProfile(principal.userId).catch(() => null);
       const paymentMethods = await paymentGatewayService.getPaymentMethods(principal.userId).catch(() => []);
+      const currentSub = lifecycle.activeSubscription;
+      const currentMethods = currentSub
+        ? await paymentGatewayService.getPaymentMethods(principal.userId, currentSub.id).catch(() => [])
+        : [];
+      const currentSubscriptionPaymentMethod = currentSub ? {
+        subscriptionId: currentSub.id,
+        gateway: currentSub.gateway,
+        method: currentMethods.find(method => method.gateway === currentSub.gateway) || null,
+        autoRenewalStatus: currentSub.autoRenewalStatus,
+        cancellationPending: currentSub.cancellationPending
+      } : null;
       const supplierTax = taxDeterminationService.getSupplierTaxConfig();
       const internationalUsdEnabled = isSandbox || isInternationalUsdBillingEnabled();
 
@@ -338,6 +349,7 @@ export function createBillingRoutes(): Router {
           isB2b: taxProfile.isB2b
         } : null,
         paymentMethods,
+        currentSubscriptionPaymentMethod,
         providerCapabilities: getProviderCapabilityMatrix({
           isSandbox,
           internationalUsdEnabled

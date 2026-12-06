@@ -2701,10 +2701,9 @@ export class PaymentGatewayService {
             console.warn(`[PaymentGateway] Could not persist invoice reconciliation outbox: ${outboxInsErr?.message}`);
           }
           try {
-            const existingMeta = typeof purchaseRecord.metadata === 'string' ? JSON.parse(purchaseRecord.metadata) : (purchaseRecord.metadata || {});
             await trx('subscriptions').where({ id: purchaseRecord.id }).update({
               metadata: JSON.stringify({
-                ...existingMeta,
+                ...meta,
                 invoice_status: 'PENDING_RECONCILIATION',
                 invoice_error: sanitizedError,
                 invoice_correlation_id: correlationId
@@ -4531,6 +4530,7 @@ export class PaymentGatewayService {
       : (expectedRenewalMs > initialPeriodStart ? expectedRenewalMs : this.addOneMonthEpochMs(initialPeriodStart, initialAnchorDay));
 
     meta.fulfilledCycle = cycleNumber || 1;
+    meta.reconciliationStatus = 'PROVIDER_CONFIRMED_PAID';
     meta.activatedAt = meta.activatedAt || now;
     if (actualPaymentId) {
       meta.initialPaymentId = actualPaymentId;
@@ -5646,7 +5646,34 @@ export class PaymentGatewayService {
 
     const unresolvedStatuses = new Set(['ambiguous_timeout', 'initiating', 'pending']);
     if (!unresolvedStatuses.has(sub.status)) {
-      return { reconciled: true, status: sub.status, message: `Subscription is already resolved with status '${sub.status}'.` };
+      if (sub.status === 'active') {
+        const meta = this.parseJsonRecordSafe(sub.metadata);
+        const paymentId = [meta.initialPaymentId, meta.lastPaymentId]
+          .some(id => typeof id === 'string' && id.trim().length > 0);
+
+        const paidEvidence = Boolean(
+          hasPaidPeriodEntitlement(sub, now) &&
+          Number(meta.fulfilledCycle || 0) >= 1 &&
+          paymentId
+        );
+
+        return {
+          reconciled: paidEvidence,
+          status: sub.status,
+          paidEvidence,
+          planId: sub.plan_id,
+          gateway: sub.gateway,
+          message: paidEvidence
+            ? 'Payment confirmed. Your subscription is active.'
+            : 'Subscription status is active, but paid fulfillment could not be confirmed. Verification is required.'
+        };
+      }
+
+      return {
+        reconciled: true,
+        status: sub.status,
+        message: `Subscription is already resolved with status '${sub.status}'.`
+      };
     }
 
     // 2. Strict validation of manualResolution: Reject unverified resolution without authoritative proof (V-01)
@@ -5864,7 +5891,7 @@ export class PaymentGatewayService {
 
       if (check.rawStatus === 'ACTIVE' || check.rawStatus === 'AUTHENTICATED' || (check.rawStatus === 'COMPLETED' && check.paidEvidence)) {
         // Never grant active tier on a 'pending' subscription without confirmed paid charge evidence.
-        if (sub.status === 'pending' && !check.paidEvidence) {
+        if (unresolvedStatuses.has(sub.status) && check.paidEvidence !== true) {
           let existingMeta: any = {};
           try {
             existingMeta = typeof sub.metadata === 'string' ? JSON.parse(sub.metadata) : (sub.metadata || {});
@@ -5893,8 +5920,24 @@ export class PaymentGatewayService {
         }
 
         const subMeta = this.parseJsonRecordSafe(sub.metadata);
-        const reconciledPaymentId = check.paidPayment?.paymentId;
+        const reconciledPaymentId = typeof check.paidPayment?.paymentId === 'string'
+          ? check.paidPayment.paymentId.trim()
+          : '';
         const principalId = subMeta.principalId;
+        const expectedMinor = Number(sub.amount_minor_units || 0);
+        const paidMinor = check.paidPayment?.amountMinor;
+        const expectedCurrency = String(sub.currency || 'INR').toUpperCase();
+        const paidCurrency = String(check.paidPayment?.currency || '').toUpperCase();
+
+        const completePaidEvidence = Boolean(
+          check.paidEvidence === true &&
+          reconciledPaymentId &&
+          Number.isSafeInteger(expectedMinor) &&
+          expectedMinor > 0 &&
+          Number.isSafeInteger(paidMinor) &&
+          paidMinor === expectedMinor &&
+          paidCurrency === expectedCurrency
+        );
 
         if (sub.status === 'refunded' || sub.status === 'cancelled' || sub.status === 'canceled') {
           return {
@@ -5909,7 +5952,7 @@ export class PaymentGatewayService {
           };
         }
 
-        if (reconciledPaymentId && principalId && sub.status !== 'active') {
+        if (completePaidEvidence && typeof principalId === 'string' && principalId.trim() && sub.status !== 'active') {
           const fulfillmentOpId = `${sub.gateway}:sub:${sub.id}:pay:${reconciledPaymentId}`;
           const gatewayOrderId = check.gatewaySubscriptionId || sub.gateway_subscription_id || sub.id;
           let invoiceNumber: string | undefined;
@@ -5936,11 +5979,28 @@ export class PaymentGatewayService {
                 resolvedStatus = 'superseded';
                 return;
               }
-              await trx('subscriptions').where({ id: sub.id }).update({
-                status: 'active',
-                ...(check.gatewaySubscriptionId ? { gateway_subscription_id: check.gatewaySubscriptionId } : {}),
-                updated_at: now
-              });
+              // A completed fulfillment operation is not permission
+              // to resurrect an inconsistent or terminal subscription.
+              const freshMeta = this.parseJsonRecordSafe(freshSub.metadata);
+              const matchingPayment = [
+                freshMeta.initialPaymentId,
+                freshMeta.lastPaymentId
+              ].some(id => id === reconciledPaymentId);
+
+              const confirmedExistingFulfillment =
+                freshSub.status === 'active' &&
+                hasPaidPeriodEntitlement(freshSub, now) &&
+                Number(freshMeta.fulfilledCycle || 0) >= 1 &&
+                matchingPayment;
+
+              if (!confirmedExistingFulfillment) {
+                activatedNow = false;
+                resolvedStatus = freshSub.status;
+                return;
+              }
+
+              // Existing fulfillment is already durable.
+              // Do not rewrite subscription state or grant credits again.
               return;
             }
             const res = await this.executeInitialSubscriptionActivation({
@@ -5986,7 +6046,9 @@ export class PaymentGatewayService {
               paidEvidence: true,
               planId: sub.plan_id,
               gateway: sub.gateway,
-              message: 'Payment was received for a superseded subscription and routed to recovery without overwriting the active subscription.'
+              message: recoveredLatePayment
+                ? 'Payment was received for a superseded subscription and routed to recovery without overwriting the active subscription.'
+                : 'A completed fulfillment operation exists, but current subscription state could not be confirmed. Manual verification is required.'
             };
           }
 
@@ -6016,51 +6078,20 @@ export class PaymentGatewayService {
           };
         }
 
-        await this.acquireCustomerTransactionLock(db, sub.customer_id);
-        const newerActiveFallback = (await this.querySubscriptions(db, { customer_id: sub.customer_id }))
-          .find((s: any) => s.id !== sub.id && (s.status === 'active' || hasPaidPeriodEntitlement(s, now)) && Number(s.created_at || 0) > Number(sub.created_at || 0));
-        if (newerActiveFallback) {
-          return {
-            reconciled: false,
-            status: sub.status,
-            providerStatus: check.rawStatus,
-            providerDetails: check.providerDetails,
-            paidEvidence: Boolean(check.paidEvidence),
-            planId: sub.plan_id,
-            gateway: sub.gateway,
-            message: 'Newer active subscription already exists for customer; refusing fallback activation.'
-          };
-        }
-
-        await db('subscriptions').where({ id: sub.id }).update({
-          status: 'active',
-          gateway_subscription_id: check.gatewaySubscriptionId || sub.gateway_subscription_id,
-          updated_at: now
-        });
-
-        try {
-          await db('billing_audit_events').insert({
-            id: `bae_${crypto.randomUUID().replace(/-/g, '')}`,
-            customer_id: sub.customer_id,
-            event_type: 'SUBSCRIPTION_AUTHORITATIVELY_RECONCILED',
-            actor_type: 'system',
-            actor_id: sub.id,
-            payload: JSON.stringify({
-              subscriptionId: sub.id,
-              resolvedStatus: 'active',
-              providerStatus: check.rawStatus,
-              gatewaySubscriptionId: check.gatewaySubscriptionId || sub.gateway_subscription_id
-            }),
-            created_at: now
-          });
-        } catch {}
-
+        // Provider mandate status alone cannot authorize fulfillment.
+        // Preserve the unresolved subscription until all settlement
+        // and fulfillment prerequisites are available.
         return {
-          reconciled: true,
-          status: 'active',
+          reconciled: false,
+          status: sub.status,
           providerStatus: check.rawStatus,
           providerDetails: check.providerDetails,
-          message: 'Authoritatively reconciled: Provider confirmed paid subscription is active.'
+          paidEvidence: Boolean(check.paidEvidence),
+          hasAuthorizedMandate: Boolean(check.hasAuthorizedMandate),
+          canCancelPending: !check.paidEvidence,
+          planId: sub.plan_id,
+          gateway: sub.gateway,
+          message: 'Subscription activation remains unresolved because complete payment fulfillment evidence is unavailable.'
         };
       }
 
@@ -9215,7 +9246,7 @@ export class PaymentGatewayService {
    * Lists strictly masked provider-derived payment methods for the authenticated principal.
    * Derived only from verified subscription metadata & invoice payment references.
    */
-  async getPaymentMethods(principalId: string): Promise<PaymentMethodSummary[]> {
+  async getPaymentMethods(principalId: string, subscriptionId?: string): Promise<PaymentMethodSummary[]> {
     const dbClient = this.getDb() as any;
     const cust = await dbClient('billing_customers').where({ principal_id: principalId }).first().catch(() => null);
     if (!cust) return [];
@@ -9232,6 +9263,9 @@ export class PaymentGatewayService {
     const results: PaymentMethodSummary[] = [];
 
     for (const sub of subs) {
+      if (subscriptionId !== undefined && sub.id !== subscriptionId) continue;
+      if (subscriptionId !== undefined && !hasPaidPeriodEntitlement(sub)) continue;
+
       const meta = this.parseJsonRecordSafe(sub.metadata);
       const pm = meta.paymentMethodSummary as PaymentMethodSummary | undefined;
       const hasPaidState =
@@ -9252,7 +9286,9 @@ export class PaymentGatewayService {
           ...(pm.maskedUpi ? { maskedUpi: pm.maskedUpi } : {}),
           ...(pm.network ? { network: pm.network } : {}),
           ...(pm.issuer ? { issuer: pm.issuer } : {}),
-          mandateStatus: sub.status === 'cancelled' ? 'cancelled' : (pm.mandateStatus || sub.status),
+          mandateStatus: ['cancelled', 'canceled', 'superseded', 'expired', 'refunded'].includes(sub.status)
+            ? sub.status
+            : (pm.mandateStatus || sub.status),
           displayLabel: pm.displayLabel,
           updatedAt: Number(pm.updatedAt || sub.updated_at || sub.created_at || Date.now()),
           isDefault: results.length === 0 && sub.status === 'active'

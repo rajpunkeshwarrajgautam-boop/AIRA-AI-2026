@@ -1,3 +1,10 @@
+import {
+  describeCurrentSubscriptionPaymentMethod,
+  classifyReconciliationNotice,
+  type ReconciliationNotice,
+  type CurrentSubscriptionPaymentMethod
+} from '../lib/accountBillingTruth';
+
 import React, { useEffect, useRef, useState, useCallback, useMemo, useSyncExternalStore } from 'react';
 import { 
   Settings, 
@@ -329,6 +336,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     pendingSubscription: PendingSubscriptionSummary | null;
     subscriptionLifecycle: SubscriptionLifecycleSummary | null;
     paymentMethods?: PaymentMethodSummary[];
+    currentSubscriptionPaymentMethod?: CurrentSubscriptionPaymentMethod | null;
     billingProfile?: GlobalBillingProfile | null;
     supplierIdentity?: {
       legalName?: string;
@@ -409,6 +417,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         pendingSubscription: summary?.pendingSubscription || null,
         subscriptionLifecycle: summary?.subscriptionLifecycle || null,
         paymentMethods: Array.isArray(summary?.paymentMethods) ? summary.paymentMethods : [],
+        currentSubscriptionPaymentMethod: summary?.currentSubscriptionPaymentMethod || null,
         billingProfile: summary?.billingProfile || null,
         supplierIdentity: summary?.supplierIdentity
       });
@@ -430,6 +439,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [isReconcilingPending, setIsReconcilingPending] = useState(false);
   const [isCancellingPending, setIsCancellingPending] = useState(false);
   const [reconcileMessage, setReconcileMessage] = useState<string | null>(null);
+  const [reconcileNoticeKind, setReconcileNoticeKind] =
+    useState<ReconciliationNotice['kind']>('info');
   const [downloadingInvoiceNum, setDownloadingInvoiceNum] = useState<string | null>(null);
   const [downloadingPdfNum, setDownloadingPdfNum] = useState<string | null>(null);
   const [downloadingCnNum, setDownloadingCnNum] = useState<string | null>(null);
@@ -653,6 +664,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const handleReconcilePending = useCallback(async (subscriptionId: string) => {
     setIsReconcilingPending(true);
     setReconcileMessage(null);
+    setReconcileNoticeKind('pending');
     try {
       const res = await authenticatedApiFetch(`/api/billing/subscriptions/${encodeURIComponent(subscriptionId)}/reconcile`, {
         method: 'POST',
@@ -660,10 +672,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         body: JSON.stringify({})
       });
       const data = await res.json().catch(() => ({} as Record<string, any>));
-      setReconcileMessage(data?.message || data?.error || 'Reconciliation check finished.');
+      const notice = classifyReconciliationNotice(res.ok, data);
+      setReconcileNoticeKind(notice.kind);
+      setReconcileMessage(notice.message);
       await fetchUsage();
       await fetchInvoices();
     } catch (err: any) {
+      setReconcileNoticeKind('error');
       setReconcileMessage(err?.message || 'Unable to contact billing reconciliation service.');
     } finally {
       setIsReconcilingPending(false);
@@ -673,6 +688,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const handleCancelPending = async (subscriptionId: string, allowCancelAuthorizedMandate = false) => {
     setIsCancellingPending(true);
     setReconcileMessage(null);
+    setReconcileNoticeKind('info');
     try {
       const res = await authenticatedApiFetch(`/api/billing/subscriptions/${encodeURIComponent(subscriptionId)}/cancel-pending`, {
         method: 'POST',
@@ -683,10 +699,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         })
       });
       const data = await res.json().catch(() => ({} as Record<string, any>));
+      setReconcileNoticeKind(res.ok && data?.cancelled === true ? 'info' : 'error');
       setReconcileMessage(data?.message || data?.error || 'Pending checkout updated.');
       await fetchUsage();
       await fetchInvoices();
     } catch (err: any) {
+      setReconcileNoticeKind('error');
       setReconcileMessage(err?.message || 'Unable to cancel pending checkout right now.');
     } finally {
       setIsCancellingPending(false);
@@ -1355,7 +1373,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                   {/* Pending Subscription & Abandoned Checkout Recovery Banner */}
                   {(usageData?.pendingSubscription || reconcileMessage) && (
-                    <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 space-y-2.5 text-xs">
+                    <div className={`p-4 rounded-xl border space-y-2.5 text-xs ${
+                      usageData?.pendingSubscription || reconcileNoticeKind === 'pending'
+                        ? 'border-amber-500/30 bg-amber-500/10'
+                        : reconcileNoticeKind === 'success'
+                          ? 'border-emerald-500/30 bg-emerald-500/10'
+                          : reconcileNoticeKind === 'error'
+                            ? 'border-red-500/30 bg-red-500/10'
+                            : 'border-claude-border-light dark:border-white/10 bg-claude-surface2-light/30 dark:bg-white/5'
+                    }`}>
                       {usageData?.pendingSubscription && (() => {
                         const pending = usageData.pendingSubscription;
                         const hasMandate = Boolean(
@@ -1421,7 +1447,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         );
                       })()}
                       {reconcileMessage && (
-                        <div className="p-2 rounded-lg bg-black/5 dark:bg-white/5 text-[11px] text-claude-text-light dark:text-white">
+                        <div
+                          role={reconcileNoticeKind === 'error' ? 'alert' : 'status'}
+                          data-reconciliation-outcome={reconcileNoticeKind}
+                          className={`p-2 rounded-lg text-[11px] ${
+                            reconcileNoticeKind === 'success'
+                              ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                              : reconcileNoticeKind === 'error'
+                                ? 'bg-red-500/10 text-red-700 dark:text-red-300'
+                                : 'bg-black/5 dark:bg-white/5 text-claude-text-light dark:text-white'
+                          }`}
+                        >
                           {reconcileMessage}
                         </div>
                       )}
@@ -1815,9 +1851,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                           <CreditCard className="w-4 h-4 text-claude-accentInk shrink-0" />
-                          <h4 className="font-semibold text-claude-text-light dark:text-white">Payment methods</h4>
+                          <h4 className="font-semibold text-claude-text-light dark:text-white">Payment methods and history</h4>
                         </div>
                       </div>
+                      <div className="px-3 py-2.5 rounded-lg border border-claude-border-light dark:border-white/10">
+                        <div className="font-semibold">Current subscription payment</div>
+                        <div className="text-[11px] mt-1">
+                          {describeCurrentSubscriptionPaymentMethod(usageData?.currentSubscriptionPaymentMethod)}
+                        </div>
+                      </div>
+                      <div className="font-medium text-[11px]">Payment method history</div>
                       {Array.isArray(usageData?.paymentMethods) && usageData.paymentMethods.length > 0 ? (
                         <div className="space-y-2">
                           {usageData.paymentMethods.map((pm) => (
@@ -1828,14 +1871,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               <div className="space-y-0.5">
                                 <div className="font-semibold text-claude-text-light dark:text-white">{pm.displayLabel}</div>
                                 <div className="text-[11px] text-claude-muted-light dark:text-claude-muted-dark capitalize">
-                                  {pm.methodType} · Status: {pm.mandateStatus || 'active'}
+                                  {pm.methodType} - Recorded status: {pm.mandateStatus || 'unknown'}
                                 </div>
                               </div>
-                              {pm.isDefault && (
-                                <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold">
-                                  Default
-                                </span>
-                              )}
+
                             </div>
                           ))}
                         </div>

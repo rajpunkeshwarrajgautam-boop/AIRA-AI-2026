@@ -313,6 +313,8 @@ describe('Immediate First-Payment Subscription Activation Suite (20 Scenarios, R
       }
     }, `evt_cf_plus_${crypto.randomUUID().slice(0, 8)}`);
     assert.strictEqual(wh.status, 200);
+    const paidRow = await db('subscriptions').where({ id: checkout.purchaseId }).first();
+    assert.equal((typeof paidRow.metadata === 'string' ? JSON.parse(paidRow.metadata) : paidRow.metadata).reconciliationStatus, 'PROVIDER_CONFIRMED_PAID');
 
     const ent = await (await origFetch(`${baseUrl}/api/billing/entitlements`, { headers: { 'x-test-principal': principalId } })).json();
     assert.strictEqual(ent.plan, 'plus');
@@ -476,6 +478,7 @@ describe('Immediate First-Payment Subscription Activation Suite (20 Scenarios, R
 
     const sub = await db('subscriptions').where({ id: checkout.purchaseId }).first();
     assert.strictEqual(sub.status, 'pending');
+    assert.equal((typeof sub.metadata === 'string' ? JSON.parse(sub.metadata) : sub.metadata).reconciliationStatus, 'AWAITING_PAYMENT');
     const ent = await (await origFetch(`${baseUrl}/api/billing/entitlements`, { headers: { 'x-test-principal': principalId } })).json();
     assert.strictEqual(ent.plan, 'free');
     assert.strictEqual(ent.availableCredits, 100);
@@ -600,6 +603,7 @@ describe('Immediate First-Payment Subscription Activation Suite (20 Scenarios, R
 
     const sub = await db('subscriptions').where({ id: checkout.purchaseId }).first();
     assert.strictEqual(sub.status, 'pending');
+    assert.equal((typeof sub.metadata === 'string' ? JSON.parse(sub.metadata) : sub.metadata).reconciliationStatus, 'AWAITING_PAYMENT');
     const ent = await (await origFetch(`${baseUrl}/api/billing/entitlements`, { headers: { 'x-test-principal': principalId } })).json();
     assert.strictEqual(ent.plan, 'free');
   });
@@ -701,6 +705,8 @@ describe('Immediate First-Payment Subscription Activation Suite (20 Scenarios, R
     const recon = await reconRes.json();
     assert.strictEqual(recon.reconciled, true);
     assert.strictEqual(recon.status, 'active');
+    const cfPaidRow = await db('subscriptions').where({ id: checkout.purchaseId }).first();
+    assert.equal((typeof cfPaidRow.metadata === 'string' ? JSON.parse(cfPaidRow.metadata) : cfPaidRow.metadata).reconciliationStatus, 'PROVIDER_CONFIRMED_PAID');
     assert.ok(recon.invoiceNumber, 'Reconcile must issue GST invoice when activating');
 
     const ent = await (await origFetch(`${baseUrl}/api/billing/entitlements`, { headers: { 'x-test-principal': cfPrincipal } })).json();
@@ -754,6 +760,8 @@ describe('Immediate First-Payment Subscription Activation Suite (20 Scenarios, R
     })).json();
     assert.strictEqual(rzpRecon.reconciled, true);
     assert.strictEqual(rzpRecon.status, 'active');
+    const rzpPaidRow = await db('subscriptions').where({ id: rzpCheckout.purchaseId }).first();
+    assert.equal((typeof rzpPaidRow.metadata === 'string' ? JSON.parse(rzpPaidRow.metadata) : rzpPaidRow.metadata).reconciliationStatus, 'PROVIDER_CONFIRMED_PAID');
     assert.ok(rzpRecon.invoiceNumber, 'Razorpay reconcile must issue GST invoice');
 
     const rzpEnt = await (await origFetch(`${baseUrl}/api/billing/entitlements`, { headers: { 'x-test-principal': rzpPrincipal } })).json();

@@ -431,6 +431,9 @@ describe('Paid Subscription Cancellation & Credit Lifecycle Regression Suite (17
     const evId = `evt_cf_wh4_${Date.now()}`;
     createdEventIds.push(evId);
     await paymentGatewayService.processCashfreeWebhook(whBody, signCashfree(whBody, ts), ts, evId);
+    const cancelledRow = await db('subscriptions').where({ id: subId }).first();
+    assert.equal(cancelledRow.status, 'cancelled');
+    assert.equal((typeof cancelledRow.metadata === 'string' ? JSON.parse(cancelledRow.metadata) : cancelledRow.metadata).reconciliationStatus, 'PROVIDER_CONFIRMED_PAID');
 
     const invoices = await paymentGatewayService.getInvoices(p);
     assert.equal(invoices.length, 1);
@@ -455,6 +458,9 @@ describe('Paid Subscription Cancellation & Credit Lifecycle Regression Suite (17
       payload: { subscription: { entity: { id: gwSubId, status: 'cancelled' } } }
     });
     await paymentGatewayService.processRazorpayWebhook(whRaw, signRazorpay(whRaw));
+    const cancelledRow = await db('subscriptions').where({ gateway_subscription_id: gwSubId }).first();
+    assert.equal(cancelledRow.status, 'cancelled');
+    assert.equal((typeof cancelledRow.metadata === 'string' ? JSON.parse(cancelledRow.metadata) : cancelledRow.metadata).reconciliationStatus, 'PROVIDER_CONFIRMED_PAID');
 
     const ent = await commercialBillingService.getEntitlements(p);
     assert.equal(ent.plan, 'plus');
