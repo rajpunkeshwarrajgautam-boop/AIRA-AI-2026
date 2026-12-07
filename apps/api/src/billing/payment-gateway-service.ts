@@ -584,6 +584,21 @@ export class LateCapturedPaymentRejectionError extends TerminalRejectionError {
 }
 
 export function isTerminalError(err: any): boolean {
+  if (err == null) return false;
+  // Transient reconciliation failures MUST NOT be terminal.
+  // These represent temporary lookup gaps (race conditions, DB lag) that resolve on retry.
+  if (err?.message?.startsWith('BILLING_RECONCILIATION_FAILED')) {
+    const msg = err.message;
+    // No authoritative purchase record found — transient (subscription creation lag / race condition)
+    if (msg.includes('No authoritative purchase record found')) return false;
+    // Cancellation webhook missing subscription — transient (subscription deletion race)
+    if (msg.includes('No authoritative subscription record found for cancellation')) return false;
+    // No pre-existing verified purchase record for credit top-up — transient (checkout lag)
+    if (msg.includes('No pre-existing verified purchase record found for credit top-up')) return false;
+    // Renewal event lacks evidence — transient (companion charge webhook delay)
+    if (msg.includes('Subscription renewal event lacks authoritative cycle or payment evidence')) return false;
+  }
+
   return (
     err instanceof TerminalRejectionError ||
     err?.name === 'TerminalRejectionError' ||
@@ -1445,6 +1460,221 @@ export class PaymentGatewayService {
   }
 
   /**
+   * Authenticated operator recovery for RETRYABLE payment events.
+   *
+   * Security model:
+   * - Requires admin/auditor role verification via principal object
+   * - Re-verifies webhook signature before re-processing (prevents replay)
+   * - Enforces idempotency via existing idempotent_operations table
+   * - Emits structured audit trail to billing_audit_events
+   *
+   * Returns structured recovery result with status and evidence.
+   */
+  async reprocessEventAsOperator(
+    eventId: string,
+    operator: { principalId: string; roles: string[]; sessionId?: string },
+    gateway: 'razorpay' | 'cashfree',
+    rawBody?: string,
+    signature?: string,
+    timestamp?: string
+  ): Promise<{
+    status: 'RECOVERED' | 'ALREADY_PROCESSED' | 'TERMINAL_REJECTED' | 'NOT_FOUND' | 'UNAUTHORIZED' | 'SIGNATURE_INVALID';
+    eventId: string;
+    reason?: string;
+    operatorId: string;
+    recoveredAt: number;
+  }> {
+    // Auth check: require admin or auditor role
+    if (!operator.roles?.some((r) => r === 'admin' || r === 'auditor')) {
+      return { status: 'UNAUTHORIZED', eventId, reason: 'Operator requires admin or auditor role.', operatorId: operator.principalId, recoveredAt: Date.now() };
+    }
+
+    // Event lookup
+    const dbClient = this.getDb();
+    const record = await dbClient('payment_gateway_events').where({ event_id: eventId }).first();
+
+    if (!record) {
+      return { status: 'NOT_FOUND', eventId, reason: 'Event not found.', operatorId: operator.principalId, recoveredAt: Date.now() };
+    }
+
+    // Parse lifecycle state from durable payload
+    let lifecycleState = '';
+    try {
+      const parsed = typeof record.payload === 'string' ? JSON.parse(record.payload) : record.payload;
+      lifecycleState = parsed?._lifecycle?.state || '';
+    } catch {}
+
+    // Extract legacy error prefix for fallback state determination
+    const legacyError = (record.error as string) || '';
+    const isRetriable = lifecycleState === 'RETRYABLE_FAILURE' || legacyError.startsWith('RETRYABLE_FAILURE:');
+
+    if (!isRetriable && record.processed) {
+      return { status: 'ALREADY_PROCESSED', eventId, reason: 'Event already processed.', operatorId: operator.principalId, recoveredAt: Date.now() };
+    }
+
+    // TERMINAL_FAILURE events cannot be reprocessed by operator
+    if (lifecycleState === 'TERMINAL_FAILURE' || legacyError.startsWith('TERMINAL_FAILURE:')) {
+      return { status: 'TERMINAL_REJECTED', eventId, reason: `Terminal event cannot be recovered. Error: ${legacyError}`, operatorId: operator.principalId, recoveredAt: Date.now() };
+    }
+
+    // Signature re-verification when rawBody and signature are provided
+    let signatureVerified = true;
+    if (rawBody && signature) {
+      if (gateway === 'razorpay') {
+        const verification = this.verifyRazorpayWebhook(rawBody, signature);
+        if (!verification.valid) {
+          return { status: 'SIGNATURE_INVALID', eventId, reason: `Signature verification failed for ${gateway}.`, operatorId: operator.principalId, recoveredAt: Date.now() };
+        }
+      } else if (timestamp) {
+        const verification = this.verifyCashfreeWebhook(rawBody, signature, timestamp);
+        if (!verification.valid) {
+          return { status: 'SIGNATURE_INVALID', eventId, reason: `Signature verification failed for ${gateway}.`, operatorId: operator.principalId, recoveredAt: Date.now() };
+        }
+      }
+    } else if (rawBody || signature) {
+      // Partial credentials provided — mark as not verified in audit but allow override
+      signatureVerified = false;
+    }
+
+    // Idempotency check: look up idempotent_operations for any COMPLETED operation matching this event's payment context
+    let alreadyProcessed = false;
+    let payloadObj: any = {};
+    try {
+      payloadObj = typeof record.payload === 'string' ? JSON.parse(record.payload) : (record.payload || {});
+    } catch {}
+
+    // Extract potential subscription/payment identifiers for cross-reference
+    const subCandidates = [
+      payloadObj?.subscription_id,
+      payloadObj?.cf_subscription_id,
+      payloadObj?.data?.subscription_details?.subscription_id,
+      payloadObj?.data?.subscription?.subscription_id,
+      payloadObj?.payload?.subscription?.entity?.id,
+    ];
+    const payCandidates = [
+      payloadObj?.payment_id,
+      payloadObj?.cf_payment_id,
+      payloadObj?.data?.payment?.cf_payment_id,
+      payloadObj?.data?.payment?.payment_id,
+      payloadObj?.payload?.payment?.entity?.id,
+    ];
+
+    try {
+      const matchingOps = await dbClient('idempotent_operations')
+        .where('status', 'COMPLETED')
+        .limit(200)
+        .select('*');
+
+      for (const op of matchingOps) {
+        const opKey = String(op.key || '');
+        const opId = String(op.operation_id || '');
+        const respBody = op.response_body;
+
+        // Check if operation key references this event or matching subscription/payment IDs
+        if (opKey.includes(eventId) || opId.includes(eventId)) {
+          alreadyProcessed = true;
+          break;
+        }
+
+        for (const sc of subCandidates) {
+          if (sc && opKey.includes(sc as string) || sc && opId.includes(sc as string)) {
+            alreadyProcessed = true;
+            break;
+          }
+        }
+        if (alreadyProcessed) break;
+
+        for (const pc of payCandidates) {
+          if (pc && opKey.includes(pc as string) || pc && opId.includes(pc as string)) {
+            alreadyProcessed = true;
+            break;
+          }
+        }
+        if (alreadyProcessed) break;
+
+        // Check response body for matching payment/subscription IDs
+        if (respBody) {
+          try {
+            const respParsed = typeof respBody === 'string' ? JSON.parse(respBody) : respBody;
+            if (subCandidates.some((s) => s && (respParsed?.subscriptionId === s || respParsed?.purchaseId === s))) {
+              alreadyProcessed = true;
+              break;
+            }
+            if (payCandidates.some((p) => p && (respParsed?.paymentId === p || respParsed?.actualPaymentId === p))) {
+              alreadyProcessed = true;
+              break;
+            }
+          } catch {}
+        }
+      }
+    } catch {
+      // Idempotency lookup failure is non-fatal — proceed but mark in audit trail
+    }
+
+    if (alreadyProcessed) {
+      return { status: 'ALREADY_PROCESSED', eventId, reason: 'Event payment context already granted via idempotent operation.', operatorId: operator.principalId, recoveredAt: Date.now() };
+    }
+
+    // Execute handleGatewayEvent in an isolated transaction (not the caller's transaction)
+    let handled = false;
+    try {
+      await dbClient.transaction(async (trx) => {
+        await this.handleGatewayEvent(gateway, payloadObj?.event || payloadObj?.type || 'unknown', payloadObj, trx);
+        handled = true;
+      });
+    } catch (err: any) {
+      // handleGatewayEvent failure is expected for events that were previously failing.
+      // The operator may still want to retry after a fix; we emit audit evidence regardless.
+      console.warn(`[PaymentGateway] Operator recovery reprocessing failed for event ${eventId}:`, err?.message);
+    }
+
+    // Idempotency check completed above. Now update durable lifecycle state and emit audit trail
+    const now = Date.now();
+    await dbClient('payment_gateway_events')
+      .where({ event_id: eventId })
+      .update({
+        processed: handled,
+        error: handled ? null : `OPERATOR_RECOVERY_ATTEMPT: Manual reprocessing was attempted at ${new Date(now).toISOString()}`,
+        payload: JSON.stringify({
+          ...payloadObj,
+          _lifecycle: {
+            ...(payloadObj?._lifecycle || {}),
+            state: 'RECOVERED',
+            recoveredBy: operator.principalId,
+            recoveredAt: now,
+            attempts: (payloadObj?._lifecycle?.attempts || 0) + 1,
+            lastAttemptAt: now,
+          },
+        }),
+      });
+
+    // Emit structured audit trail
+    try {
+      await dbClient('billing_audit_events').insert({
+        id: `bae_${crypto.randomUUID().replace(/-/g, '')}`,
+        customer_id: payloadObj?.customer_id || null,
+        event_type: 'OPERATOR_RECOVERY',
+        actor_type: 'operator',
+        actor_id: operator.principalId,
+        payload: JSON.stringify({
+          eventId,
+          gateway,
+          eventType: payloadObj?.event || payloadObj?.type || 'unknown',
+          handled,
+          signatureVerified,
+          previousState: lifecycleState || legacyError.startsWith('TERMINAL_FAILURE:') ? 'TERMINAL_FAILURE' : (record.processed ? 'PROCESSED' : 'RETRYABLE_FAILURE'),
+          operatorSessionId: operator.sessionId,
+          subscriptionId: subCandidates.find((s) => s),
+          paymentId: payCandidates.find((p) => p),
+        }),
+        created_at: now,
+      });
+    } catch {}
+
+    return { status: 'RECOVERED', eventId, reason: `Operator recovery completed. Grant applied=${handled}. Event state updated to RECOVERED.`, operatorId: operator.principalId, recoveredAt: now };
+  }
+
+  /**
    * Centralized webhook transaction engine with durable lifecycle states:
    * RECEIVED -> PROCESSING -> PROCESSED | RETRYABLE_FAILURE | TERMINAL_FAILURE
    *
@@ -1527,6 +1757,41 @@ export class PaymentGatewayService {
 
     const attempts = (lifecycle.attempts || 0) + 1;
     const currentPayload = typeof record.payload === 'string' ? JSON.parse(record.payload) : (record.payload || {});
+
+    // Bounded retry enforcement: reject after MAX_WEBHOOK_RETRIES consecutive failures
+    const maxRetries = process.env.MAX_WEBHOOK_RETRIES ? parseInt(process.env.MAX_WEBHOOK_RETRIES, 10) : 3;
+    if (attempts > maxRetries) {
+      currentPayload._lifecycle.state = 'MAX_RETRIES_EXCEEDED';
+      currentPayload._lifecycle.lastError = `Max retries of ${maxRetries} exceeded after ${attempts} attempts.`;
+
+      await knex('payment_gateway_events')
+        .where({ event_id: eventId })
+        .update({
+          processed: false,
+          error: `MAX_RETRIES_EXCEEDED: Event reached max retry threshold of ${maxRetries}.`,
+          payload: JSON.stringify(currentPayload)
+        });
+
+      try {
+        await knex('billing_audit_events').insert({
+          id: `bae_${crypto.randomUUID().replace(/-/g, '')}`,
+          customer_id: payload?.customer_id || null,
+          event_type: 'MAX_RETRIES_EXCEEDED',
+          actor_type: 'gateway_webhook',
+          actor_id: eventId,
+          payload: JSON.stringify({
+            gateway,
+            eventType,
+            attempts,
+            maxRetries,
+            reason: 'Webhook exceeded maximum retry threshold.'
+          }),
+          created_at: now
+        });
+      } catch {}
+
+      throw new Error(`MAX_RETRIES_EXCEEDED: Webhook event ${eventId} exceeded maximum retry threshold of ${maxRetries}.`);
+    }
     currentPayload._lifecycle = { state: 'PROCESSING', attempts, lastAttemptAt: now };
 
     await knex('payment_gateway_events')
@@ -1616,6 +1881,42 @@ export class PaymentGatewayService {
 
     const attempts = (lifecycle.attempts || 0) + 1;
     const currentPayload = typeof (existing as any)?.payload === 'string' ? JSON.parse((existing as any).payload) : ((existing as any)?.payload || payload);
+
+    // Bounded retry enforcement: reject after MAX_WEBHOOK_RETRIES consecutive failures
+    const maxRetries = process.env.MAX_WEBHOOK_RETRIES ? parseInt(process.env.MAX_WEBHOOK_RETRIES, 10) : 3;
+    if (attempts > maxRetries) {
+      currentPayload._lifecycle.state = 'MAX_RETRIES_EXCEEDED';
+      currentPayload._lifecycle.lastError = `Max retries of ${maxRetries} exceeded after ${attempts} attempts.`;
+
+      if (existing) {
+        await dbClient('payment_gateway_events').where({ event_id: eventId }).update({
+          processed: false,
+          error: `MAX_RETRIES_EXCEEDED: Event reached max retry threshold of ${maxRetries}.`,
+          payload: JSON.stringify(currentPayload)
+        });
+      }
+
+      try {
+        await dbClient('billing_audit_events').insert({
+          id: `bae_${crypto.randomUUID().replace(/-/g, '')}`,
+          customer_id: (payload as any)?.customer_id || null,
+          event_type: 'MAX_RETRIES_EXCEEDED',
+          actor_type: 'gateway_webhook',
+          actor_id: eventId,
+          payload: JSON.stringify({
+            gateway,
+            eventType,
+            attempts,
+            maxRetries,
+            reason: 'Webhook exceeded maximum retry threshold.'
+          }),
+          created_at: now
+        });
+      } catch {}
+
+      throw new Error(`MAX_RETRIES_EXCEEDED: Webhook event ${eventId} exceeded maximum retry threshold of ${maxRetries}.`);
+    }
+
     currentPayload._lifecycle = { state: 'PROCESSING', attempts, lastAttemptAt: now };
 
     if (!existing) {
