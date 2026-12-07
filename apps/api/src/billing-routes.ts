@@ -1028,7 +1028,7 @@ export function createBillingRoutes(): Router {
 
     try {
       const operator = {
-        principalId: principal.userId || principal.id || 'unknown',
+        principalId: (principal as any).userId || (principal as any).id || 'unknown',
         roles: principal.roles || [],
         sessionId: (req.headers['x-session-id'] as string) || undefined,
       };

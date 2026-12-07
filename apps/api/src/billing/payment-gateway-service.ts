@@ -336,6 +336,9 @@ export interface PaymentDbQueryBuilder {
   orderBy?: (column: string, direction?: string) => Promise<SubscriptionRow[]>;
   select?: (columns?: unknown) => Promise<SubscriptionRow[]>;
   whereIn?: (column: string, values: readonly unknown[]) => PaymentDbQueryBuilder;
+  where: ((query: Record<string, unknown>) => PaymentDbQueryBuilder) & ((column: string, value: unknown) => PaymentDbQueryBuilder);
+  limit: (n: number) => PaymentDbQueryBuilder;
+  selectAll: () => Promise<Record<string, unknown>[]>;
 }
 
 export type PaymentDbClient = {
@@ -344,6 +347,7 @@ export type PaymentDbClient = {
     insert: (record: Record<string, unknown>) => Promise<unknown>;
     orderBy?: (column: string, direction?: string) => Promise<SubscriptionRow[]>;
   };
+  transaction: (cb: (trx: any) => Promise<void>) => Promise<void>;
 };
 
 export const TOPUP_PACKS: Record<string, CreditTopupPack> = {
@@ -1490,7 +1494,11 @@ export class PaymentGatewayService {
     }
 
     // Event lookup
-    const dbClient = this.getDb();
+    const rawClient = this.getDb();
+    if (!rawClient) {
+      return { status: 'NOT_FOUND', eventId, reason: 'Database unavailable.', operatorId: operator.principalId, recoveredAt: Date.now() };
+    }
+    const dbClient = rawClient as Knex;
     const record = await dbClient('payment_gateway_events').where({ event_id: eventId }).first();
 
     if (!record) {
