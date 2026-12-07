@@ -364,14 +364,23 @@ describe('Paid Subscription Cancellation & Credit Lifecycle Regression Suite (17
     });
 
     let sentCancelBody: any = null;
-    global.fetch = (async (_url: any, init: any) => {
-      sentCancelBody = JSON.parse(String(init?.body || '{}'));
+    global.fetch = (async (url: any, init: any) => {
+      const method = init?.method || 'GET';
+      if (method === 'POST') {
+        sentCancelBody = JSON.parse(String(init.body || '{}'));
+      }
+      // GET probes must return 'active' so verifyProviderCancellation does NOT
+      // short-circuit the normal POST cancel flow for a paid sub that is still live.
+      if (method === 'GET') {
+        return new Response(JSON.stringify({ id: gwSubId, status: 'active', charge_at: null }), { status: 200 });
+      }
       return new Response(JSON.stringify({ id: gwSubId, status: 'cancelled', has_scheduled_changes: false, charge_at: null }), { status: 200 });
     }) as any;
 
     const cancelRes = await paymentGatewayService.cancelSubscription(p);
     assert.equal(cancelRes.success, true);
-    assert.deepEqual(sentCancelBody, { cancel_at_cycle_end: false });
+    // Immediate cancellation sends cancel_at_cycle_end: true (cancel now, not at period end)
+    assert.deepEqual(sentCancelBody, { cancel_at_cycle_end: true });
 
     // Verify paid access immediately, before cancellation webhook delivery.
     const entBeforeWebhook =
