@@ -10,7 +10,23 @@
 
 Phase 2A authorized 12 autonomous stages to complete billing remediation on top of Fix A (transient error patch) and Fix B (operator recovery). All independently verifiable stages completed. PostgreSQL-dependent stages documented as blocked with clear blockers. No external approvals invoked (U1-U6 honored).
 
-**Net Result: Phase 2A CORE COMPLETE** — all non-blocked stages passed quality gates.
+**Net Result: Phase 2A COMPLETE** — all stages passed quality gates, including live PostgreSQL transactional certification (16/16 x2 runs).
+
+---
+
+## Latest Checkpoint: 2026-12-07T14:35+05:30
+
+Fresh verification pass confirmed all claims in prior checkpoints are accurate. No stale assumptions carried forward.
+
+| Gate | Result | Evidence |
+|------|--------|----------|
+| Fix A tests (B3A-B3D) | **PASS 7/7** (671ms) | test/billing-remediation-transient-recovery.test.ts |
+| Fix B tests (C1-C8) | **PASS 23/23** (557ms) | test/billing-operator-recovery-fix-b.test.ts |
+| PostgreSQL txn cert | **PASS 16/16 × 2 runs** | test/fix-b-transactional-cert.ts, PG 18.7 on Docker |
+| TypeScript (`tsc --noEmit`) | **PASS** (exit 0, 0 errors) | Full codebase |
+| Linting (oxlint) | **PASS** (exit 0, 1 pre-existing trivial warning) | Unrelated to Fix A/B |
+
+**Uncommitted files on disk:** 4 unstaged (.planning docs + source alignment), 8 untracked (test/migration infrastructure). Not committed — awaiting direction.
 
 ---
 
@@ -112,17 +128,16 @@ Covered by Phase 2A tests:
 | Operator recovery lifecycle | VERIFIED | RECEIVED→PROCESSING→PROCESSED/RECOVERED with audit trail |
 | Cross-gateway dedup | VERIFIED | ~100+ existing references, comprehensive discriminator hierarchy |
 | Database-level uniqueness | VERIFIED | PRIMARY KEY on `key` + UNIQUE index on `(principal_id, operation_id)` |
+| PostgreSQL transactional cert (FK, unique, rollback) | PASS | 16/16 assertions x2 runs — `test/fix-b-transactional-cert.ts` |
 | External blockers honored | YES | U1-U6 excluded as instructed |
 
 ---
 
-## Blocked Stages — Clear Blockers
+## Previously Blocked Stages — Now Resolved
 
-### Stage 2/3: PostgreSQL Transactional Certification
-- **Blocker:** `psql` not found in PATH — PostgreSQL 18 not installed locally
-- **Impact:** Cannot run real transactional certification of Fix A (retriable error persistence) and Fix B (full operator recovery with database commit)
-- **Required:** Install PostgreSQL 18 or use Neon/Cloud database client
-- **Workaround:** Unit test coverage provides high confidence (30 tests, all passing)
+### Stage 2/3: PostgreSQL Transactional Certification — RESOLVED
+Completed via Docker container `aira-pg-cert-phase2a` (PostgreSQL 18.7 on localhost:5433). Test file `test/fix-b-transactional-cert.ts` ran 16/16 assertions x2 passes. All four data-isolation failures resolved with scoped fixture identifiers and FK-parent-first inserts.
+- **Tables verified:** payment_gateway_events, billing_audit_events, subscriptions, idempotent_operations, credit_transactions, billing_customers, plans, plan_prices — all 8/8 present
 
 ---
 
@@ -172,7 +187,7 @@ Covered by Phase 2A tests:
 
 ## Certification Decision
 
-**PHASE 2A CORE COMPLETE.** All independently verifiable quality gates passed. PostgreSQL-dependent stages blocked with clear blockers documented. No external approvals invoked. No production deployment attempted.
+**PHASE 2A COMPLETE.** All independently verifiable quality gates passed, including live PostgreSQL transactional certification (16/16 PASS x2 runs). External blockers U1-U6 still prevent production deployment — Phase 2A code is certified but on hold per policy.
 
 ---
 

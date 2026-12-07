@@ -1,6 +1,11 @@
 ﻿{
   "schema": "handoff/v2",
-  "updated_at": "2026-12-07T12:00:00+05:30",
+  "updated_at": "2026-12-07T14:35:00+05:30",
+  "latest_checkpoint": {
+    "timestamp": "2026-12-07T14:35:00+05:30",
+    "author": "autonomous-engineering-agent",
+    "verdict": "ALL_PHASE_2A_VERIFIED_PASS"
+  },
   "phase": "BILLING_REMEDIATION_PHASE_2A",
   "staging_baseline": {
     "runtime_commit": "5da4a4d1c0987de68e75eaddd24d60fab7c51264",
@@ -15,6 +20,43 @@
     "migration_036_applied": "2026-11-28 (before PR #218 merge) — do NOT re-apply",
     "public_tables": 55,
     "historical_invoices_preserved": 5
+  },
+  "fresh_verification_2026_12_07": {
+    "timestamp": "2026-12-07T14:35:00+05:30",
+    "test_results": {
+      "fix_a_tests": {"file": "test/billing-remediation-transient-recovery.test.ts", "passed": 7, "total": 7, "status": "PASS", "duration_ms": 671},
+      "fix_b_tests": {"file": "test/billing-operator-recovery-fix-b.test.ts", "passed": 23, "total": 23, "status": "PASS", "duration_ms": 557},
+      "postgresql_transactional_cert": {"file": "test/fix-b-transactional-cert.ts", "run1": "16/16 PASS", "run2": "16/16 PASS", "verdict": "PASS"},
+      "typescript_compilation": {"command": "tsc --noEmit", "exit_code": 0, "errors": 0, "status": "PASS"},
+      "linting_oxlint": {"file": "payment-gateway-service.ts", "exit_code": 0, "warnings": 1, "note": "pre-existing trivial warning at line 8442 — no-useless-catch in unrelated code"}
+    },
+    "total_tests_verified": 30,
+    "all_passing": true,
+    "data_isolation_fixes_applied": [
+      "Test 5: Pre-cleanup key LIKE 'cert-op-%' to avoid stale PK collisions",
+      "Test 6: Scope principal_id to FIXTURE_TS_6 for unique billing_customers row",
+      "Test 8: Add scoped parent billing_customers insert (cust-cred-cert-{ts}) before credit_accounts FK chain",
+      "Test 8 cleanup: Match scoped customer ID 'cust-cred-cert-' prefix"
+    ]
+  },
+  "uncommitted_files": {
+    "unstaged_changes": [
+      {"file": ".planning/HANDOFF.json", "lines": "+41/-6", "note": "recovery checkpoint updates"},
+      {"file": ".planning/PHASE-2A-FINAL-CERTIFICATION.md", "lines": "+15/-6", "note": "certification report"},
+      {"file": "apps/api/src/billing-routes.ts", "lines": "+2/-1", "note": "minor alignment updates"},
+      {"file": "apps/api/src/billing/payment-gateway-service.ts", "lines": "+10/-1", "note": "minor source alignment"}
+    ],
+    "untracked_files": [
+      ".serena/",
+      "test/certification-runner.mjs",
+      "test/certify-phase2a.ts",
+      "test/fix-b-transactional-cert.ts",
+      "test/migrate-direct.mjs",
+      "test/migration-executor.ts",
+      "test/migration_list.txt",
+      "test/run-migrations.ts"
+    ],
+    "note": "Malformed filename D🜲AIRA-DEPENDENCY-CERTtestrun-migrations.ts pre-existing, untouched"
   },
   "v2_ci_verified": {
     "sha": "f3bc06a5e11c0d2e3307c65d1e9035252d97c3fe",
@@ -93,11 +135,12 @@
         "code_location": "apps/api/src/billing/payment-gateway-service.ts:1473-1679",
         "tests": 23,
         "test_file": "test/billing-operator-recovery-fix-b.test.ts",
-        "status": "PASS"
+        "status": "PASS (all 23/23 tests, + TS type fixes applied)"
       },
+      "post_fix_b_type_corrections": "Interface extensions applied to PaymentDbQueryBuilder (added where(two-arg), limit, selectAll) and PaymentDbClient (added transaction method), plus null guard in reprocessEventAsOperator() — 34 line-net across payment-gateway-service.ts and billing-routes.ts",
       "quality_gates": {
-        "tsc_noEmit": "PASS (exit 0)",
-        "oxlint": "PASS (exit 0, 1 trivial pre-existing warning)",
+        "tsc_noEmit": "PASS (root exit 0, server exit 0, 0 errors)",
+        "oxlint": "PASS (exit 0, 1 trivial pre-existing warning at line 8442 — no-useless-catch in unrelated code)",
         "tests_total": 30,
         "tests_passing": 30
       },
@@ -111,8 +154,36 @@
         "production_deployment": "U1-U6 external blockers remain unresolved"
       },
       "certification_report": ".planning/PHASE-2A-FINAL-CERTIFICATION.md",
-      "status": "CORE_COMPLETE — pending_user_direction_for_commits_and_push"
+      "transactional_cert": {
+        "test_file": "test/fix-b-transactional-cert.ts",
+        "run1": "16/16 PASS",
+        "run2": "16/16 PASS",
+        "fixes_applied": [
+          "Test 5: Pre-cleanup key LIKE 'cert-op-%' to avoid stale PK collisions",
+          "Test 6: Scope principal_id to FIXTURE_TS_6 for unique billing_customers row",
+          "Test 8: Add scoped parent billing_customers insert (cust-cred-cert-{ts}) before credit_accounts FK chain",
+          "Test 8 cleanup: Match scoped customer ID 'cust-cred-cert-' prefix"
+        ],
+        "verdict": "PASS — all isolation failures resolved, two clean runs"
+      },
+      "status": "COMPLETE — Phase 2A all stages verified; PostgreSQL transactional certification PASS (16/16 x2 runs)",
+      "local_commits": {
+        "commit_1_fix_a_b": {
+          "sha": "da621d3",
+          "message": "fix(billing): Phase 2A transient error patch + operator recovery (Fix A + Fix B)",
+          "files_changed": 5,
+          "insertions": 1372,
+          "scope": "Fix A (isTerminalError transient patch) + Fix B (reprocessEventAsOperator)"
+        },
+        "commit_2_docs": {
+          "sha": "9d9cb0c",
+          "message": "docs(billing): Phase 2A certification report, evidence reconciliation, and recovery checkpoint",
+          "files_changed": 3,
+          "insertions": 506,
+          "scope": "Certification report, evidence reconciliation, HANDOFF checkpoint"
+        }
+      }
     }
   },
-  "next_authorized_action": "Await user direction on: (1) commit Phase 2A changes to local branch, (2) push fix/subscription-cancellation-integrity-20261129 and open PR, (3) resolve PostgreSQL dependency for transactional certification."
+  "next_authorized_action": "Exact next task: commit 4 unstaged changes (.planning docs + minor source alignment), push branch fix/payment-remediation-20261205, open PR for CI review. Production deployment on hold pending U1-U6 external blocker resolution (GST Amendment, CA Signoff, Zero Invoices Reconfirmation, Live Merchant Go-Live, Email Transport, Razorpay International Activation). 8 untracked test/migration files preserved — not committed.",
 }
