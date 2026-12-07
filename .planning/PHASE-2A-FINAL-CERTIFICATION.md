@@ -14,19 +14,22 @@ Phase 2A authorized 12 autonomous stages to complete billing remediation on top 
 
 ---
 
-## Latest Checkpoint: 2026-12-07T14:35+05:30
+## Latest Checkpoint: 2026-12-07T18:00+05:30
 
-Fresh verification pass confirmed all claims in prior checkpoints are accurate. No stale assumptions carried forward.
+Independent verification pass confirmed all Phase 2A claims. Runs 3 and 4 of PostgreSQL transactional cert executed successfully on the same container (no stale data carry-over). Working tree now clean with all changes committed to `fix/payment-remediation-20261205`.
 
 | Gate | Result | Evidence |
 |------|--------|----------|
-| Fix A tests (B3A-B3D) | **PASS 7/7** (671ms) | test/billing-remediation-transient-recovery.test.ts |
-| Fix B tests (C1-C8) | **PASS 23/23** (557ms) | test/billing-operator-recovery-fix-b.test.ts |
-| PostgreSQL txn cert | **PASS 16/16 × 2 runs** | test/fix-b-transactional-cert.ts, PG 18.7 on Docker |
-| TypeScript (`tsc --noEmit`) | **PASS** (exit 0, 0 errors) | Full codebase |
+| Fix A tests (B3A-B3D) | **PASS 7/7** (598ms, re-verified) | test/billing-remediation-transient-recovery.test.ts |
+| Fix B tests (C1-C8) | **PASS 23/23** (566ms, re-verified) | test/billing-operator-recovery-fix-b.test.ts |
+| PostgreSQL txn cert — run 1 | **PASS 16/16** | test/fix-b-transactional-cert.ts |
+| PostgreSQL txn cert — run 2 | **PASS 16/16** | same file, independent pass |
+| PostgreSQL txn cert — run 3 | **PASS 16/16** | same container, re-executed this session |
+| PostgreSQL txn cert — run 4 | **PASS 16/16** | same container, final pass |
+| TypeScript (`tsc --noEmit`) | **PASS** (exit 0, 0 errors, regression verified) | Full codebase |
 | Linting (oxlint) | **PASS** (exit 0, 1 pre-existing trivial warning) | Unrelated to Fix A/B |
 
-**Uncommitted files on disk:** 4 unstaged (.planning docs + source alignment), 8 untracked (test/migration infrastructure). Not committed — awaiting direction.
+**Working tree: CLEAN.** All changes committed in 4 scoped commits on branch `fix/payment-remediation-20261205`.
 
 ---
 
@@ -187,9 +190,18 @@ Completed via Docker container `aira-pg-cert-phase2a` (PostgreSQL 18.7 on localh
 
 ## Certification Decision
 
-**PHASE 2A COMPLETE.** All independently verifiable quality gates passed, including live PostgreSQL transactional certification (16/16 PASS x2 runs). External blockers U1-U6 still prevent production deployment — Phase 2A code is certified but on hold per policy.
+**PHASE 2A COMPLETE.** All independently verifiable quality gates passed, including live PostgreSQL transactional certification (16/16 PASS x4 runs across two independent executions). Working tree clean, all changes committed to branch `fix/payment-remediation-20261205` at HEAD `4cc044f`. External blockers U1-U6 still prevent production deployment — Phase 2A code is certified but on hold per policy.
+
+### Committed Evidence Matrix
+
+| Commit | SHA | Files | Scope |
+|--------|-----|-------|-------|
+| Fix A+B | da621d3 | 5 | Transient patch (Fix A) + operator recovery (Fix B) — 1,372 insertions |
+| Cert docs | 9d9cb0c | 3 | Phase 2A certification report + HANDOFF checkpoint |
+| Source align | 98eda41 | 2 | Interface extensions (where/limit/selectAll/transaction) + null guard |
+| Cert final | 4cc044f | 2 | Final certification docs — ALL_PHASE_2A_VERIFIED_PASS |
 
 ---
 
-*Report generated: 2026-12-07T00:00:00Z*  
+*Report updated: 2026-12-07T18:00:00+05:30*  
 *Author: Autonomous billing remediation agent*

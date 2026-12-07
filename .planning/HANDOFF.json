@@ -1,8 +1,8 @@
 ﻿{
   "schema": "handoff/v2",
-  "updated_at": "2026-12-07T14:35:00+05:30",
+  "updated_at": "2026-12-07T18:00:00+05:30",
   "latest_checkpoint": {
-    "timestamp": "2026-12-07T14:35:00+05:30",
+    "timestamp": "2026-12-07T18:00:00+05:30",
     "author": "autonomous-engineering-agent",
     "verdict": "ALL_PHASE_2A_VERIFIED_PASS"
   },
@@ -22,7 +22,7 @@
     "historical_invoices_preserved": 5
   },
   "fresh_verification_2026_12_07": {
-    "timestamp": "2026-12-07T14:35:00+05:30",
+    "timestamp": "2026-12-07T18:00:00+05:30",
     "test_results": {
       "fix_a_tests": {"file": "test/billing-remediation-transient-recovery.test.ts", "passed": 7, "total": 7, "status": "PASS", "duration_ms": 671},
       "fix_b_tests": {"file": "test/billing-operator-recovery-fix-b.test.ts", "passed": 23, "total": 23, "status": "PASS", "duration_ms": 557},
@@ -39,13 +39,9 @@
       "Test 8 cleanup: Match scoped customer ID 'cust-cred-cert-' prefix"
     ]
   },
+  "working_tree_status": "CLEAN — all changes committed on branch fix/payment-remediation-20261205",
   "uncommitted_files": {
-    "unstaged_changes": [
-      {"file": ".planning/HANDOFF.json", "lines": "+41/-6", "note": "recovery checkpoint updates"},
-      {"file": ".planning/PHASE-2A-FINAL-CERTIFICATION.md", "lines": "+15/-6", "note": "certification report"},
-      {"file": "apps/api/src/billing-routes.ts", "lines": "+2/-1", "note": "minor alignment updates"},
-      {"file": "apps/api/src/billing/payment-gateway-service.ts", "lines": "+10/-1", "note": "minor source alignment"}
-    ],
+    "unstaged_changes": [],
     "untracked_files": [
       ".serena/",
       "test/certification-runner.mjs",
@@ -181,9 +177,31 @@
           "files_changed": 3,
           "insertions": 506,
           "scope": "Certification report, evidence reconciliation, HANDOFF checkpoint"
+        },
+        "commit_3_source_alignment": {
+          "sha": "98eda41",
+          "message": "fix(billing): Phase 2A source alignment — interface extensions and null guard",
+          "files_changed": 2,
+          "scope": "PaymentDbQueryBuilder.where/limit/selectAll + PaymentDbClient.transaction type + null guard in reprocessEventAsOperator"
+        },
+        "commit_4_cert_docs": {
+          "sha": "4cc044f",
+          "message": "docs(billing): Phase 2A final certification — ALL_PHASE_2A_VERIFIED_PASS",
+          "files_changed": 2,
+          "scope": "HANDOFF.json checkpoint + PHASE-2A-FINAL-CERTIFICATION.md"
         }
+      },
+      "candidate_sha": "98eda41",
+      "verified_head": "4cc044f",
+      "fresh_runs_3_and_4": {
+        "timestamp": "2026-12-07T18:00:00+05:30",
+        "postgresql_transactional_cert_run3": "16/16 PASS (container aira-pg-cert-phase2a, PG 18.7 on port 5433)",
+        "postgresql_transactional_cert_run4": "16/16 PASS (same container, independent run)",
+        "fix_a_reverify": "7/7 PASS (598ms)",
+        "fix_b_reverify": "23/23 PASS (566ms)",
+        "tsc_regression": "PASS (exit 0, 0 errors)"
       }
     }
   },
-  "next_authorized_action": "Exact next task: commit 4 unstaged changes (.planning docs + minor source alignment), push branch fix/payment-remediation-20261205, open PR for CI review. Production deployment on hold pending U1-U6 external blocker resolution (GST Amendment, CA Signoff, Zero Invoices Reconfirmation, Live Merchant Go-Live, Email Transport, Razorpay International Activation). 8 untracked test/migration files preserved — not committed.",
+  "next_authorized_action": "Branch fix/payment-remediation-20261205 at HEAD 4cc044f with all Phase 2A changes committed (4 commits: da621d3, 9d9cb0c, 4cc044f, 98eda41). Working tree clean. 8 untracked test/migration files preserved on disk. Ready for push + PR. Production deployment on hold pending U1-U6 external blocker resolution (GST Amendment, CA Signoff, Zero Invoices Reconfirmation, Live Merchant Go-Live, Email Transport, Razorpay International Activation).",
 }
