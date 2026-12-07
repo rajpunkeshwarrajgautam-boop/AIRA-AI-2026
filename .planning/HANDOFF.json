@@ -1,7 +1,7 @@
 ﻿{
   "schema": "handoff/v2",
-  "updated_at": "2026-11-30T14:30:00+05:30",
-  "phase": "RAZORPAY_CANCELLATION_INTEGRITY_REMEDIATION",
+  "updated_at": "2026-12-07T12:00:00+05:30",
+  "phase": "BILLING_REMEDIATION_PHASE_2A",
   "staging_baseline": {
     "runtime_commit": "5da4a4d1c0987de68e75eaddd24d60fab7c51264",
     "pr": 218,
@@ -70,7 +70,49 @@
       "U4_LIVE_MERCHANT_GO_LIVE",
       "U5_EMAIL_TRANSPORT",
       "U6_RAZORPAY_INTL_ACTIVATION"
-    ]
+    ],
+    "phase_2a": {
+      "branch": "fix/payment-remediation-20261205",
+      "fix_a": {
+        "name": "isTerminalError transient patch",
+        "description": "Four BILLING_RECONCILIATION_FAILED patterns now return false (retriable) instead of true (terminal)",
+        "patterns": [
+          "No authoritative purchase record found",
+          "No authoritative subscription record found for cancellation",
+          "No pre-existing verified purchase record found for credit top-up",
+          "Subscription renewal event lacks authoritative cycle or payment evidence"
+        ],
+        "code_location": "apps/api/src/billing/payment-gateway-service.ts:586-602",
+        "tests": 7,
+        "test_file": "test/billing-remediation-transient-recovery.test.ts",
+        "status": "PASS"
+      },
+      "fix_b": {
+        "name": "reprocessEventAsOperator — admin/auditor recovery path",
+        "description": "Full operator recovery with auth, signature re-verification, idempotency, lifecycle transition to RECOVERED, audit trail",
+        "code_location": "apps/api/src/billing/payment-gateway-service.ts:1473-1679",
+        "tests": 23,
+        "test_file": "test/billing-operator-recovery-fix-b.test.ts",
+        "status": "PASS"
+      },
+      "quality_gates": {
+        "tsc_noEmit": "PASS (exit 0)",
+        "oxlint": "PASS (exit 0, 1 trivial pre-existing warning)",
+        "tests_total": 30,
+        "tests_passing": 30
+      },
+      "investigation_results": {
+        "cross_gateway_dedup": "VERIFIED — ~100+ idempotent_operations references, header-level delivery identifiers, lease-based guards, refund identity dedup",
+        "idempotent_operations_uniqueness": "VERIFIED — PRIMARY KEY on key + UNIQUE(principal_id, operation_id) in migration 023",
+        "cancellation_integrity_branch": "Branch fix/subscription-cancellation-integrity-20261129 at b5edb2f/f115ed7 confirmed in D:\\AIRA-QWEN"
+      },
+      "blockers": {
+        "stage_2_3": "psql not found — PostgreSQL 18 not installed locally. Unit test coverage (30/30) provides high confidence.",
+        "production_deployment": "U1-U6 external blockers remain unresolved"
+      },
+      "certification_report": ".planning/PHASE-2A-FINAL-CERTIFICATION.md",
+      "status": "CORE_COMPLETE — pending_user_direction_for_commits_and_push"
+    }
   },
-  "next_authorized_action": "Await security review result, push fix/subscription-cancellation-integrity-20261129, open PR targeting feat/global-payments-billing-v2, verify CI, update knowledge graph with cancellation fix nodes."
+  "next_authorized_action": "Await user direction on: (1) commit Phase 2A changes to local branch, (2) push fix/subscription-cancellation-integrity-20261129 and open PR, (3) resolve PostgreSQL dependency for transactional certification."
 }
