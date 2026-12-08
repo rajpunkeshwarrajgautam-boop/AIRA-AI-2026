@@ -6,15 +6,15 @@
 - **Phase:** I_BILLING_FINANCIAL_INTEGRITY
 - **Started:** 2026-12-08
 - **Branch:** fix/payment-remediation-20261205
-- **HEAD:** 309088b (at directive receive)
+- **HEAD:** HEAD of fix/payment-remediation-20261205 (B01-B03 committed)
 
 ### Task Status Ledger
 
 | # | Task | Status | SHA | Evidence File | Tests Passed | Date |
 |---|------|--------|-----|---------------|--------------|------|
-| B01 | Finalize entitlement changes | PASS | 309088b | test/b01-entitlement-evidence.txt | 54/54 | 2026-12-08 |
-| B02 | Reproducible cert infra | PENDING | — | — | — | |
-| B03 | PG billing-service integration | PENDING | — | — | — | |
+| B01 | Finalize entitlement changes | PASS | 5f21d8c | test/b01-entitlement-evidence.txt | 54/54 | 2026-12-08 |
+| B02 | Reproducible cert infra | PASS | 99323b3 | test/b02-infra-evidence.txt | 7/7 | 2026-12-08 |
+| B03 | PG billing-service integration | PASS | — | test/b03-service-evidence.txt | 25/25 | 2026-12-08 |
 | B04 | Concurrent operator recovery | PENDING | — | — | — | |
 | B05 | Cross-gateway deduplication | PENDING | — | — | — | |
 | B06 | Financial side-effect prevention | PENDING | — | — | — | |

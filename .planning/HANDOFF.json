@@ -1,10 +1,10 @@
-﻿{
+{
   "schema": "handoff/v2",
-  "updated_at": "2026-12-07T18:00:00+05:30",
+  "updated_at": "2026-12-08T00:37:44+05:30",
   "latest_checkpoint": {
-    "timestamp": "2026-12-07T18:00:00+05:30",
+    "timestamp": "2026-12-08T00:37:44+05:30",
     "author": "autonomous-engineering-agent",
-    "verdict": "ALL_PHASE_2A_VERIFIED_PASS"
+    "verdict": "CANCELLATION_FIX_VERIFIED_ALL_PASS"
   },
   "phase": "BILLING_REMEDIATION_PHASE_2A",
   "staging_baseline": {
@@ -39,20 +39,44 @@
       "Test 8 cleanup: Match scoped customer ID 'cust-cred-cert-' prefix"
     ]
   },
-  "working_tree_status": "CLEAN — all changes committed on branch fix/payment-remediation-20261205",
+  "working_tree_status": "HAS_UNCOMMITTED_WORK — see uncommitted_files below; 309088b committed and verified",
   "uncommitted_files": {
-    "unstaged_changes": [],
+    "timestamp": "2026-12-08T00:37+05:30",
+    "unstaged_changes": [
+      {
+        "file": "apps/api/src/billing/commercial-billing-service.ts",
+        "sha256": "cffe295077fd603f16690b8846674ce7637495d40a3ab537cd8a1be3f10856c5",
+        "note": "Not committed — pre-existing unstaged, not in scope for 309088b"
+      },
+      {
+        "file": "packages/contracts/src/commercial.ts",
+        "sha256": "0ed9728823e7f46325293815b53c89dfc2749c5425702dcb2d7947be03faa3af",
+        "note": "Not committed — pre-existing unstaged, not in scope for 309088b"
+      }
+    ],
     "untracked_files": [
-      ".serena/",
+      ".serena/.gitignore",
+      ".serena/project.yml",
+      "D🜲AIRA-DEPENDENCY-CERTtestrun-migrations.ts",
       "test/certification-runner.mjs",
       "test/certify-phase2a.ts",
       "test/fix-b-transactional-cert.ts",
       "test/migrate-direct.mjs",
+      "test/migrate-fresh.ts",
       "test/migration-executor.ts",
       "test/migration_list.txt",
       "test/run-migrations.ts"
     ],
-    "note": "Malformed filename D🜲AIRA-DEPENDENCY-CERTtestrun-migrations.ts pre-existing, untouched"
+    "sha256_backup": {
+      "commercial-billing-service": "cffe295077fd603f16690b8846674ce7637495d40a3ab537cd8a1be3f10856c5",
+      "commercial-contracts": "0ed9728823e7f46325293815b53c89dfc2749c5425702dcb2d7947be03faa3af",
+      "run-migrations": "629c091af96747ab9e6a29c78c915bc318522d6fd2d29438e70efa10c2b24a1e",
+      "migrate-direct": "7bc3338c273d6e2747ab80cc7494a159e28f796a31dada0b4e4993b9d1780211",
+      "migrate-fresh": "f63fa3f54af56c7036ecfc6cb0ada000584e223ab8470e76f76de9d8d3bbc6d0",
+      "migration-executor": "f8c49566de7dd056c9d48f71aef98393a2e9811b1125ca6f3ab9906608ff7653",
+      "certify-phase2a": "0188a59e949019fa57291c18d6d21592902d9714a48ebb1e0b93327de4dcb8f8",
+      "certification-runner": "7ca7ba20a131c4fdaa4287aea574826426766f16410c2e84be3693cc01b05416"
+    }
   },
   "v2_ci_verified": {
     "sha": "f3bc06a5e11c0d2e3307c65d1e9035252d97c3fe",
@@ -96,6 +120,14 @@
     "report": ".planning/graphs/PAYMENT_BILLING_GRAPH_REPORT.md",
     "sha256": "02e7cc90bb6ed84663ebe143d550d0a4c2fac45e7c2ac8b31c84e827f0f67c49",
     "note": "Requires update with cancellation fix nodes after CI pass"
+  },
+  "fresh_runs_3_and_4": {
+    "timestamp": "2026-12-07T18:00:00+05:30",
+    "postgresql_transactional_cert_run3": "16/16 PASS (container aira-pg-cert-phase2a, PG 18.7 on port 5433)",
+    "postgresql_transactional_cert_run4": "16/16 PASS (same container, independent run)",
+    "fix_a_reverify": "7/7 PASS (598ms)",
+    "fix_b_reverify": "23/23 PASS (566ms)",
+    "tsc_regression": "PASS (exit 0, 0 errors)"
   },
   "production_hold": {
     "pr_215": "STRICT_HOLD",
@@ -190,18 +222,43 @@
           "files_changed": 2,
           "scope": "HANDOFF.json checkpoint + PHASE-2A-FINAL-CERTIFICATION.md"
         }
-      },
-      "candidate_sha": "98eda41",
-      "verified_head": "4cc044f",
-      "fresh_runs_3_and_4": {
-        "timestamp": "2026-12-07T18:00:00+05:30",
-        "postgresql_transactional_cert_run3": "16/16 PASS (container aira-pg-cert-phase2a, PG 18.7 on port 5433)",
-        "postgresql_transactional_cert_run4": "16/16 PASS (same container, independent run)",
-        "fix_a_reverify": "7/7 PASS (598ms)",
-        "fix_b_reverify": "23/23 PASS (566ms)",
-        "tsc_regression": "PASS (exit 0, 0 errors)"
       }
+    },
+    "cancellation_fix_phase_latest": {
+      "branch": "fix/payment-remediation-20261205",
+      "latest_commit_sha": "309088b",
+      "timestamp": "2026-12-08T00:37:44+05:30",
+      "commit_message": "fix(billing): Conditional cancel_at_period_end based on payment evidence + fix test mock GET/POST dispatch",
+      "files_changed": 2,
+      "insertions": 138,
+      "deletions": 55,
+      "defects_addressed": [
+        {
+          "id": "T3",
+          "description": "Test 3 (Razorpay Pro immediate cancellation): sentCancelBody was null — mock fetch returned 'cancelled' for ALL requests, short-circuiting the POST cancel via verifyProviderCancellation GET probe",
+          "fix": "Mock fetch now returns 'active' for GET probes and 'cancelled' for POST cancels"
+        },
+        {
+          "id": "SEC-plus",
+          "description": "Security: authenticated unpaid plus checkout had cancel_at_period_end=true — no payment evidence, should expire immediately",
+          "fix": "cancel_at_period_end defaults to false when hasPaymentEvidence=false (no initialPaymentId/lastPaymentId/fulfilledCycle)"
+        },
+        {
+          "id": "SEC-pro",
+          "description": "Security: authenticated unpaid pro checkout had cancel_at_period_end=true — same root cause as SEC-plus",
+          "fix": "Guarded by hasPaymentEvidence computed from initialPaymentId || lastPaymentId || fulfilledCycle >= 1"
+        }
+      ],
+      "test_evidence": {
+        "file": "test/subscription-cancellation-lifecycle.test.ts",
+        "passed": 31,
+        "total": 31,
+        "status": "PASS",
+        "duration_ms": 4889
+      },
+      "typescript": "PASS (exit 0, 0 errors)",
+      "next_authorized_action": "PostgreSQL service-level integration, concurrency, deduplication, fresh migrations, frontend validation, and exact-commit certification"
     }
   },
-  "next_authorized_action": "Branch fix/payment-remediation-20261205 at HEAD 4cc044f with all Phase 2A changes committed (4 commits: da621d3, 9d9cb0c, 4cc044f, 98eda41). Working tree clean. 8 untracked test/migration files preserved on disk. Ready for push + PR. Production deployment on hold pending U1-U6 external blocker resolution (GST Amendment, CA Signoff, Zero Invoices Reconfirmation, Live Merchant Go-Live, Email Transport, Razorpay International Activation).",
+  "next_authorized_action": "Branch fix/payment-remediation-20261205 at HEAD 309088b. All Phase 2A + cancellation fixes committed (5 commits: da621d3, 9d9cb0c, 4cc044f, 98eda41, 309088b). Working tree has unstaged commercial-billing-service.ts + commercial.ts (not in scope for these commits) and 11 untracked migration/test files preserved on disk. Production deployment on hold pending U1-U6 external blocker resolution. Next: PostgreSQL service-level integration, concurrency, deduplication, fresh migrations, frontend validation, exact-commit certification."
 }

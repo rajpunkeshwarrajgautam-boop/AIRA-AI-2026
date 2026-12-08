@@ -25,6 +25,11 @@ function parseJsonSafe(val: any): Record<string, any> {
  */
 export function hasPaidSubscriptionEvidence(sub: any): boolean {
   if (!sub) return false;
+
+  // Reject expired periods — no paid evidence for lapsed subscriptions
+  const periodEnd = Number(sub.current_period_end || 0);
+  if (Number.isFinite(periodEnd) && periodEnd <= Date.now()) return false;
+
   const meta = parseJsonSafe(sub.metadata);
   if (meta.refunded === true || meta.authRefunded === true || sub.status === 'refunded') {
     return false;
