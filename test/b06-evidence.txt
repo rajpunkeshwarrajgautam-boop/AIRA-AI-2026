@@ -1,0 +1,19 @@
+# B06 — Financial Side-Effect Prevention Evidence (Fresh Verification 2026-12-08)
+
+Timestamp: 2026-12-08T15:11:00Z
+Database: postgres://aira:***@127.0.0.1:5432/aira_test_db (PostgreSQL 18)
+Prefix: b06-fse-live
+Total: 6 | Passed: 6 | Failed: 0
+
+Results:
+  + [B06-1] idempotent retry returns COMPLETED without re-execution
+  + [B06-2] abandoned lease renewal — CAS fencing prevents concurrent replay
+  + [B06-3] fail-closed — idempotency check blocks when backend unavailable
+  + [B06-4] UNCERTAIN_OUTCOME permanently locks against duplicate billing
+  + [B06-5] payload hash mismatch — blocked to prevent charge manipulation
+  + [B06-6] credit account balance — concurrent operations cannot produce negative balance
+
+Actual test execution: node test/b06-financial-side-effect-prevention.test.mjs
+Test wall time: 144ms (all 6/6 passed; async writeEvidence() raced with timeout)
+
+## VERDICT: PASS
