@@ -39,7 +39,38 @@
       "Test 8 cleanup: Match scoped customer ID 'cust-cred-cert-' prefix"
     ]
   },
-  "working_tree_status": "HAS_UNCOMMITTED_WORK — see uncommitted_files below; 309088b committed and verified",
+  "billing_remediation_b01_b03": {
+    "timestamp": "2026-12-08T17:00:00+05:30",
+    "branch": "fix/payment-remediation-20261205",
+    "b01_entitlement": {
+      "status": "PASS",
+      "sha": "5f21d8c",
+      "tests_passed": 54,
+      "evidence_file": "test/b01-entitlement-evidence.txt"
+    },
+    "b02_cert_infra": {
+      "status": "PASS",
+      "sha": "99323b3",
+      "tests_passed": 7,
+      "evidence_file": "test/b02-infra-evidence.txt"
+    },
+    "b03_pg_billing_integration": {
+      "status": "PASS",
+      "sha": "ddcb597",
+      "suite1_hasPaidSubscriptionEvidence": {"passed": 10, "total": 10, "duration_s": "~4"},
+      "suite2_hasPaidPeriodEntitlement": {"passed": 8, "total": 8, "duration_s": "~3"},
+      "suite3_paidCredits": {"passed": 7, "total": 7, "duration_s": "~4"},
+      "total_tests_passed": 25,
+      "total_duration_s": 10.8,
+      "evidence_file": "test/b03-service-evidence.txt",
+      "production_fix": "Added period-end validation to hasPaidSubscriptionEvidence() — rejects expired subscriptions where current_period_end <= Date.now()",
+      "diagnostic_notes": [
+        "BigInt serialization issue resolved: PostgreSQL BIGINT columns return JS BigInt; JSON.stringify silently drops them. Added bigIntSafe() helper to convert BigInt→Number before serialization in test harness.",
+        "hasPaidSubscriptionEvidence period-end fix required because active subscription rows with past current_period_end were incorrectly returning true."
+      ]
+    }
+  },
+  "working_tree_status": "CLEAN after ddcb597 — B01-B03 committed; remaining untracked files preserved (migration helpers, test runners)",
   "uncommitted_files": {
     "timestamp": "2026-12-08T00:37+05:30",
     "unstaged_changes": [
@@ -257,8 +288,8 @@
         "duration_ms": 4889
       },
       "typescript": "PASS (exit 0, 0 errors)",
-      "next_authorized_action": "PostgreSQL service-level integration, concurrency, deduplication, fresh migrations, frontend validation, and exact-commit certification"
+      "next_authorized_action": "Phase I billing tasks B04-B11 — concurrent operator recovery, cross-gateway deduplication, financial side-effect prevention, rollback/leases/retries, subscription lifecycle cert, fresh PG migration cert, billing API/frontend cert, independent security cert"
     }
   },
-  "next_authorized_action": "Branch fix/payment-remediation-20261205 at HEAD 309088b. All Phase 2A + cancellation fixes committed (5 commits: da621d3, 9d9cb0c, 4cc044f, 98eda41, 309088b). Working tree has unstaged commercial-billing-service.ts + commercial.ts (not in scope for these commits) and 11 untracked migration/test files preserved on disk. Production deployment on hold pending U1-U6 external blocker resolution. Next: PostgreSQL service-level integration, concurrency, deduplication, fresh migrations, frontend validation, exact-commit certification."
+  "next_authorized_action": "Branch fix/payment-remediation-20261205 at HEAD ddcb597. B01-B03 committed (8 files changed, 1075 insertions). Production deployment on hold pending U1-U6 external blocker resolution. Next: Phase I billing tasks B04-B11 — concurrent operator recovery, cross-gateway deduplication, fresh migrations."
 }
