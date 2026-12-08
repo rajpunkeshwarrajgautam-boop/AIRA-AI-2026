@@ -15,10 +15,10 @@
 | B01 | Finalize entitlement changes | PASS | 5f21d8c | test/b01-entitlement-evidence.txt | 54/54 | 2026-12-08 |
 | B02 | Reproducible cert infra | PASS | 99323b3 | test/b02-infra-evidence.txt | 7/7 | 2026-12-08 |
 | B03 | PG billing-service integration | PASS | — | test/b03-service-evidence.txt | 25/25 | 2026-12-08 |
-| B04 | Concurrent operator recovery | PENDING | — | — | — | |
-| B05 | Cross-gateway deduplication | PENDING | — | — | — | |
-| B06 | Financial side-effect prevention | PENDING | — | — | — | |
-| B07 | Rollback/leases/retries | PENDING | — | — | — | |
+| B04 | Concurrent operator recovery | PASS | 27eae63 | test/b04-evidence.txt | 6/6 | 2026-12-08 |
+| B05 | Cross-gateway deduplication | PASS | 27eae63 | test/b05-evidence.txt | 4/4 | 2026-12-08 |
+| B06 | Financial side-effect prevention | PASS | 5e23d6b | test/b06-evidence.txt | 6/6 | 2026-12-08 |
+| B07 | Rollback/leases/retries | PASS | — | test/b07-evidence.txt | 7/7 | 2026-12-08 |
 | B08 | Subscription lifecycle cert | PENDING | — | — | — | |
 | B09 | Fresh PG migration cert | PENDING | — | — | — | |
 | B10 | Billing API/frontend cert | PENDING | — | — | — | |
