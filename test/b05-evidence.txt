@@ -1,0 +1,11 @@
+# B05 — Cross-Gateway Deduplication Evidence
+
+Timestamp: 2026-12-08T10:18:54.290Z
+Database: postgres://aira:***@127.0.0.1:5432/aira_test_db
+Prefix: b05-cg-1796725134274
+Total: 0 | Passed: 0 | Failed: 0
+
+Results:
+
+
+## VERDICT: FAIL
