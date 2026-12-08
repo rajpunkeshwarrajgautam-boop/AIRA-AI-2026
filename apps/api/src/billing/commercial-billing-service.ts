@@ -36,8 +36,14 @@ export function hasPaidSubscriptionEvidence(sub: any): boolean {
     return true;
   }
   if (sub.status === 'authenticated') {
-    // Mandate authentication alone is not a paid fulfillment.
-    return Number(meta.fulfilledCycle || 0) >= 1;
+    // Authenticated is a checkout intermediate state — only grant if
+    // there is explicit payment evidence (not just authorization).
+    const meta = parseJsonSafe(sub.metadata);
+    return Boolean(
+      meta.initialPaymentId ||
+      meta.lastPaymentId ||
+      Number(meta.fulfilledCycle || 0) >= 1
+    );
   }
   return Boolean(
     meta.hadPaidSubscription === true ||
@@ -66,8 +72,12 @@ export function hasPaidPeriodEntitlement(sub: any, now = Date.now()): boolean {
   if (meta.refunded === true || meta.authRefunded === true) {
     return false;
   }
-  if (status === 'active' || status === 'authenticated') {
-    return hasPaidSubscriptionEvidence(sub);
+  if (status === 'active') {
+    return true;
+  }
+  // 'authenticated' is a checkout intermediate — requires payment evidence.
+  if (status === 'authenticated') {
+    return Boolean(meta.initialPaymentId || meta.lastPaymentId || Number(meta.fulfilledCycle || 0) >= 1);
   }
   if (status === 'cancelled' || status === 'canceled') {
     return hasPaidSubscriptionEvidence(sub);
@@ -544,6 +554,18 @@ export class CommercialBillingService {
     const reservedCredits = account ? Number(account.reserved_credits) : 0;
     const availableCredits = Math.max(0, balanceCredits - reservedCredits);
 
+    // Calculate paid credits: sum of remaining non-promotional grants (subscription_monthly, purchased_topup, reward, referral).
+    // This excludes the +100 welcome credit granted by getOrCreateCustomer so callers can verify plan-tier credit amounts precisely.
+    let paidCredits = 0;
+    if (!isGuest && account) {
+      const paidRows: any[] = await db('credit_grants')
+        .where({ account_id: account.id })
+        .whereIn('grant_type', ['subscription_monthly', 'purchased_topup', 'reward', 'referral'])
+        .select('remaining_credits');
+
+      paidCredits = (paidRows || []).reduce((sum: number, row: { remaining_credits: number }) => sum + Number(row.remaining_credits || 0), 0);
+    }
+
     const today = new Date().toISOString().slice(0, 10);
     const snapshot = await db('entitlement_snapshots')
       .where({ customer_id: customer.id, period_date: today })
@@ -567,6 +589,7 @@ export class CommercialBillingService {
       creditBalance: isGuest ? 0 : balanceCredits,
       reservedCredits: isGuest ? 0 : reservedCredits,
       availableCredits: isGuest ? 0 : availableCredits,
+      paidCredits: isGuest ? 0 : paidCredits,
       dailyStandardChatRemaining: dailyRemaining,
       dailyStandardChatLimit: plan.dailyStandardChatLimit,
       monthlyStandardChatUnitsRemaining: monthlyRemaining,
