@@ -681,7 +681,8 @@ describe('Remediations F1â€“F4: Commercial Billing & Webhook Security Matri
       await assert.rejects(
         service.processRazorpayWebhook(rawBody, sig),
         (err: any) => {
-          assert.ok(isTerminalError(err));
+          // Fix A changed this pattern from terminal to transient (retriable) — error is thrown but will be retried.
+          assert.ok(!isTerminalError(err));
           assert.match(err.message, /No pre-existing verified purchase record found/);
           return true;
         }
