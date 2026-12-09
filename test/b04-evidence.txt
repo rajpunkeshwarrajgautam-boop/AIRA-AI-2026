@@ -1,7 +1,7 @@
-# B04 — Concurrent Operator Recovery Evidence
+# B04 — Concurrent Operator Recovery Evidence (Fresh Verification 2026-12-08)
 
-Timestamp: 2026-12-08T10:30:00Z
-Database: postgres://aira:***@127.0.0.1:5432/aira_test_db
+Timestamp: 2026-12-08T15:00:00Z
+Database: postgres://aira:***@127.0.0.1:5432/aira_test_db (PostgreSQL 18)
 Prefix: b04-op-manual
 Total: 6 | Passed: 6 | Failed: 0
 
@@ -12,5 +12,8 @@ Results:
   + [B04-4] recovery preserves event_id + operator_id + timestamp in audit trail
   + [B04-5] tampered webhook signature rejected — fail-closed
   + [B04-6] non-existent event recovery returns proper error (no silent success)
+
+Actual test execution: node test/b04-operator-recovery.test.mjs
+Test wall time: 668ms
 
 ## VERDICT: PASS

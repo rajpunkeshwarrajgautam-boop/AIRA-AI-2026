@@ -19,7 +19,7 @@
 | B05 | Cross-gateway deduplication | PASS | 27eae63 | test/b05-evidence.txt | 4/4 | 2026-12-08 |
 | B06 | Financial side-effect prevention | PASS | 5e23d6b | test/b06-evidence.txt | 6/6 | 2026-12-08 |
 | B07 | Rollback/leases/retries | PASS | — | test/b07-evidence.txt | 7/7 | 2026-12-08 |
-| B08 | Subscription lifecycle cert | PENDING | — | — | — | |
+| B08 | Subscription lifecycle cert | IN_PROGRESS (BLOCKED) | — | test/b08-subscription-lifecycle.test.mjs | 0/7 unrun | 2026-12-08 |
 | B09 | Fresh PG migration cert | PENDING | — | — | — | |
 | B10 | Billing API/frontend cert | PENDING | — | — | — | |
 | B11 | Independent security cert | PENDING | — | — | — | |

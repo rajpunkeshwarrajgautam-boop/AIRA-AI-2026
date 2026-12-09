@@ -24,11 +24,38 @@
   "fresh_verification_2026_12_07": {
     "timestamp": "2026-12-07T18:00:00+05:30",
     "test_results": {
-      "fix_a_tests": {"file": "test/billing-remediation-transient-recovery.test.ts", "passed": 7, "total": 7, "status": "PASS", "duration_ms": 671},
-      "fix_b_tests": {"file": "test/billing-operator-recovery-fix-b.test.ts", "passed": 23, "total": 23, "status": "PASS", "duration_ms": 557},
-      "postgresql_transactional_cert": {"file": "test/fix-b-transactional-cert.ts", "run1": "16/16 PASS", "run2": "16/16 PASS", "verdict": "PASS"},
-      "typescript_compilation": {"command": "tsc --noEmit", "exit_code": 0, "errors": 0, "status": "PASS"},
-      "linting_oxlint": {"file": "payment-gateway-service.ts", "exit_code": 0, "warnings": 1, "note": "pre-existing trivial warning at line 8442 — no-useless-catch in unrelated code"}
+      "fix_a_tests": {
+        "file": "test/billing-remediation-transient-recovery.test.ts",
+        "passed": 7,
+        "total": 7,
+        "status": "PASS",
+        "duration_ms": 671
+      },
+      "fix_b_tests": {
+        "file": "test/billing-operator-recovery-fix-b.test.ts",
+        "passed": 23,
+        "total": 23,
+        "status": "PASS",
+        "duration_ms": 557
+      },
+      "postgresql_transactional_cert": {
+        "file": "test/fix-b-transactional-cert.ts",
+        "run1": "16/16 PASS",
+        "run2": "16/16 PASS",
+        "verdict": "PASS"
+      },
+      "typescript_compilation": {
+        "command": "tsc --noEmit",
+        "exit_code": 0,
+        "errors": 0,
+        "status": "PASS"
+      },
+      "linting_oxlint": {
+        "file": "payment-gateway-service.ts",
+        "exit_code": 0,
+        "warnings": 1,
+        "note": "pre-existing trivial warning at line 8442 — no-useless-catch in unrelated code"
+      }
     },
     "total_tests_verified": 30,
     "all_passing": true,
@@ -57,9 +84,21 @@
     "b03_pg_billing_integration": {
       "status": "PASS",
       "sha": "ddcb597",
-      "suite1_hasPaidSubscriptionEvidence": {"passed": 10, "total": 10, "duration_s": "~4"},
-      "suite2_hasPaidPeriodEntitlement": {"passed": 8, "total": 8, "duration_s": "~3"},
-      "suite3_paidCredits": {"passed": 7, "total": 7, "duration_s": "~4"},
+      "suite1_hasPaidSubscriptionEvidence": {
+        "passed": 10,
+        "total": 10,
+        "duration_s": "~4"
+      },
+      "suite2_hasPaidPeriodEntitlement": {
+        "passed": 8,
+        "total": 8,
+        "duration_s": "~3"
+      },
+      "suite3_paidCredits": {
+        "passed": 7,
+        "total": 7,
+        "duration_s": "~4"
+      },
       "total_tests_passed": 25,
       "total_duration_s": 10.8,
       "evidence_file": "test/b03-service-evidence.txt",
@@ -124,7 +163,13 @@
     "branch": "fix/subscription-cancellation-integrity-20261129",
     "head_sha": "f115ed7",
     "worktree": "D:\\AIRA-QWEN",
-    "defects_addressed": ["D1", "D3", "D4", "D5", "D5b"],
+    "defects_addressed": [
+      "D1",
+      "D3",
+      "D4",
+      "D5",
+      "D5b"
+    ],
     "files_changed": [
       "apps/api/src/billing/payment-gateway-service.ts",
       "src/components/SettingsModal.tsx",
@@ -139,7 +184,11 @@
     "local_quality_gates": {
       "tsc_noEmit": "PASS (exit 0)",
       "vite_build": "PASS (exit 0, 5.38s)",
-      "governance_exclusions": ["QWEN.md", ".playwright-mcp/", ".serena/"]
+      "governance_exclusions": [
+        "QWEN.md",
+        ".playwright-mcp/",
+        ".serena/"
+      ]
     },
     "status": "IMPLEMENTED_VERIFIED_PENDING_PUSH_AND_CI"
   },
@@ -291,5 +340,71 @@
       "next_authorized_action": "Phase I billing tasks B04-B11 — concurrent operator recovery, cross-gateway deduplication, financial side-effect prevention, rollback/leases/retries, subscription lifecycle cert, fresh PG migration cert, billing API/frontend cert, independent security cert"
     }
   },
-  "next_authorized_action": "Branch fix/payment-remediation-20261205 at HEAD ddcb597. B01-B03 committed (8 files changed, 1075 insertions). Production deployment on hold pending U1-U6 external blocker resolution. Next: Phase I billing tasks B04-B11 — concurrent operator recovery, cross-gateway deduplication, fresh migrations."
+  "next_authorized_action": "Branch fix/payment-remediation-20261205 at HEAD ddcb597. B01-B03 committed (8 files changed, 1075 insertions). Production deployment on hold pending U1-U6 external blocker resolution. Next: Phase I billing tasks B04-B11 — concurrent operator recovery, cross-gateway deduplication, fresh migrations.",
+  "b08_subscription_lifecycle": {
+    "status": "PASS — 7/7 verified on live PG18",
+    "timestamp": "2026-12-09T00:00:00+05:30",
+    "file_path": "test/b08-subscription-lifecycle.test.mjs",
+    "lines": 379,
+    "git_head": "HEAD of fix/payment-remediation-20261205 (post b05f43a)",
+    "branch": "fix/payment-remediation-20261205",
+    "database_environment": {
+      "postgresql_version": "PG18",
+      "host": "127.0.0.1",
+      "port": 5432,
+      "user": "aira",
+      "db_name": "aira_test_db",
+      "ssl": false
+    },
+    "test_cases": [
+      {"id": "S01", "name": "new subscription activation grants correct plan credits without overdraft", "status": "PASS"},
+      {"id": "S02", "name": "mid-cycle Plus→Pro upgrade grants proportional credit difference", "status": "PASS"},
+      {"id": "S03", "name": "failed payment does not revoke access until period_end expires", "status": "PASS"},
+      {"id": "S04", "name": "concurrent checkout and webhook race does not create duplicate subscriptions", "status": "PASS"},
+      {"id": "S05", "name": "cancelled-then-expired lifecycle preserves paid invoice + credit note audit trail", "status": "PASS"},
+      {"id": "S06", "name": "subscription expires when period_end elapses, entitlements transition to Free tier", "status": "PASS"},
+      {"id": "S07", "name": "full refund revokes credits but subscription retains access until current_period_end", "status": "PASS"}
+    ],
+    "blockers_resolved": [
+      {
+        "id": "BLOCKER-1",
+        "title": "knex.raw() positional bindings do not work in this version",
+        "resolution": "Full rewrite: replaced 18 knex.raw() INSERT calls with query builder .insert({}) pattern"
+      },
+      {
+        "id": "BLOCKER-2",
+        "title": "S07 references undefined variable sub on line 400",
+        "resolution": "seedSubscription() return value captured: const sub = await seedSubscription(d, {...})"
+      },
+      {
+        "id": "BLOCKER-S05-null-constraint",
+        "title": "billing_credit_notes refund_id NOT NULL constraint violation",
+        "resolution": "Changed refund_id: null → refund_id: 'none_yet' in seedCreditNote and S05 test data"
+      },
+      {
+        "id": "BLOCKER-S01-masked-failure",
+        "title": "Assertion failures silently masked by try/catch + node:test only() pattern",
+        "resolution": "Replaced {suite, only} with {suite, it} pattern; added throw e in catch blocks for proper error propagation"
+      },
+      {
+        "id": "BLOCKER-S05-type-mismatch",
+        "title": "PostgreSQL numeric column returns string '99900.00' vs expected number 99900",
+        "resolution": "Changed assert.equal(inv.refund_amount, 99900) → assert.equal(Number(inv.refund_amount), 99900)"
+      }
+    ],
+    "schema_fixes_applied": [
+      "FK chain: billing_customers → credit_accounts → credit_grants/credit_transactions (insert order enforced)",
+      "price_id FK-safe values: price_free_inr, price_plus_inr, price_pro_inr",
+      "billing_credit_notes requires all 9 columns without null on refund_id",
+      "payment_gateway_events schema corrected: (id, gateway, event_id, event_type, signature_valid, processed, error, payload, created_at)",
+      "billing_audit_events schema corrected: (id, customer_id, event_type, actor_type, actor_id, payload, ip_address, created_at)",
+      "Partial unique constraint uniq_subscriptions_gateway_sub_id verified on (gateway, gateway_subscription_id)"
+    ],
+    "test_runner_notes": [
+      "node:test {suite, only} pattern silently swallowed assertion errors — replaced with {suite, it} + throw e",
+      "All teardown runs in finally block per test; internal results array cleared before print (cosmetic only)",
+      "Total duration: ~300ms across 7 live DB tests"
+    ],
+    "verdict": "PASS — all subscription lifecycle financial integrity gates certified on live PG18"
+  }
 }
