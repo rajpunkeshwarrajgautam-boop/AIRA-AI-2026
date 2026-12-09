@@ -26,11 +26,26 @@ function parseJsonSafe(val: any): Record<string, any> {
 export function hasPaidSubscriptionEvidence(sub: any): boolean {
   if (!sub) return false;
 
+  const meta = parseJsonSafe(sub.metadata);
+
+  // Check for payment evidence BEFORE rejecting expired periods.
+  // A cancelled subscription with actual payment history should still count as paid evidence
+  // so that getCustomerBillingLifecycleState can set lifecycle state to 'EXPIRED'.
+  if (sub.status === 'cancelled' || sub.status === 'canceled') {
+    const hasPaymentHistory = Boolean(
+      meta.hadPaidSubscription === true ||
+      Number(meta.fulfilledCycle || 0) >= 1 ||
+      meta.lifecycleStage === 'PAID_SUBSCRIPTION_CANCELLED' ||
+      meta.initialPaymentId ||
+      meta.lastPaymentId
+    );
+    if (hasPaymentHistory) return true;
+  }
+
   // Reject expired periods — no paid evidence for lapsed subscriptions
   const periodEnd = Number(sub.current_period_end || 0);
   if (Number.isFinite(periodEnd) && periodEnd <= Date.now()) return false;
 
-  const meta = parseJsonSafe(sub.metadata);
   if (meta.refunded === true || meta.authRefunded === true || sub.status === 'refunded') {
     return false;
   }
