@@ -1,7 +1,7 @@
 # B06 — Financial Side-Effect Prevention Evidence (Fresh Verification 2026-12-08)
 
 Timestamp: 2026-12-08T15:11:00Z
-Database: postgres://aira:***@127.0.0.1:5432/aira_test_db (PostgreSQL 18)
+Database: postgres://[REDACTED]@127.0.0.1:5432/aira_test_db (PostgreSQL 18)
 Prefix: b06-fse-live
 Total: 6 | Passed: 6 | Failed: 0
 
