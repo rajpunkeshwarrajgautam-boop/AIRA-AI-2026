@@ -7066,11 +7066,8 @@ export class PaymentGatewayService {
         gatewayCancelled = true;
         gatewayConfirmedImmediately = true;
         skipProviderMutation = true;
-      } else if (verification === 'cancelled') {
-        // Already confirmed cancelled by independent probe — skip retry.
-        gatewayError = null;
-        gatewayConfirmedImmediately = true;
-        skipProviderMutation = true;
+      } else {
+        // Verification returned non-cancelled state — no action needed.
       }
     }
 
