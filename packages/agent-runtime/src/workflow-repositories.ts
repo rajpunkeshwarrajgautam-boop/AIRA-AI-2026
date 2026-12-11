@@ -18,7 +18,7 @@ export interface WorkflowRepository {
 
   saveWorkflowStep(step: WorkflowStepExecution): Promise<void>;
   getWorkflowSteps(workflowRunId: string): Promise<WorkflowStepExecution[]>;
-  getStepByIdempotencyKey(key: string): Promise<WorkflowStepExecution | undefined>;
+  getStepByIdempotencyKey(key: string, workflowRunId?: string): Promise<WorkflowStepExecution | undefined>;
 }
 
 export class PostgresWorkflowRepository implements WorkflowRepository {
