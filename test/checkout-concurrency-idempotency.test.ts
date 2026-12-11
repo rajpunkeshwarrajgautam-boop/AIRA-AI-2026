@@ -930,7 +930,12 @@ describe('Checkout Concurrency, Idempotency & DB Integrity Suite', () => {
       mockKnexDuplicates.schema = {
         hasTable: async () => true
       };
-      mockKnexDuplicates.raw = async () => {};
+      mockKnexDuplicates.raw = async (sql: string) => {
+        if (typeof sql === 'string' && sql.includes('pg_try_advisory_lock')) {
+          return { rows: [{ pg_try_advisory_lock: true }] };
+        }
+        return {};
+      };
 
       await assert.rejects(
         async () => {
@@ -961,6 +966,9 @@ describe('Checkout Concurrency, Idempotency & DB Integrity Suite', () => {
         hasTable: async () => true
       };
       mockKnexClean.raw = async (sql: string) => {
+        if (typeof sql === 'string' && sql.includes('pg_try_advisory_lock')) {
+          return { rows: [{ pg_try_advisory_lock: true }] };
+        }
         executedSql.push(sql.trim());
       };
 
