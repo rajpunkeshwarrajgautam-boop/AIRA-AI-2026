@@ -174,6 +174,15 @@ export async function up(knex: Knex): Promise<void> {
 }
 
 export async function down(knex: Knex): Promise<void> {
+  // Expand-only irreversibility (F-015 / F-010):
+  // Migration 036 adds ~87 columns across billing_customers, billing_invoices, and
+  // billing_credit_notes. The down() can only drop the new table (billing_document_sequences).
+  // Added columns on existing tables CANNOT be dropped automatically — this is intentional:
+  //   1. GST compliance data must never disappear silently
+  //   2. Column removal breaks downstream reports, BI pipelines, and audit tools
+  //   3. Expand-only pattern guarantees forward compatibility forever
+  // Manual ALTER TABLE DROP COLUMN is possible but NOT recommended for financial schemas.
+
   if (await knex.schema.hasTable('billing_invoices')) {
     const row = await knex('billing_invoices').count('* as count').first();
     const count = Number(row?.count || 0);

@@ -59,3 +59,4 @@ agentdb.rvf.idmap.json
 tmp/
 .hallmark/
 
+.aider*

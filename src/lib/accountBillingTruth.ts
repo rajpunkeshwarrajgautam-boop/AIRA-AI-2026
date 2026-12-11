@@ -1,5 +1,108 @@
 import type { PlanTier, PaymentMethodSummary, GlobalBillingProfile } from '../types/commercial-types';
 
+export interface CurrentSubscriptionPaymentMethod {
+  subscriptionId: string;
+  gateway: string;
+  method: PaymentMethodSummary | null;
+  autoRenewalStatus: 'active' | 'cancelled';
+  cancellationPending?: boolean;
+}
+
+export function describeCurrentSubscriptionPaymentMethod(
+  current: CurrentSubscriptionPaymentMethod | null | undefined
+): string {
+  if (!current) return 'No current subscription payment method';
+
+  const provider = current.gateway === 'cashfree'
+    ? 'Cashfree'
+    : current.gateway === 'razorpay'
+      ? 'Razorpay'
+      : 'Payment provider';
+
+  const method = current.method?.gateway === current.gateway
+    ? current.method.displayLabel
+    : null;
+
+  const renewal = current.cancellationPending
+    ? 'Cancellation pending'
+    : current.autoRenewalStatus === 'cancelled'
+      ? 'Renewal cancelled'
+      : 'Auto-renewal active';
+
+  return `${provider} - ${method || 'Payment details unavailable'} - ${renewal}`;
+}
+
+export type ReconciliationNotice = {
+  kind: 'success' | 'pending' | 'error' | 'info';
+  message: string;
+};
+
+export function classifyReconciliationNotice(
+  httpOk: boolean,
+  payload: unknown
+): ReconciliationNotice {
+  const data = payload && typeof payload === 'object'
+    ? payload as Record<string, unknown>
+    : {};
+
+  const message = typeof data.message === 'string' && data.message.trim()
+    ? data.message
+    : null;
+
+  const error = typeof data.error === 'string' && data.error.trim()
+    ? data.error
+    : null;
+
+  if (!httpOk || error) {
+    return {
+      kind: 'error',
+      message: error || message || 'Unable to verify payment status.'
+    };
+  }
+
+  if (
+    data.reconciled === true &&
+    data.status === 'active' &&
+    data.paidEvidence === true &&
+    (data.planId === 'plus' || data.planId === 'pro')
+  ) {
+    return {
+      kind: 'success',
+      message: `Payment confirmed. Your ${data.planId === 'pro' ? 'AIRA Pro' : 'AIRA Plus'} subscription is active.`
+    };
+  }
+
+  if (data.status === 'active') {
+    return {
+      kind: 'pending',
+      message: 'Subscription status is active, but paid fulfillment could not be confirmed. Verification is required.'
+    };
+  }
+
+  if (
+    data.reconciled === true &&
+    typeof data.status === 'string' &&
+    ['cancelled', 'canceled', 'expired', 'refunded', 'superseded'].includes(data.status)
+  ) {
+    return {
+      kind: 'info',
+      message: message || `Checkout status: ${data.status}.`
+    };
+  }
+
+  if (data.status === 'failed' || data.status === 'NOT_FOUND') {
+    return {
+      kind: 'error',
+      message: message || 'Payment verification failed.'
+    };
+  }
+
+  return {
+    kind: 'pending',
+    message: message || 'Payment verification is incomplete.'
+  };
+}
+
 export interface BillingSummary {
   principalId: string;
   planId: PlanTier;
@@ -16,6 +119,7 @@ export interface BillingSummary {
   reasoningBoostsUsed: number;
   reasoningBoostLimit: number;
   paymentMethods?: PaymentMethodSummary[];
+  currentSubscriptionPaymentMethod?: CurrentSubscriptionPaymentMethod | null;
   billingProfile?: GlobalBillingProfile | null;
 }
 

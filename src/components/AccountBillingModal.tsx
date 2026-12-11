@@ -15,6 +15,7 @@ import { CurrencyCode } from '../types/commercial-types';
 import {
   BillingSummary,
   classifyServerSession,
+  describeCurrentSubscriptionPaymentMethod,
   linkedProviderNames,
   parseBillingSummary
 } from '../lib/accountBillingTruth';
@@ -397,10 +398,10 @@ export const AccountBillingModal: React.FC<AccountBillingModalProps> = ({
 
               {/* Payment Method & Account Protection Notice */}
               <div className="p-4 rounded-xl bg-claude-surface2-light/50 dark:bg-stone-900/40 border border-claude-border-light dark:border-white/10 text-xs text-claude-muted-light dark:text-claude-muted-dark space-y-2">
-                {Array.isArray(confirmedBilling.paymentMethods) && confirmedBilling.paymentMethods.length > 0 && (
+                {confirmedBilling.currentSubscriptionPaymentMethod && (
                   <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-claude-border-light dark:border-white/10">
-                    <span className="text-claude-muted-light dark:text-stone-300 font-medium">Payment Method</span>
-                    <span className="text-claude-text-light dark:text-white font-semibold">{confirmedBilling.paymentMethods[0].displayLabel}</span>
+                    <span className="text-claude-muted-light dark:text-stone-300 font-medium">Current subscription payment</span>
+                    <span className="text-claude-text-light dark:text-white font-semibold">{describeCurrentSubscriptionPaymentMethod(confirmedBilling.currentSubscriptionPaymentMethod)}</span>
                   </div>
                 )}
                 <div className="font-semibold text-claude-text-light dark:text-white flex items-center gap-2">

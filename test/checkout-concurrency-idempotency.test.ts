@@ -930,7 +930,12 @@ describe('Checkout Concurrency, Idempotency & DB Integrity Suite', () => {
       mockKnexDuplicates.schema = {
         hasTable: async () => true
       };
-      mockKnexDuplicates.raw = async () => {};
+      mockKnexDuplicates.raw = async (sql: string) => {
+        if (typeof sql === 'string' && sql.includes('pg_try_advisory_lock')) {
+          return { rows: [{ pg_try_advisory_lock: true }] };
+        }
+        return {};
+      };
 
       await assert.rejects(
         async () => {
@@ -947,13 +952,14 @@ describe('Checkout Concurrency, Idempotency & DB Integrity Suite', () => {
       const { up, down } = await import('../packages/db/src/migrations/034_unique_active_subscription_per_customer.js');
 
       const executedSql: string[] = [];
+      let countResult: Record<string, number> | null = null;
       const mockKnexClean: any = () => {
         const query: any = {
           where: () => query,
           groupBy: () => query,
           havingRaw: () => query,
           select: () => query,
-          count: async () => []
+          count: (fmt?: string) => ({ first: async () => countResult ?? [{ count: 0 }] })
         };
         return query;
       };
@@ -961,6 +967,9 @@ describe('Checkout Concurrency, Idempotency & DB Integrity Suite', () => {
         hasTable: async () => true
       };
       mockKnexClean.raw = async (sql: string) => {
+        if (typeof sql === 'string' && sql.includes('pg_try_advisory_lock')) {
+          return { rows: [{ pg_try_advisory_lock: true }] };
+        }
         executedSql.push(sql.trim());
       };
 

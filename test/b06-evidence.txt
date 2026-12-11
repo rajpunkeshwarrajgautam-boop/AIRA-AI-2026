@@ -1,0 +1,11 @@
+# B06 — Financial Side-Effect Prevention Evidence
+
+Timestamp: 2026-12-10T13:44:17.983Z
+Database: postgres://[REDACTED]:***@[REDACTED-HOST]/aira_test_db
+Prefix: b06-fse-1796910257981
+Total: 0 | Passed: 0 | Failed: 0
+
+Results:
+
+
+## VERDICT: FAIL

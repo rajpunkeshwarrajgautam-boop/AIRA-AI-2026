@@ -1,0 +1,17 @@
+# B05 — Cross-Gateway Deduplication Evidence (Fresh Verification 2026-12-08)
+
+Timestamp: 2026-12-08T15:02:00Z
+Database: postgres://[REDACTED]@127.0.0.1:5432/aira_test_db (PostgreSQL 18)
+Prefix: b05-cg-cross
+Total: 4 | Passed: 4 | Failed: 0
+
+Results:
+  + [B05-1] duplicate event_id on same gateway — idempotent result returned
+  + [B05-2] cross-gateway dedup prevents double-billing for same logical event
+  + [B05-3] concurrent webhooks — exactly one payment applied via CAS fencing
+  + [B05-4] different event_ids allowed through — no false dedup
+
+Actual test execution: node test/b05-cross-gateway-dedup.test.mjs
+Test wall time: 132ms
+
+## VERDICT: PASS

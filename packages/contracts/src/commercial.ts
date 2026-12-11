@@ -615,6 +615,7 @@ export const EntitlementStateSchema = z.object({
   creditBalance: z.number().int().nonnegative(),
   reservedCredits: z.number().int().nonnegative(),
   availableCredits: z.number().int().nonnegative(),
+  paidCredits: z.number().int().nonnegative(),
   dailyStandardChatRemaining: z.number().int().nonnegative(),
   dailyStandardChatLimit: z.number().int().positive(),
   monthlyStandardChatUnitsRemaining: z.number().int().nonnegative(),

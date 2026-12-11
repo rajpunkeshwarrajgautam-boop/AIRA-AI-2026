@@ -1,0 +1,42 @@
+============================================================
+B07 — Rollback/Leases/Retries Evidence
+============================================================
+Run: node test/b07-rollback-leases-retries.test.mjs
+PG18: 127.0.0.1:5432 (aira_test_db)
+Result: 7/7 PASS
+
+TEST CASES:
+✔ B07-1: savepoint rollback — partial failure does not corrupt idempotent_operations (73.9ms)
+  Target: Savepoint-based ROLLBACK TO sp_* preserves committed idempotency state
+  Confirmed: Partial failure rolls back to savepoint, previously committed op remains visible
+
+✔ B07-2: lease timeout — stale leases detected and renewed via CAS (14.1ms)
+  Target: Stale lease detection + Compare-And-Swap renewal
+  Confirmed: Expired lock_until detected; CAS update succeeds with correct WHERE clause
+
+✔ B07-3: retry with same key — returns existing COMPLETED result, no re-execution (10.5ms)
+  Target: DurableIdempotencyManager fetches cached/completed entry on retry
+  Confirmed: Same key returns original response body, no duplicate execution
+
+✔ B07-4: refund credits revoked — balance never goes negative via idempotent revoke (25.1ms)
+  Target: Proportional credit revoke preserves positive balance (no overdraft)
+  FK chain fixed: billing_customers → credit_accounts → credit_grants/credit_transactions
+  Confirmed: balance_after (6) = balance_before (10) - amount_credits (4); idempotent dedup key prevents double-revoke
+
+✔ B07-5: heartbeat renewal — long operation lease extended continuously (1523.5ms)
+  Target: Long-running ops renew lease via periodic heartbeats
+  Confirmed: Lease lock_until extended over 1.5s; original owner still holds lease at end
+
+✔ B07-6: concurrent retry — exactly one wins CAS, others block (14.0ms)
+  Target: Concurrent workers all attempt CAS; only one succeeds
+  Confirmed: Exactly one worker gets the lease; others are fenced out by WHERE clause
+
+✔ B07-7: compensation — failed lease recovery allows safe reconciliation (14.8ms)
+  Target: Failed operation recovery + reconciliation after operator failure
+  Confirmed: Compensating operation can safely claim ownership of failed lease, reconcile state
+
+KEY FIXES APPLIED:
+1. credit_grants.account_id FK → credit_accounts.id required FK insert order
+2. credit_accounts.created_at/updated_at: bigint NOT NULL, no default — must provide both
+3. billing_customers.customer_id FK → billing_customers.id (partitioned table) — insert customer first
+4. credit_grants metadata jsonb nullable with default '{}' — null allowed but optional

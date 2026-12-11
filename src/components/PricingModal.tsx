@@ -514,10 +514,20 @@ export const PricingModal: React.FC<PricingModalProps> = ({
       }
     } catch {}
 
+    // A settled or dismissed checkout must not leak its presentation
+    // into the next plan selection. Unresolved operations are preserved.
+    if (checkoutState === 'COMPLETED' || checkoutState === 'DISMISSED' || checkoutState === 'DEFINITIVE_FAILURE') {
+      setActivatedSummary(null);
+      setCheckoutNotice(null);
+      setWatchdogRecoveryUrl(null);
+      setUiStage(initialStage || 'plan_selection');
+      setSelectedPlanTier(initialPlanTier || (currentPlan === 'plus' ? 'pro' : 'plus'));
+    }
+
     // When modal opens, allow safe recovery if previous state was definitive failure or dismissal.
     // If state is an unresolved operation, do NOT reset to IDLE.
     setCheckoutState((prev) => {
-      if (prev === 'DISMISSED' || prev === 'DEFINITIVE_FAILURE') {
+      if (prev === 'COMPLETED' || prev === 'DISMISSED' || prev === 'DEFINITIVE_FAILURE') {
         return 'IDLE';
       }
       return prev;
@@ -1479,7 +1489,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
               )}
               <button
                 type="button"
-                onClick={onClose}
+                onClick={handleModalClose}
                 className="px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 border border-white/15 text-white font-semibold text-[11px] whitespace-nowrap transition-colors"
               >
                 Done

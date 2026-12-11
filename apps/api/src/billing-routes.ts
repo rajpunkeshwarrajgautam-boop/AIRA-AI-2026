@@ -301,6 +301,17 @@ export function createBillingRoutes(): Router {
       const lifecycle = await paymentGatewayService.getCustomerBillingLifecycleState(principal.userId);
       const taxProfile = await commercialBillingService.getBillingTaxProfile(principal.userId).catch(() => null);
       const paymentMethods = await paymentGatewayService.getPaymentMethods(principal.userId).catch(() => []);
+      const currentSub = lifecycle.activeSubscription;
+      const currentMethods = currentSub
+        ? await paymentGatewayService.getPaymentMethods(principal.userId, currentSub.id).catch(() => [])
+        : [];
+      const currentSubscriptionPaymentMethod = currentSub ? {
+        subscriptionId: currentSub.id,
+        gateway: currentSub.gateway,
+        method: currentMethods.find(method => method.gateway === currentSub.gateway) || null,
+        autoRenewalStatus: currentSub.autoRenewalStatus,
+        cancellationPending: currentSub.cancellationPending
+      } : null;
       const supplierTax = taxDeterminationService.getSupplierTaxConfig();
       const internationalUsdEnabled = isSandbox || isInternationalUsdBillingEnabled();
 
@@ -338,6 +349,7 @@ export function createBillingRoutes(): Router {
           isB2b: taxProfile.isB2b
         } : null,
         paymentMethods,
+        currentSubscriptionPaymentMethod,
         providerCapabilities: getProviderCapabilityMatrix({
           isSandbox,
           internationalUsdEnabled
@@ -751,8 +763,7 @@ export function createBillingRoutes(): Router {
           principalId: principal.userId,
           planId,
           gateway: resolvedGateway,
-          error: err?.message,
-          stack: err?.stack
+          error: err?.message
         });
       }
 
@@ -982,6 +993,73 @@ export function createBillingRoutes(): Router {
   const processOutboxHandler = createWorkerOutboxHandler();
   router.get('/worker/process-outbox', processOutboxHandler);
   router.post('/worker/process-outbox', processOutboxHandler);
+
+  /**
+   * Internal / Operator: Authenticated recovery for stuck RETRYABLE payment events.
+   * Requires admin or auditor role authorization.
+   */
+  router.post('/operator/recover-event', async (req: Request, res: Response) => {
+    const principal = req.principal;
+
+    // Role-based authorization check (follows existing operator auth pattern)
+    const isAuthorizedOperator =
+      principal &&
+      ((principal.roles || []).some((r) => r === 'admin' || r === 'auditor') ||
+        principal.userId === 'admin');
+
+    if (!isAuthorizedOperator) {
+      return res.status(401).json({ error: 'UNAUTHORIZED: Operator requires admin or auditor role.' });
+    }
+
+    // Input validation
+    const { eventId, gateway, rawBody, signature, timestamp } = req.body || {};
+    if (!eventId || typeof eventId !== 'string') {
+      return res.status(400).json({ error: 'VALIDATION_ERROR: eventId is required.' });
+    }
+    if (!gateway || !['razorpay', 'cashfree'].includes(gateway)) {
+      return res.status(400).json({ error: 'VALIDATION_ERROR: gateway must be razorpay or cashfree.' });
+    }
+
+    // Reject trust boundary violations for internal fields
+    if (req.body?.trustedServerVerified !== undefined) {
+      return res.status(400).json({ error: 'TRUST_BOUNDARY_VIOLATION: trustedServerVerified cannot be supplied externally.' });
+    }
+
+    try {
+      const operator = {
+        principalId: (principal as any).userId || (principal as any).id || 'unknown',
+        roles: principal.roles || [],
+        sessionId: (req.headers['x-session-id'] as string) || undefined,
+      };
+
+      const result = await paymentGatewayService.reprocessEventAsOperator(
+        eventId,
+        operator,
+        gateway as 'razorpay' | 'cashfree',
+        rawBody as string | undefined,
+        signature as string | undefined,
+        timestamp as string | undefined
+      );
+
+      // Map recovery status to HTTP status code
+      let httpStatus = 200;
+      if (result.status === 'UNAUTHORIZED') httpStatus = 403;
+      else if (result.status === 'NOT_FOUND') httpStatus = 404;
+      else if (result.status === 'SIGNATURE_INVALID') httpStatus = 422;
+      else if (result.status === 'TERMINAL_REJECTED') httpStatus = 403;
+      else if (result.status === 'ALREADY_PROCESSED') httpStatus = 409;
+
+      res.status(httpStatus).json({
+        status: result.status,
+        eventId: result.eventId,
+        reason: result.reason,
+        operatorId: result.operatorId,
+        recoveredAt: result.recoveredAt,
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || 'INTERNAL_ERROR: Recovery operation failed unexpectedly.' });
+    }
+  });
 
   return router;
 }
