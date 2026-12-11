@@ -154,7 +154,12 @@ export class ApprovalKernel {
     existing.resolvedBy = resolvedBy;
     await this.repository.resolveRequest(requestId, decision, resolvedBy);
 
-    if (grant && decision === 'ALLOW_SESSION') {
+    // Persist session-scoped authorization for ALLOW_SESSION decisions so that
+    // subsequent isToolCallApproved() checks find a grant and do not re-enter
+    // WAITING_FOR_APPROVAL.  resolveWorkflowDecision passes issueReusableGrant=false,
+    // which intentionally skips reusable ToolGateway grants, but the workflow engine
+    // still needs a session grant to validate DESTRUCTIVE/WRITE steps on replay.
+    if (decision === 'ALLOW_SESSION') {
       await this.grantRepo.grantSession(existing.runId, existing.toolCall.name, resolvedBy, permission);
     } else if (grant && decision === 'ALLOW_ALWAYS_FOR_TOOL') {
       await this.grantRepo.grantAlways(
