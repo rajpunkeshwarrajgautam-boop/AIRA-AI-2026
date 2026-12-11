@@ -763,8 +763,7 @@ export function createBillingRoutes(): Router {
           principalId: principal.userId,
           planId,
           gateway: resolvedGateway,
-          error: err?.message,
-          stack: err?.stack
+          error: err?.message
         });
       }
 

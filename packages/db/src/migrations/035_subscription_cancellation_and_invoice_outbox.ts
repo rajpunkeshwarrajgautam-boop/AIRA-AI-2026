@@ -92,9 +92,15 @@ export async function up(knex: Knex): Promise<void> {
 }
 
 export async function down(knex: Knex): Promise<void> {
-  // Prohibit destructive outbox drop when unresolved financial obligations exist.
-  // Environment variable overrides (e.g. FORCE_DESTRUCTIVE_OUTBOX_DROP) are strictly prohibited.
-  // All unresolved states (PENDING, CLAIMED, AMBIGUOUS, and FAILED requiring manual reconciliation) are enforced.
+  // Selective blocking rationale (F-014 / F-006):
+  // Outbox tables store *pending work items*, not financial records themselves.
+  // A COMPLETED task has already executed its financial side effect and committed;
+  // dropping the row is safe — no money moves in flight, no reconciliation gap.
+  // Unresolved states (PENDING, CLAIMED, AMBIGUOUS) represent in-flight work:
+  //   - PENDING: not yet claimed by any worker → could be processed if we leave it
+  //   - CLAIMED: owned by a worker whose lease may have expired or been stolen
+  //   - FAILED: last attempt failed; requires manual triage before safe discard
+  // Dropping these rows would silently lose financial obligations. Hence the guard.
 
   // 1. Guard against dropping cancellation outbox with unresolved tasks
   if (await knex.schema.hasTable('subscription_cancellation_outbox')) {

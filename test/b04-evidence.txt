@@ -1,19 +1,11 @@
-# B04 — Concurrent Operator Recovery Evidence (Fresh Verification 2026-12-08)
+# B04 — Concurrent Operator Recovery Evidence
 
-Timestamp: 2026-12-08T15:00:00Z
-Database: postgres://[REDACTED]@127.0.0.1:5432/aira_test_db (PostgreSQL 18)
-Prefix: b04-op-manual
-Total: 6 | Passed: 6 | Failed: 0
+Timestamp: 2026-12-10T14:11:55.961Z
+Database: postgres://aira:***@127.0.0.1:5432/aira_test_db
+Prefix: b04-op-1796911915960
+Total: 0 | Passed: 0 | Failed: 0
 
 Results:
-  + [B04-1] admin recovery sets COMPLETED + audit trail
-  + [B04-2] concurrent recovery idempotently rejected
-  + [B04-3] non-admin actor_role=viewer rejected at route guard
-  + [B04-4] recovery preserves event_id + operator_id + timestamp in audit trail
-  + [B04-5] tampered webhook signature rejected — fail-closed
-  + [B04-6] non-existent event recovery returns proper error (no silent success)
 
-Actual test execution: node test/b04-operator-recovery.test.mjs
-Test wall time: 668ms
 
-## VERDICT: PASS
+## VERDICT: FAIL
