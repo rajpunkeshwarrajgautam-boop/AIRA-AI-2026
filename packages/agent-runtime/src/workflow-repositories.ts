@@ -141,8 +141,12 @@ export class PostgresWorkflowRepository implements WorkflowRepository {
     return rows.map(r => this.mapToWorkflowStep(r));
   }
 
-  async getStepByIdempotencyKey(key: string): Promise<WorkflowStepExecution | undefined> {
-    const row = await db('workflow_steps').where({ idempotency_key: key }).first();
+  async getStepByIdempotencyKey(key: string, workflowRunId?: string): Promise<WorkflowStepExecution | undefined> {
+    const query = db('workflow_steps').where({ idempotency_key: key });
+    if (workflowRunId) {
+      query.where({ workflow_run_id: workflowRunId });
+    }
+    const row = await query.first();
     if (!row) return undefined;
     return this.mapToWorkflowStep(row);
   }
@@ -282,11 +286,12 @@ export class InMemoryWorkflowRepository implements WorkflowRepository {
     return list.map(s => ({ ...s }));
   }
 
-  async getStepByIdempotencyKey(key: string): Promise<WorkflowStepExecution | undefined> {
-    for (const list of this.steps.values()) {
-      const found = list.find(s => s.idempotencyKey === key && s.state === 'COMPLETED');
-      if (found) return { ...found };
-    }
+  async getStepByIdempotencyKey(key: string, workflowRunId?: string): Promise<WorkflowStepExecution | undefined> {
+    const candidates = workflowRunId
+      ? (this.steps.get(workflowRunId) || [])
+      : Array.from(this.steps.values()).flat();
+    const found = candidates.find(s => s.idempotencyKey === key && s.state === 'COMPLETED');
+    if (found) return { ...found };
     return undefined;
   }
 }
