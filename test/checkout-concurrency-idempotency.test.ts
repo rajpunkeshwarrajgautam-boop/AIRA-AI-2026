@@ -952,13 +952,14 @@ describe('Checkout Concurrency, Idempotency & DB Integrity Suite', () => {
       const { up, down } = await import('../packages/db/src/migrations/034_unique_active_subscription_per_customer.js');
 
       const executedSql: string[] = [];
+      let countResult: Record<string, number> | null = null;
       const mockKnexClean: any = () => {
         const query: any = {
           where: () => query,
           groupBy: () => query,
           havingRaw: () => query,
           select: () => query,
-          count: async () => []
+          count: (fmt?: string) => ({ first: async () => countResult ?? [{ count: 0 }] })
         };
         return query;
       };
