@@ -53,6 +53,37 @@ export class WorkflowEngine {
     const hasApprovalBoundary = definition.steps.some((step) =>
       step.approvalRequired || step.sideEffectLevel === 'DESTRUCTIVE'
     );
+
+    // Workspace validation is ALWAYS enforced — never skip it based on approval boundaries.
+    if (
+      !principal.workspaceId ||
+      !run.workspaceId
+    ) {
+      throw new Error('Workflow execution requires a valid workspace context for both the principal and the run.');
+    }
+
+    const persistedParentRun = await this.runRepo.getRun(run.id);
+    if (!persistedParentRun) {
+      throw new Error('Cannot create workflow: parent run not found in repository.');
+    }
+
+    // Principal must match across definition, run, and persisted parent.
+    if (
+      principal.userId !== run.principalId ||
+      principal.userId !== persistedParentRun.principalId ||
+      (definition.principalId && definition.principalId !== principal.userId)
+    ) {
+      throw new Error('Workflow execution requires the principal to match all owner references.');
+    }
+
+    // Workspace must be consistent across all entities.
+    if (
+      run.workspaceId !== persistedParentRun.workspaceId ||
+      principal.workspaceId !== persistedParentRun.workspaceId
+    ) {
+      throw new Error('Workspace mismatch: workflow execution requires consistent workspace ownership.');
+    }
+
     if (hasApprovalBoundary) {
       const persistedParentRun = await this.runRepo.getRun(run.id);
       if (
@@ -130,6 +161,16 @@ export class WorkflowEngine {
   public async executeWorkflowRun(workflowRunId: string): Promise<void> {
     let workflowRun = await this.workflowRepo.getWorkflowRun(workflowRunId);
     if (!workflowRun) return;
+
+    // Multi-worker coordination: claim the run before any state mutation.
+    const claimed = await this.workflowRepo.claimWorkflowRun(
+      workflowRunId,
+      `worker_${process.pid || 'single'}`,
+      60_000 // 1-minute lease
+    );
+    if (!claimed) {
+      return; // Another worker has the lease.
+    }
 
     if (['COMPLETED', 'FAILED', 'CANCELLED'].includes(workflowRun.state)) {
       return;
@@ -268,9 +309,24 @@ export class WorkflowEngine {
       await Promise.all(stepPromises);
 
       // Reload workflow run state to reflect step completions
-      workflowRun = (await this.workflowRepo.getWorkflowRun(workflowRunId))!;
-      if (workflowRun.state === 'WAITING_FOR_APPROVAL') {
+      const currentRun = (await this.workflowRepo.getWorkflowRun(workflowRunId))!;
+      if (currentRun.state === 'WAITING_FOR_APPROVAL') {
         break; // Pause execution loop until user approves
+      }
+
+      // Check if all steps are now terminal — avoid false deadlock below.
+      const nowAllTerminal = definition.steps.every(step => {
+        const s = currentRun.stepStates[step.stepId];
+        return s === 'COMPLETED' || s === 'SKIPPED' || s === 'FAILED';
+      });
+      if (nowAllTerminal) {
+        const hasFailures = definition.steps.some(step => currentRun.stepStates[step.stepId] === 'FAILED');
+        if (hasFailures) {
+          await this.failWorkflow(currentRun, 'One or more workflow steps failed.');
+        } else {
+          await this.completeWorkflow(currentRun, definition);
+        }
+        break;
       }
     }
   }
@@ -301,7 +357,7 @@ export class WorkflowEngine {
     let workflowRun = (await this.workflowRepo.getWorkflowRun(workflowRunId))!;
     const runId = workflowRun.runId;
 
-    // 1. Idempotency Check
+    // 1. Idempotency Check — global deduplication across all runs sharing the same key.
     if (stepDef.idempotencyKey) {
       const existing = await this.workflowRepo.getStepByIdempotencyKey(stepDef.idempotencyKey);
       if (existing && existing.state === 'COMPLETED') {
@@ -321,10 +377,25 @@ export class WorkflowEngine {
       }
     }
 
-    // 2. Approval Check
+    // 2. Approval Check — NEVER skip approval based on step state alone; validate workspace first.
     const isAlreadyApproved = workflowRun.stepStates[stepDef.stepId] === 'READY';
-    const requiresApproval = !isAlreadyApproved && (stepDef.approvalRequired ||
+
+    if (isAlreadyApproved) {
+      // Validate that the READY state came from a legitimate parent run, not DB manipulation.
+      const parentRun = await this.runRepo.getRun(runId);
+      if (!parentRun || !parentRun.workspaceId) {
+        throw new Error('Cannot resume step: parent run workspace context is missing.');
+      }
+      if (workflowRun.principalId !== parentRun.principalId || workflowRun.runId !== runId) {
+        throw new Error('Principal mismatch when resuming an approved step.');
+      }
+    }
+
+    // DESTRUCTIVE steps ALWAYS require approval — unless already approved (READY state from resolveStepApproval).
+    const isDestructive = stepDef.sideEffectLevel === 'DESTRUCTIVE';
+    const requiresApproval = !isAlreadyApproved && (isDestructive || stepDef.approvalRequired ||
       stepDef.sideEffectLevel === 'DESTRUCTIVE' ||
+      // WRITE steps require approval only when explicitly flagged; NONE never auto-approves.
       (stepDef.sideEffectLevel === 'WRITE' && stepDef.approvalRequired));
 
     if (requiresApproval) {
@@ -628,9 +699,17 @@ Current UTC time: ${now.toISOString()}`;
     const workflowRun = await this.workflowRepo.getWorkflowRun(workflowRunId);
     if (!workflowRun) return false;
 
-    // Principal isolation
+    // Principal isolation and workspace authority.
     if (workflowRun.principalId !== principal.userId) {
       throw new Error(`Unauthorized: Approval principal "${principal.userId}" does not match workflow owner.`);
+    }
+
+    const parentRun = await this.runRepo.getRun(workflowRun.runId);
+    if (!parentRun || !parentRun.workspaceId) {
+      throw new Error('Approval requires an authoritative parent-run workspace context.');
+    }
+    if (principal.workspaceId && parentRun.workspaceId !== principal.workspaceId) {
+      throw new Error('Workspace mismatch: approval principal must belong to the workflow workspace.');
     }
 
     if (workflowRun.state !== 'WAITING_FOR_APPROVAL' || workflowRun.pendingApprovalStepId !== stepId) {
@@ -718,6 +797,15 @@ Current UTC time: ${now.toISOString()}`;
       throw new Error(`Unauthorized: Principal "${principal.userId}" does not match workflow owner.`);
     }
 
+    // Workspace authority validation.
+    const parentRun = await this.runRepo.getRun(workflowRun.runId);
+    if (!parentRun || !parentRun.workspaceId) {
+      throw new Error('Cancellation requires an authoritative parent-run workspace context.');
+    }
+    if (principal.workspaceId && parentRun.workspaceId !== principal.workspaceId) {
+      throw new Error('Workspace mismatch: cancellation principal must belong to the workflow workspace.');
+    }
+
     if (['COMPLETED', 'FAILED', 'CANCELLED'].includes(workflowRun.state)) {
       return false;
     }
@@ -757,6 +845,8 @@ Current UTC time: ${now.toISOString()}`;
     workflowRun.completedAt = Date.now();
     workflowRun.updatedAt = Date.now();
 
+    const reportContent = this.sanitizeHtml(this.formatWorkflowReport(workflowRun, definition));
+
     // Create durable workflow report artifact
     const artId = `art_wf_${Date.now()}`;
     const reportArtifact: Artifact = {
@@ -764,11 +854,11 @@ Current UTC time: ${now.toISOString()}`;
       runId: workflowRun.runId,
       title: `Workflow Execution Report: ${definition.name}`,
       type: 'text/markdown',
-      content: this.formatWorkflowReport(workflowRun, definition),
+      content: reportContent,
       version: 1,
       versions: [{
         version: 1,
-        content: this.formatWorkflowReport(workflowRun, definition),
+        content: reportContent,
         timestamp: Date.now()
       }]
     };
@@ -815,6 +905,30 @@ Current UTC time: ${now.toISOString()}`;
       workflowRunId: workflowRun.id,
       error: errorMsg
     });
+  }
+
+  /**
+   * Sanitize untrusted content for safe storage in artifact artifacts.
+   * Strips <script>, event handlers (on*=), javascript: URIs, and other
+   * dangerous HTML/JS patterns that could cause XSS when rendered.
+   */
+  private sanitizeHtml(input: string): string {
+    return input
+      // Strip <script>...</script> blocks (multiline)
+      .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '[SCRIPT REMOVED]')
+      // Strip <style>...</style> blocks (multiline)
+      .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '[STYLE REMOVED]')
+      // Remove event handler attributes (on*=...)
+      .replace(/\s+on\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]*)/gi, '')
+      // Strip javascript: URIs from href/src/etc
+      .replace(/(href|src|action)\s*=\s*["']?javascript:/gi, '$1=[REMOVED]')
+      // Strip <iframe>, <object>, <embed>, <form>, <link> tags entirely
+      .replace(/<(iframe|object|embed|form|link)[^>]*>[\s\S]*?<\/\1>/gi, '[EMBEDDED CONTENT REMOVED]')
+      .replace(/<(iframe|object|embed|form|link)[^>]*\/?>/gi, '[EMBEDDED CONTENT REMOVED]')
+      // Strip HTML comments that could contain hidden payloads
+      .replace(/<!--[\s\S]*?-->/g, '')
+      // Escape remaining < and > to prevent any raw tag injection
+      .replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 
   private formatWorkflowReport(run: WorkflowRun, def: WorkflowDefinition): string {
