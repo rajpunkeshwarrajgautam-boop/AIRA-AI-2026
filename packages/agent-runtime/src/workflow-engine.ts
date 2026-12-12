@@ -381,7 +381,7 @@ export class WorkflowEngine {
     const requiresApproval = !isAlreadyApproved && (isDestructive || stepDef.approvalRequired ||
       stepDef.sideEffectLevel === 'DESTRUCTIVE' ||
       // WRITE steps require approval only when explicitly flagged; NONE never auto-approves.
-      (stepDef.sideEffectLevel === 'WRITE' && stepDef.approvalRequired)));
+      (stepDef.sideEffectLevel === 'WRITE' && stepDef.approvalRequired));
 
     if (requiresApproval) {
       const permLevel: PermissionLevel = stepDef.sideEffectLevel === 'DESTRUCTIVE'
