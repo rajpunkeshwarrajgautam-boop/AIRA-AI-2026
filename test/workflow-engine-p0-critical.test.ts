@@ -337,9 +337,9 @@ test('T07: cancelWorkflow rejects principal with different workspace', async () 
   );
 });
 
-// ─── T08: Workspace Scoping on List Runs Endpoint (Gap #9) ────────────
+// ─── T08: Workspace Scoping on List Runs (Gap #8) ─────────────────────
 
-test('T08: listWorkflowRuns must scope results by workspace context', async () => {
+test('T08: listWorkflowRuns must scope by workspaceId', async () => {
   const h = makeHarness();
   const runA = makeOwnerRun('run_t08_a');
   await h.runRepo.saveRun(runA);
@@ -358,24 +358,65 @@ test('T08: listWorkflowRuns must scope results by workspace context', async () =
 
   const wf = await h.engine.createWorkflowRun(def, runA, ownerPrincipal);
 
-  // listWorkflowRuns should filter by workspace when principal has one
-  const allRuns = await h.workflowRepo.listWorkflowRuns(ownerPrincipal.userId);
-  assert.equal(allRuns.length, 1, 'Should return exactly one workflow for this principal');
+  // listWorkflowRuns with workspaceId must return only runs from that workspace
+  const scoped = await h.workflowRepo.listWorkflowRuns(ownerPrincipal.userId, ownerPrincipal.workspaceId!);
+  assert.equal(scoped.length, 1, 'Should return exactly one workflow for this principal+workspace');
+  assert.equal(scoped[0].id, wf.id, 'Must be the expected run');
 
-  // Verify the repository layer scopes by workspace — create a run with same principal but different workspace
-  const otherRun = RunSchema.parse({
-    id: 'run_t08_other', principalId: ownerPrincipal.userId, sessionId: 's_other',
-    workspaceId: 'other_workspace_t08', intent: 'WORKFLOW', state: 'RUNNING',
+  // Cross-workspace listing must NOT leak runs from other workspaces
+  const crossScoped = await h.workflowRepo.listWorkflowRuns(ownerPrincipal.userId, 'other_workspace_t08');
+  assert.equal(crossScoped.length, 0, 'Cross-workspace list must return zero runs');
+});
+
+// ─── T08b: Tenant Isolation Regression — Cross-Workspace Listing Rejection ──
+
+test('T08b: tenant isolation — userA cannot see workflow runs from workspaceB', async () => {
+  const h = makeHarness();
+
+  // Create a run belonging to workspace B (simulated via principal)
+  const wsBPrincipal: ExecutionPrincipal = {
+    userId: 'user_wsB',
+    sessionId: 'session_wsB',
+    workspaceId: 'workspace_B',
+    roles: ['member']
+  };
+
+  const runWsB = RunSchema.parse({
+    id: 'run_t08b_wsb', principalId: wsBPrincipal.userId, sessionId: wsBPrincipal.sessionId,
+    workspaceId: wsBPrincipal.workspaceId!, intent: 'WORKFLOW', state: 'RUNNING',
     modelPolicy: { model: 'mock-deterministic' }, prompt: '', content: '', thinking: '',
     toolsUsed: [], toolCalls: [], toolResults: [], artifacts: [], citations: [], stepCount: 0,
     createdAt: Date.now(), updatedAt: Date.now()
   });
-  await h.runRepo.saveRun(otherRun);
+  await h.runRepo.saveRun(runWsB);
 
-  // The workflow repo's listWorkflowRuns should not leak cross-workspace runs
-  const scoped = await h.workflowRepo.listWorkflowRuns(ownerPrincipal.userId);
-  assert.ok(scoped.every(r => r.workspaceId === ownerPrincipal.workspaceId || !r.workspaceId),
-    'listWorkflowRuns must scope by workspace');
+  // Create a workflow run in workspace B
+  const defWsB: WorkflowDefinition = {
+    workflowId: 'wf_t08b_wsb', version: 1, name: 'WSB test', principalId: wsBPrincipal.userId,
+    inputSchema: {}, outputSchema: {}, createdAt: Date.now(), updatedAt: Date.now(),
+    executionPolicy: { maxConcurrentSteps: 1, timeoutMs: 5000 },
+    steps: [{
+      stepId: 's1', name: 'Step', type: 'TOOL', toolName: 'safe_op',
+      capability: 'READ', dependsOn: [], sideEffectLevel: 'NONE',
+      approvalRequired: false, timeoutMs: 1000, retry: { maxAttempts: 1, backoffMs: 1, factor: 1 },
+      input: {}
+    }]
+  };
+
+  const wfWsB = await h.engine.createWorkflowRun(defWsB, runWsB, wsBPrincipal);
+
+  // Now list as workspace A principal — must NOT see the workspace B run
+  const scopedA = await h.workflowRepo.listWorkflowRuns(ownerPrincipal.userId, ownerPrincipal.workspaceId!);
+  assert.equal(scopedA.length, 0, 'Workspace A user sees zero runs from workspace B');
+
+  // List as workspace B principal — must see their own run
+  const scopedB = await h.workflowRepo.listWorkflowRuns(wsBPrincipal.userId, wsBPrincipal.workspaceId!);
+  assert.equal(scopedB.length, 1, 'Workspace B user sees their own run');
+  assert.equal(scopedB[0].id, wfWsB.id, 'Must be the workspace B run');
+
+  // Verify no cross-workspace leakage even without principal filter (should return all but scoped by workspace)
+  const unscoped = await h.workflowRepo.listWorkflowRuns(undefined, wsBPrincipal.workspaceId!);
+  assert.equal(unscoped.length, 1, 'Workspace-scoped list returns only that workspace');
 });
 
 // ─── T09: Artifacts Endpoint XSS Prevention (Gap #10) ──────────────────
