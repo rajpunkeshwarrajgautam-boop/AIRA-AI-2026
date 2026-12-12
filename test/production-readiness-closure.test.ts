@@ -66,8 +66,8 @@ describe('Production Release Readiness, UP GST Provisioning & Distributed Safety
       // Stage 1: Staging Code Deploy Readiness passes with DB + Secrets verified even while Merchant/Tax remain pending
       const stagingReadyReport = svc.audit({
         dbVerified: true,
-        appliedMigrationsCount: 36,
-        expectedMigrationsCount: 36,
+        appliedMigrationsCount: 37,
+        expectedMigrationsCount: 37,
         testSecretsVerified: true,
         workerVerified: true,
         legalRoutesVerified: true,
@@ -100,8 +100,8 @@ describe('Production Release Readiness, UP GST Provisioning & Distributed Safety
 
       const verifiedReport = svc.audit({
         dbVerified: true,
-        appliedMigrationsCount: 36,
-        expectedMigrationsCount: 36,
+        appliedMigrationsCount: 37,
+        expectedMigrationsCount: 37,
         testSecretsVerified: true,
         workerVerified: true,
         legalRoutesVerified: true,
@@ -119,8 +119,8 @@ describe('Production Release Readiness, UP GST Provisioning & Distributed Safety
       process.env.AIRA_BILLING_EMERGENCY_DISABLE = 'true';
       const emergencyHaltedReport = svc.audit({
         dbVerified: true,
-        appliedMigrationsCount: 36,
-        expectedMigrationsCount: 36,
+        appliedMigrationsCount: 37,
+        expectedMigrationsCount: 37,
         testSecretsVerified: true,
         workerVerified: true,
         legalRoutesVerified: true,

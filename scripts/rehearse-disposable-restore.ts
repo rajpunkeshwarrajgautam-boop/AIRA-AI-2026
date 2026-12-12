@@ -98,7 +98,8 @@ export const EXPECTED_MIGRATIONS = Object.freeze([
   '033_billing_invoice_sequences.ts',
   '034_unique_active_subscription_per_customer.ts',
   '035_subscription_cancellation_and_invoice_outbox.ts',
-  '036_gst_invoice_compliance_snapshots.ts'
+  '036_gst_invoice_compliance_snapshots.ts',
+  '037_workflow_runs_workspace_id.ts'
 ]);
 
 // ============================================================================
