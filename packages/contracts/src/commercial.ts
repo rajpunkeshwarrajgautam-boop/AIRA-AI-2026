@@ -151,7 +151,7 @@ export const COMMERCIAL_PLANS: Record<PlanTier, PlanDefinition> = {
     planTier: 'plus',
     name: 'AIRA Plus',
     description: 'Power-user productivity with everyday value',
-    // Paid pricing is pending owner approval and verified gateway integration.
+    pricing: { INR: 399, USD: 7.99 },
     billingInterval: 'monthly',
     dailyStandardChatLimit: 50,
     monthlyStandardChatUnits: 700,
@@ -165,14 +165,37 @@ export const COMMERCIAL_PLANS: Record<PlanTier, PlanDefinition> = {
     allowAutonomous: true,
     allowBrowserTools: false,
     allowPythonSandbox: false,
-    prices: []
+    prices: [
+      {
+        id: 'price_plus_inr',
+        planId: 'plus',
+        currency: 'INR',
+        interval: 'monthly',
+        amountMinorUnits: 39900,
+        displayAmount: 399,
+        isTaxInclusive: true,
+        taxRatePercent: 18,
+        isActive: true
+      },
+      {
+        id: 'price_plus_usd',
+        planId: 'plus',
+        currency: 'USD',
+        interval: 'monthly',
+        amountMinorUnits: 799,
+        displayAmount: 7.99,
+        isTaxInclusive: false,
+        taxRatePercent: 0,
+        isActive: true
+      }
+    ]
   },
   pro: {
     id: 'pro',
     planTier: 'pro',
     name: 'AIRA Pro',
     description: 'Higher limits, deep research, vision, builder and agent workflows',
-    // Paid pricing is pending owner approval and verified gateway integration.
+    pricing: { INR: 999, USD: 19.99 },
     billingInterval: 'monthly',
     dailyStandardChatLimit: 150,
     monthlyStandardChatUnits: 2000,
@@ -186,7 +209,30 @@ export const COMMERCIAL_PLANS: Record<PlanTier, PlanDefinition> = {
     allowAutonomous: true,
     allowBrowserTools: true,
     allowPythonSandbox: true,
-    prices: []
+    prices: [
+      {
+        id: 'price_pro_inr',
+        planId: 'pro',
+        currency: 'INR',
+        interval: 'monthly',
+        amountMinorUnits: 99900,
+        displayAmount: 999,
+        isTaxInclusive: true,
+        taxRatePercent: 18,
+        isActive: true
+      },
+      {
+        id: 'price_pro_usd',
+        planId: 'pro',
+        currency: 'USD',
+        interval: 'monthly',
+        amountMinorUnits: 1999,
+        displayAmount: 19.99,
+        isTaxInclusive: false,
+        taxRatePercent: 0,
+        isActive: true
+      }
+    ]
   }
 };
 
@@ -357,6 +403,10 @@ export function isFeatureAllowedForTier(feature: string, tier: PlanTier): boolea
     case 'reasoningboosts':
     case 'complimentaryreasoningboosts':
       return typeof plan.complimentaryReasoningBoosts === 'number' && plan.complimentaryReasoningBoosts > 0;
+
+    case 'savedagents':
+    case 'savedagentslimit':
+      return typeof plan.savedAgentsLimit === 'number' && plan.savedAgentsLimit > 0;
 
     case 'credits':
     case 'premiumcredits':
@@ -565,6 +615,7 @@ export const EntitlementStateSchema = z.object({
   creditBalance: z.number().int().nonnegative(),
   reservedCredits: z.number().int().nonnegative(),
   availableCredits: z.number().int().nonnegative(),
+  paidCredits: z.number().int().nonnegative(),
   dailyStandardChatRemaining: z.number().int().nonnegative(),
   dailyStandardChatLimit: z.number().int().positive(),
   monthlyStandardChatUnitsRemaining: z.number().int().nonnegative(),
@@ -678,3 +729,82 @@ export function isGuestPrincipal(principalId: unknown): boolean {
   if (!trimmed || trimmed === 'anonymous' || trimmed === 'guest') return true;
   return trimmed.startsWith('guest_') || trimmed.startsWith('user_');
 }
+
+// ==========================================
+// 7. GLOBAL PAYMENTS & BILLING V2 CONTRACTS
+// ==========================================
+
+export const BillingAccountTypeSchema = z.enum(['individual', 'business']);
+export type BillingAccountType = z.infer<typeof BillingAccountTypeSchema>;
+
+export const GlobalCountryOptionSchema = z.object({
+  code: z.string().regex(/^[A-Z]{2}$/),
+  name: z.string().min(2).max(100),
+  defaultCurrency: CurrencyCodeSchema,
+  regionLabel: z.string().min(2).max(60)
+});
+export type GlobalCountryOption = z.infer<typeof GlobalCountryOptionSchema>;
+
+export const SavedBusinessProfileSnapshotSchema = z.object({
+  legalName: z.string().trim().max(255).nullable().optional(),
+  addressLine1: z.string().trim().max(255).nullable().optional(),
+  addressLine2: z.string().trim().max(255).nullable().optional(),
+  city: z.string().trim().max(120).nullable().optional(),
+  stateCode: z.string().trim().max(64).nullable().optional(),
+  postalCode: z.string().trim().max(32).nullable().optional(),
+  country: z.string().trim().max(8).nullable().optional(),
+  customerGstin: z.string().trim().max(15).nullable().optional(),
+  taxId: z.string().trim().max(64).nullable().optional()
+});
+export type SavedBusinessProfileSnapshot = z.infer<typeof SavedBusinessProfileSnapshotSchema>;
+
+export const GlobalBillingProfileSchema = z.object({
+  country: z.string().trim().min(2).max(8).transform(v => v.toUpperCase()).default('US'),
+  accountType: BillingAccountTypeSchema.default('individual'),
+  legalName: z.string().trim().max(255).nullable().optional(),
+  addressLine1: z.string().trim().max(255).nullable().optional(),
+  addressLine2: z.string().trim().max(255).nullable().optional(),
+  city: z.string().trim().max(120).nullable().optional(),
+  stateCode: z.string().trim().max(64).nullable().optional(),
+  stateName: z.string().trim().max(120).nullable().optional(),
+  postalCode: z.string().trim().max(32).nullable().optional(),
+  customerGstin: z.string().trim().max(15).nullable().optional(),
+  taxId: z.string().trim().max(64).nullable().optional(),
+  isB2b: z.boolean().optional(),
+  hasSavedBusinessProfile: z.boolean().optional(),
+  savedBusinessProfile: SavedBusinessProfileSnapshotSchema.nullable().optional(),
+  clearSavedBusinessDetails: z.boolean().optional()
+});
+export type GlobalBillingProfile = z.infer<typeof GlobalBillingProfileSchema>;
+
+export const PaymentMethodSummarySchema = z.object({
+  id: z.string().min(3).max(128),
+  gateway: z.enum(['razorpay', 'cashfree']),
+  methodType: z.enum(['card', 'upi', 'emandate', 'netbanking', 'wallet', 'unknown']),
+  brand: z.string().max(40).optional(),
+  last4: z.string().regex(/^\d{4}$/, 'Only masked last 4 digits are permitted').optional(),
+  maskedUpi: z.string().max(100).optional(),
+  network: z.string().max(40).optional(),
+  issuer: z.string().max(80).optional(),
+  mandateStatus: z.string().max(40).optional(),
+  displayLabel: z.string().min(2).max(120),
+  updatedAt: z.number().int().nonnegative().optional(),
+  isDefault: z.boolean().optional()
+});
+export type PaymentMethodSummary = z.infer<typeof PaymentMethodSummarySchema>;
+
+export type ProviderCapabilityStatus =
+  | 'VERIFIED_SUPPORTED'
+  | 'SUPPORTED_WITH_ACCOUNT_ACTIVATION'
+  | 'UNVERIFIED_FOR_CURRENT_CHECKOUT'
+  | 'UNCONFIGURED_BLOCKER';
+
+export interface ProviderCapabilityDescriptor {
+  id: string;
+  provider: 'razorpay' | 'cashfree' | 'aira_pdf' | 'aira_email';
+  scope: 'domestic_inr' | 'international_usd' | 'documents';
+  status: ProviderCapabilityStatus;
+  supportedMethods: string[];
+  notes: string;
+}
+

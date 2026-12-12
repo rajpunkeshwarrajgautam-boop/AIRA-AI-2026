@@ -1,0 +1,29 @@
+{
+  "schema": "phase1-master-completion/v1",
+  "created_at": "2026-12-08T00:00:00+05:30",
+  "workspace": "D:\\AIRA-DEPENDENCY-CERT",
+  "branch": "fix/payment-remediation-20261205",
+  "authorizer": "owner-directive",
+  "phase": "I_BILLING_FINANCIAL_INTEGRITY",
+  "tasks": {
+    "B01": {"task": "Finalize entitlement changes", "status": "PASS", "files": ["apps/api/src/billing/commercial-billing-service.ts", "packages/contracts/src/commercial.ts"], "acceptance": ["verified behavior", "compatible contracts", "passing regression tests"], "evidence_file": "test/b01-entitlement-evidence.txt", "tests_passed": 54, "verified_at": "2026-12-08"},
+    "B02": {"task": "Reproducible certification infrastructure", "status": "PENDING", "acceptance": ["reviewed scripts", "verified isolation", "committed infrastructure"]},
+    "B03": {"task": "PG billing-service integration", "status": "PENDING", "acceptance": ["service-level tests", "actual DB outcomes"]},
+    "B04": {"task": "Concurrent operator recovery", "status": "PENDING", "acceptance": ["concurrency tests", "no duplicate fulfillment"]},
+    "B05": {"task": "Cross-gateway deduplication", "status": "PENDING", "acceptance": ["duplicate prevention", "legitimate tx preserved"]},
+    "B06": {"task": "Financial side-effect prevention", "status": "PENDING", "acceptance": ["idempotent effects", "consistent state"]},
+    "B07": {"task": "Rollback/bounded retries/lease expiry", "status": "PENDING", "acceptance": ["rollback tests", "recovery without inconsistency"]},
+    "B08": {"task": "Subscription lifecycle cert", "status": "PENDING", "acceptance": ["lifecycle regression coverage", "no introduced failures"]},
+    "B09": {"task": "Fresh PG migration cert", "status": "PENDING", "acceptance": ["fresh migration", "repeatability"]},
+    "B10": {"task": "Billing API/frontend cert", "status": "PENDING", "acceptance": ["API verification", "frontend tests PASS"]},
+    "B11": {"task": "Independent security cert", "status": "PENDING", "acceptance": ["security review", "QA review", "all regression PASS"]}
+  },
+  "verified_passports": [],
+  "phase_complete": false,
+  "candidate_sha": null,
+  "phases": {
+    "I": "BILLING_FINANCIAL_INTEGRITY",
+    "II": "PLATFORM_WIDE_COMPLETION (pending Phase I)",
+    "III": "RELEASE_CERTIFICATION (pending Phase II)"
+  }
+}

@@ -1,0 +1,75 @@
+
+[INFO] Evidence written to D:\AIRA-DEPENDENCY-CERT\test\b01-entitlement-evidence.txt (3098 bytes)
+
+▶ B01 Regression: hasPaidSubscriptionEvidence
+  ✔ returns false for null or undefined subscription (0.5214ms)
+  ✔ rejects refunded subscriptions (status) (0.0714ms)
+  ✔ rejects refunded subscriptions (metadata.refunded) (0.0445ms)
+  ✔ rejects auth-refunded subscriptions (metadata.authRefunded) (0.0745ms)
+  ✔ rejects subscriptions with hadPaidSubscription=false (0.1099ms)
+  ✔ rejects UNPAID_CHECKOUT_CANCELLED lifecycle stage (0.0525ms)
+  ✔ rejects UNPAID_CHECKOUT_EXPIRED lifecycle stage (0.0551ms)
+  ✔ accepts active status subscriptions unconditionally (0.044ms)
+  ✔ authenticated WITHOUT payment evidence returns false (0.0454ms)
+  ✔ authenticated WITH initialPaymentId returns true (0.0832ms)
+  ✔ authenticated WITH lastPaymentId returns true (0.0506ms)
+  ✔ authenticated WITH fulfilledCycle >= 1 returns true (0.0431ms)
+  ✔ authenticated WITH fulfilledCycle = 0 returns false (0.0273ms)
+  ✔ non-active/non-authenticated statuses check payment evidence broadly (0.0396ms)
+  ✔ authenticated is rejected by default (no payment fields) (0.0305ms)
+  ✔ metadata as string JSON is parsed correctly (0.0544ms)
+  ✔ metadata as object is used directly (0.0293ms)
+  ✔ metadata with invalid JSON falls back to empty object (0.0569ms)
+✔ B01 Regression: hasPaidSubscriptionEvidence (2.6175ms)
+▶ B01 Regression: hasPaidPeriodEntitlement
+  ✔ returns false for null or undefined subscription (0.1229ms)
+  ✔ rejects non-plus/pro plan_id (0.0596ms)
+  ✔ rejects expired period (current_period_end in past) (0.0254ms)
+  ✔ rejects non-finite current_period_end (0.0474ms)
+  ✔ accepts active plus/pro with future period (0.0266ms)
+  ✔ rejects refunded subscription (status) (0.0189ms)
+  ✔ rejects superseded subscription (status) (0.0179ms)
+  ✔ rejects pending subscription (status) (0.0172ms)
+  ✔ rejects initiating/ambiguous_timeout/expired/failed/halted/created statuses (0.0381ms)
+  ✔ rejects refunded via metadata even if status is active-like (0.0335ms)
+  ✔ authenticated with payment evidence grants entitlement (0.0221ms)
+  ✔ authenticated without payment evidence denies entitlement (0.0197ms)
+  ✔ cancelled delegates to hasPaidSubscriptionEvidence (0.0293ms)
+  ✔ accepts custom now parameter for period check (0.0218ms)
+  ✔ case-sensitive status matching (0.0202ms)
+  ✔ rejects unknown statuses (default false) (0.018ms)
+✔ B01 Regression: hasPaidPeriodEntitlement (0.7024ms)
+▶ B01 Regression: paidCredits Calculation
+  ✔ returns 0 for guest users regardless of grants (0.068ms)
+  ✔ sums subscription_monthly, purchased_topup, reward, referral credits (0.0457ms)
+  ✔ excludes promotional and welcome credits (0.0245ms)
+  ✔ handles zero and null remaining_credits gracefully (0.0323ms)
+  ✔ handles empty grant list (0.0196ms)
+  ✔ excludes refund_adjustment (paid type not in the set) (0.0199ms)
+  ✔ handles mixed grant types with negative remaining (clamp at 0) (0.0189ms)
+  ✔ grants with unknown types are ignored (0.0277ms)
+  ✔ string numeric remaining_credits are coerced to number (0.0268ms)
+✔ B01 Regression: paidCredits Calculation (0.3676ms)
+▶ B01 Regression: Cross-Function Safety Invariants
+  ✔ hasPaidPeriodEntitlement with cancelled status delegates to hasPaidSubscriptionEvidence which rejects refunded (0.0574ms)
+  ✔ paidCredits matches expected entitlement snapshot values (0.0406ms)
+  ✔ authenticated subscription with all three payment evidence fields (0.0472ms)
+  ✔ hadPaidSubscription=false overrides fulfilledCycle=2 (0.031ms)
+  ✔ UNPAID_CHECKOUT_EXPIRED overrides payment evidence (0.0232ms)
+  ✔ lifecycleStage PAID_SUBSCRIPTION_CANCELLED grants evidence for cancelled sub (0.0248ms)
+  ✔ non-plus/pro plan_id denied regardless of other fields (0.022ms)
+  ✔ paidCredits with no guest filter applied (0.0201ms)
+  ✔ status comparison is case-sensitive for hasPaidSubscriptionEvidence (0.02ms)
+  ✔ hasPaidPeriodEntitlement applies .toLowerCase() for status check (0.022ms)
+✔ B01 Regression: Cross-Function Safety Invariants (0.4191ms)
+▶ B01 Evidence Report
+  ✔ generates evidence file at test/b01-entitlement-evidence.txt (9.3843ms)
+✔ B01 Evidence Report (9.4368ms)
+ℹ tests 54
+ℹ suites 5
+ℹ pass 54
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 183.7655

@@ -1,0 +1,62 @@
+========================================================================
+B01 Entitlement Regression Test Evidence Report
+Generated: 2026-12-08T05:41:23.388Z
+Platform: win32 | Node: v24.22.1
+========================================================================
+
+[b01] PASS: null/undefined returns false
+[b01] PASS: refunded status rejected
+[b01] PASS: metadata.refunded rejected even with active status
+[b01] PASS: metadata.authRefunded rejected
+[b01] PASS: hadPaidSubscription=false rejected
+[b01] PASS: UNPAID_CHECKOUT_CANCELLED rejected
+[b01] PASS: UNPAID_CHECKOUT_EXPIRED rejected
+[b01] PASS: active status accepted; non-lowercase rejected
+[b01] PASS: authenticated without payment evidence rejected
+[b01] PASS: authenticated with initialPaymentId accepted
+[b01] PASS: authenticated with lastPaymentId accepted
+[b01] PASS: authenticated with fulfilledCycle >= 1 accepted
+[b01] PASS: authenticated with fulfilledCycle=0 rejected
+[b01] PASS: broad payment evidence works for cancelled/canceled
+[b01] PASS: default authenticated correctly denied
+[b01] PASS: JSON-string metadata parsed
+[b01] PASS: object metadata handled
+[b01] PASS: invalid JSON gracefully degrades
+[b01] PASS: null/undefined returns false
+[b01] PASS: only plus/pro accepted
+[b01] PASS: expired period rejected
+[b01] PASS: non-finite period_end rejected
+[b01] PASS: active plus/pro with future period accepted
+[b01] PASS: refunded status rejected
+[b01] PASS: superseded status rejected
+[b01] PASS: pending status rejected
+[b01] PASS: all blocked intermediate statuses rejected
+[b01] PASS: refunded metadata overrides active
+[b01] PASS: authenticated + payment = entitlement
+[b01] PASS: authenticated without payment denied
+[b01] PASS: cancelled delegates to payment evidence
+[b01] PASS: custom now parameter works
+[b01] PASS: lowercase conversion applied
+[b01] PASS: unknown status rejected
+[b01] PASS: guest paidCredits = 0
+[b01] PASS: all four paid types summed = 185
+[b01] PASS: promotional/welcome/signup_bonus excluded
+[b01] PASS: zero/null/undefined handled
+[b01] PASS: empty grant list = 0
+[b01] PASS: refund_adjustment excluded from paid credits
+[b01] PASS: negative remaining_credits summed without clamping (matches source)
+[b01] PASS: unknown grant types ignored
+[b01] PASS: string numeric remaining_credits coerced via Number()
+[b01] PASS: cancelled + refunded correctly denied at both levels
+[b01] PASS: paidCredits = 130 for mixed grants (excludes promotional and welcome)
+[b01] PASS: multi-evidence authenticated subscription
+[b01] PASS: hadPaidSubscription=false short-circuits regardless of fulfilledCycle
+[b01] PASS: UNPAID_CHECKOUT_EXPIRED overrides payment evidence
+[b01] PASS: PAID_SUBSCRIPTION_CANCELSED lifecycle correct
+[b01] PASS: non-plus/pro correctly blocked early
+[b01] PASS: full paid credits sum = 800
+[b01] PASS: hasPaidSubscriptionEvidence uses exact case match for status
+[b01] PASS: hasPaidPeriodEntitlement applies .toLowerCase()
+========================================================================
+END OF EVIDENCE
+========================================================================

@@ -1,13 +1,14 @@
 import crypto from 'crypto';
+import type { Knex } from 'knex';
 import { db } from '../../../../packages/db/src/index.js';
 import {
   COMMERCIAL_PLANS,
   PlanTier,
   EntitlementState,
-  calculateVisionTariff,
   isModelAllowedForTier,
   isGuestPrincipal
 } from '../../../../packages/contracts/src/commercial.js';
+import { taxDeterminationService, validateGstin } from './tax-determination.js';
 
 function parseJsonSafe(val: any): Record<string, any> {
   if (!val) return {};
@@ -17,6 +18,91 @@ function parseJsonSafe(val: any): Record<string, any> {
   } catch {
     return {};
   }
+}
+
+/**
+ * Determine whether a subscription row represents a paid fulfillment (vs. an unpaid/abandoned checkout).
+ */
+export function hasPaidSubscriptionEvidence(sub: any): boolean {
+  if (!sub) return false;
+
+  const meta = parseJsonSafe(sub.metadata);
+
+  // Check for payment evidence BEFORE rejecting expired periods.
+  // A cancelled subscription with actual payment history should still count as paid evidence
+  // so that getCustomerBillingLifecycleState can set lifecycle state to 'EXPIRED'.
+  if (sub.status === 'cancelled' || sub.status === 'canceled') {
+    const hasPaymentHistory = Boolean(
+      meta.hadPaidSubscription === true ||
+      Number(meta.fulfilledCycle || 0) >= 1 ||
+      meta.lifecycleStage === 'PAID_SUBSCRIPTION_CANCELLED' ||
+      meta.initialPaymentId ||
+      meta.lastPaymentId
+    );
+    if (hasPaymentHistory) return true;
+  }
+
+  // Reject expired periods — no paid evidence for lapsed subscriptions
+  const periodEnd = Number(sub.current_period_end || 0);
+  if (Number.isFinite(periodEnd) && periodEnd <= Date.now()) return false;
+
+  if (meta.refunded === true || meta.authRefunded === true || sub.status === 'refunded') {
+    return false;
+  }
+  if (meta.hadPaidSubscription === false || meta.lifecycleStage === 'UNPAID_CHECKOUT_CANCELLED' || meta.lifecycleStage === 'UNPAID_CHECKOUT_EXPIRED') {
+    return false;
+  }
+  if (sub.status === 'active') {
+    return true;
+  }
+  if (sub.status === 'authenticated') {
+    // Authenticated is a checkout intermediate state — only grant if
+    // there is explicit payment evidence (not just authorization).
+    const meta = parseJsonSafe(sub.metadata);
+    return Boolean(
+      meta.initialPaymentId ||
+      meta.lastPaymentId ||
+      Number(meta.fulfilledCycle || 0) >= 1
+    );
+  }
+  return Boolean(
+    meta.hadPaidSubscription === true ||
+    Number(meta.fulfilledCycle || 0) >= 1 ||
+    meta.lifecycleStage === 'PAID_SUBSCRIPTION_CANCELLED' ||
+    meta.initialPaymentId ||
+    meta.lastPaymentId
+  );
+}
+
+/**
+ * Paid subscription period entitlement check.
+ * Separates gateway recurring mandate cancellation from already-paid period-end access.
+ */
+export function hasPaidPeriodEntitlement(sub: any, now = Date.now()): boolean {
+  if (!sub) return false;
+  if (sub.plan_id !== 'plus' && sub.plan_id !== 'pro') return false;
+  const periodEnd = Number(sub.current_period_end || 0);
+  if (!Number.isFinite(periodEnd) || periodEnd <= now) return false;
+
+  const status = String(sub.status || '').toLowerCase();
+  if (status === 'refunded' || status === 'superseded' || status === 'pending' || status === 'initiating' || status === 'ambiguous_timeout' || status === 'expired' || status === 'failed' || status === 'halted' || status === 'created') {
+    return false;
+  }
+  const meta = parseJsonSafe(sub.metadata);
+  if (meta.refunded === true || meta.authRefunded === true) {
+    return false;
+  }
+  if (status === 'active') {
+    return true;
+  }
+  // 'authenticated' is a checkout intermediate — requires payment evidence.
+  if (status === 'authenticated') {
+    return Boolean(meta.initialPaymentId || meta.lastPaymentId || Number(meta.fulfilledCycle || 0) >= 1);
+  }
+  if (status === 'cancelled' || status === 'canceled') {
+    return hasPaidSubscriptionEvidence(sub);
+  }
+  return false;
 }
 
 export class InsufficientCreditsError extends Error {
@@ -65,6 +151,50 @@ export interface StandardChatReservation {
   reservationToken: string;
   remainingDaily: number;
   remainingMonthly: number;
+}
+
+export interface SavedBusinessBillingSnapshot {
+  legalName: string | null;
+  addressLine1: string | null;
+  addressLine2: string | null;
+  city: string | null;
+  stateCode: string | null;
+  postalCode: string | null;
+  country: string | null;
+  customerGstin: string | null;
+  taxId: string | null;
+}
+
+export interface BillingTaxProfile {
+  accountType: 'individual' | 'business';
+  legalName: string | null;
+  addressLine1: string | null;
+  addressLine2: string | null;
+  city: string | null;
+  stateCode: string | null;
+  stateName: string | null;
+  postalCode: string | null;
+  country: string;
+  customerGstin: string | null;
+  taxId: string | null;
+  gstinValidatedAt: number | null;
+  isB2b: boolean;
+  hasSavedBusinessProfile?: boolean;
+  savedBusinessProfile?: SavedBusinessBillingSnapshot | null;
+}
+
+export interface BillingTaxProfileInput {
+  accountType?: 'individual' | 'business';
+  legalName?: string;
+  addressLine1?: string;
+  addressLine2?: string;
+  city?: string;
+  stateCode?: string;
+  postalCode?: string;
+  country?: string;
+  customerGstin?: string;
+  taxId?: string;
+  clearSavedBusinessDetails?: boolean;
 }
 
 export class CommercialBillingService {
@@ -131,10 +261,10 @@ export class CommercialBillingService {
           account_id: accountId,
           amount_credits: 100,
           remaining_credits: 100,
-          grant_type: 'subscription_monthly',
+          grant_type: 'promotional',
           expires_at: now + 30 * 24 * 60 * 60 * 1000,
           rollover_capped: true,
-          metadata: JSON.stringify({ note: 'Free tier welcome allotment' }),
+          metadata: JSON.stringify({ note: 'Free tier welcome allotment', isWelcomePromotional: true }),
           created_at: now
         });
 
@@ -173,6 +303,168 @@ export class CommercialBillingService {
   }
 
   /**
+   * Select the highest-priority paid subscription conferring period-end entitlements
+   * (either renewing active/authenticated OR cancelled mandate still inside its paid period).
+   */
+  async selectEntitledPaidSubscription(
+    customerId: string,
+    now = Date.now(),
+    client: any = db,
+    lockMode: 'none' | 'share' = 'none'
+  ): Promise<any | null> {
+    let query = client('subscriptions')
+      .where({ customer_id: customerId })
+      .whereIn('status', ['active', 'authenticated', 'cancelled', 'canceled'])
+      .where('current_period_end', '>', now)
+      .orderBy('current_period_end', 'desc');
+    if (lockMode === 'share' && typeof query.forShare === 'function') {
+      query = query.forShare();
+    }
+    const candidates = await query.select('*');
+    if (!Array.isArray(candidates) || candidates.length === 0) {
+      return null;
+    }
+    const entitled = candidates.filter((sub: any) => hasPaidPeriodEntitlement(sub, now));
+    if (entitled.length === 0) return null;
+    // Prefer renewing 'active'/'authenticated' first, then cancelled with highest tier/latest period end.
+    entitled.sort((a: any, b: any) => {
+      const aActive = a.status === 'active' || a.status === 'authenticated' ? 1 : 0;
+      const bActive = b.status === 'active' || b.status === 'authenticated' ? 1 : 0;
+      if (aActive !== bActive) return bActive - aActive;
+      return Number(b.current_period_end || 0) - Number(a.current_period_end || 0);
+    });
+    return entitled[0];
+  }
+
+  /**
+   * Atomically expire stale credit grants (expires_at <= now) without disturbing
+   * unexpired welcome, top-up, or held reservation credits.
+   */
+  private async expireStaleCreditGrants(
+    accountId: string,
+    now: number,
+    trx: any
+  ): Promise<number> {
+    // Lock account first to serialize concurrent expiry/reserve/grant sweeps cleanly.
+    const account = await trx('credit_accounts').where({ id: accountId }).forUpdate().first();
+    if (!account) return 0;
+
+    let grantQuery = trx('credit_grants')
+      .where({ account_id: accountId })
+      .where('remaining_credits', '>', 0)
+      .whereNotNull('expires_at')
+      .where('expires_at', '<=', now)
+      .orderBy('expires_at', 'asc');
+    if (typeof grantQuery.forUpdate === 'function') {
+      grantQuery = grantQuery.forUpdate();
+    }
+    const expiredGrants = await grantQuery.select('*');
+
+    if (!Array.isArray(expiredGrants) || expiredGrants.length === 0) {
+      return 0;
+    }
+
+    let totalExpiredGrantCredits = 0;
+    for (const gr of expiredGrants) {
+      const rem = Number(gr.remaining_credits || 0);
+      if (rem > 0) {
+        totalExpiredGrantCredits += rem;
+      }
+    }
+    if (totalExpiredGrantCredits <= 0) {
+      return 0;
+    }
+
+    const currentBalance = Number(account.balance_credits || 0);
+    const currentReserved = Number(account.reserved_credits || 0);
+    const unreservedBalance = Math.max(0, currentBalance - currentReserved);
+
+    // Protect expired grant credits held under active reservations from before newer non-expired
+    // grants existed so settling that reservation still debits the held expired grant instead
+    // of stealing from newer paid grants or double-deducting the same credits.
+    let protectedByHeldReservations = 0;
+    if (currentReserved > 0) {
+      const heldReservations = await trx('credit_reservations')
+        .where({ account_id: accountId, status: 'HELD' })
+        .orderBy('created_at', 'asc')
+        .select('amount_credits', 'created_at');
+
+      if (Array.isArray(heldReservations) && heldReservations.length > 0) {
+        const nonExpiredGrants = await trx('credit_grants')
+          .where({ account_id: accountId })
+          .where('remaining_credits', '>', 0)
+          .where(function (this: any) {
+            this.whereNull('expires_at').orWhere('expires_at', '>', now);
+          })
+          .select('remaining_credits', 'created_at');
+
+        let cumulativeHeld = 0;
+        for (const hr of heldReservations) {
+          cumulativeHeld += Number(hr.amount_credits || 0);
+          const holdTs = Number(hr.created_at || 0);
+          const nonExpiredBeforeHold = (nonExpiredGrants || [])
+            .filter((g: any) => Number(g.created_at || 0) <= holdTs)
+            .reduce((s: number, g: any) => s + Number(g.remaining_credits || 0), 0);
+          const neededFromExpired = Math.max(0, cumulativeHeld - nonExpiredBeforeHold);
+          if (neededFromExpired > protectedByHeldReservations) {
+            protectedByHeldReservations = neededFromExpired;
+          }
+        }
+      }
+    }
+
+    const expirableGrantHeadroom = Math.max(0, totalExpiredGrantCredits - protectedByHeldReservations);
+    const actualExpire = Math.min(unreservedBalance, expirableGrantHeadroom);
+    if (actualExpire <= 0) {
+      return 0;
+    }
+
+    // Only decrement credit_grants up to actualExpire so any portion blocked by held reservations
+    // remains sweepable once the reservation settles or releases.
+    let remainingToZero = actualExpire;
+    const touchedIds: string[] = [];
+    for (const gr of expiredGrants) {
+      if (remainingToZero <= 0) break;
+      const rem = Number(gr.remaining_credits || 0);
+      const take = Math.min(rem, remainingToZero);
+      if (take > 0) {
+        await trx('credit_grants').where({ id: gr.id }).update({ remaining_credits: rem - take });
+        remainingToZero -= take;
+        touchedIds.push(gr.id);
+      }
+    }
+
+    const newBalance = Math.max(0, currentBalance - actualExpire);
+    await trx('credit_accounts')
+      .where({ id: account.id })
+      .update({
+        balance_credits: newBalance,
+        updated_at: now
+      });
+
+    const expireKeyDigest = crypto
+      .createHash('sha256')
+      .update(`${account.id}:${touchedIds.slice().sort().join(',')}:${now}:${newBalance}`)
+      .digest('hex')
+      .slice(0, 32);
+
+    await trx('credit_transactions').insert({
+      id: `ctx_${crypto.randomUUID().replace(/-/g, '')}`,
+      account_id: account.id,
+      transaction_type: 'EXPIRE',
+      amount_credits: -actualExpire,
+      balance_before: currentBalance,
+      balance_after: newBalance,
+      idempotency_key: `expire_${expireKeyDigest}`,
+      description: `Expired ${touchedIds.length} credit grant(s)`,
+      metadata: JSON.stringify({ expiredGrantIds: touchedIds, expiredGrantSum: totalExpiredGrantCredits, actualExpire }),
+      created_at: now
+    });
+
+    return actualExpire;
+  }
+
+  /**
    * Get active subscription for a customer, defaulting to 'free' or 'guest'.
    */
   async getActiveSubscription(customerId: string): Promise<{
@@ -191,25 +483,23 @@ export class CommercialBillingService {
       };
     }
 
-    const activeSub = await db('subscriptions')
-      .where({ customer_id: customerId })
-      .whereIn('status', ['active', 'authenticated'])
-      .orderBy('current_period_end', 'desc')
-      .first();
+    const now = Date.now();
+    const activeSub = await this.selectEntitledPaidSubscription(customerId, now, db);
 
-    if (activeSub && activeSub.current_period_end > Date.now()) {
+    if (activeSub) {
+      const isCancelledMandate = activeSub.status === 'cancelled' || activeSub.status === 'canceled';
       return {
         planId: activeSub.plan_id as PlanTier,
         status: activeSub.status,
         currentPeriodEnd: Number(activeSub.current_period_end),
-        cancelAtPeriodEnd: Boolean(activeSub.cancel_at_period_end)
+        cancelAtPeriodEnd: Boolean(activeSub.cancel_at_period_end) || isCancelledMandate
       };
     }
 
     return {
       planId: 'free',
       status: 'active',
-      currentPeriodEnd: Date.now() + 30 * 24 * 60 * 60 * 1000,
+      currentPeriodEnd: now + 30 * 24 * 60 * 60 * 1000,
       cancelAtPeriodEnd: false
     };
   }
@@ -218,12 +508,7 @@ export class CommercialBillingService {
    * Helper to resolve the billing period start date ('YYYY-MM-DD') for a customer.
    */
   private async getBillingPeriodStartDate(customerId: string, client: any = db): Promise<string> {
-    const subRow = await client('subscriptions')
-      .where({ customer_id: customerId })
-      .whereIn('status', ['active', 'authenticated'])
-      .where('current_period_end', '>', Date.now())
-      .orderBy('current_period_end', 'desc')
-      .first();
+    const subRow = await this.selectEntitledPaidSubscription(customerId, Date.now(), client);
 
     if (subRow && subRow.current_period_start) {
       return new Date(Number(subRow.current_period_start)).toISOString().slice(0, 10);
@@ -269,10 +554,37 @@ export class CommercialBillingService {
     const sub = await this.getActiveSubscription(customer.id);
     const plan = COMMERCIAL_PLANS[sub.planId] || (isGuest ? COMMERCIAL_PLANS.guest : COMMERCIAL_PLANS.free);
 
-    const account = await db('credit_accounts').where({ customer_id: customer.id }).first();
+    let account = await db('credit_accounts').where({ customer_id: customer.id }).first();
+    if (account && !isGuest) {
+      const now = Date.now();
+      const staleGrant = await db('credit_grants')
+        .where({ account_id: account.id })
+        .where('remaining_credits', '>', 0)
+        .whereNotNull('expires_at')
+        .where('expires_at', '<=', now)
+        .first();
+      if (staleGrant) {
+        await db.transaction(async (trx) => {
+          await this.expireStaleCreditGrants(account.id, now, trx);
+        });
+        account = await db('credit_accounts').where({ customer_id: customer.id }).first();
+      }
+    }
     const balanceCredits = account ? Number(account.balance_credits) : 0;
     const reservedCredits = account ? Number(account.reserved_credits) : 0;
     const availableCredits = Math.max(0, balanceCredits - reservedCredits);
+
+    // Calculate paid credits: sum of remaining non-promotional grants (subscription_monthly, purchased_topup, reward, referral).
+    // This excludes the +100 welcome credit granted by getOrCreateCustomer so callers can verify plan-tier credit amounts precisely.
+    let paidCredits = 0;
+    if (!isGuest && account) {
+      const paidRows: any[] = await db('credit_grants')
+        .where({ account_id: account.id })
+        .whereIn('grant_type', ['subscription_monthly', 'purchased_topup', 'reward', 'referral'])
+        .select('remaining_credits');
+
+      paidCredits = (paidRows || []).reduce((sum: number, row: { remaining_credits: number }) => sum + Number(row.remaining_credits || 0), 0);
+    }
 
     const today = new Date().toISOString().slice(0, 10);
     const snapshot = await db('entitlement_snapshots')
@@ -297,6 +609,7 @@ export class CommercialBillingService {
       creditBalance: isGuest ? 0 : balanceCredits,
       reservedCredits: isGuest ? 0 : reservedCredits,
       availableCredits: isGuest ? 0 : availableCredits,
+      paidCredits: isGuest ? 0 : paidCredits,
       dailyStandardChatRemaining: dailyRemaining,
       dailyStandardChatLimit: plan.dailyStandardChatLimit,
       monthlyStandardChatUnitsRemaining: monthlyRemaining,
@@ -435,17 +748,12 @@ export class CommercialBillingService {
         .where({ id: customer.id }).forUpdate().first();
       if (!lockedCustomer) throw new Error('Billing customer disappeared during quota reservation.');
 
-      const liveSub = await trx('subscriptions')
-        .where({ customer_id: customer.id })
-        .whereIn('status', ['active', 'authenticated'])
-        .orderBy('current_period_end', 'desc')
-        .forShare().first();
       // Compute time only after locks: queued requests may cross plan expiry
       // or midnight while waiting for another account reservation.
       const now = Date.now();
       const today = new Date(now).toISOString().slice(0, 10);
-      const paidTier = liveSub && Number(liveSub.current_period_end) > now &&
-        (liveSub.plan_id === 'plus' || liveSub.plan_id === 'pro')
+      const liveSub = await this.selectEntitledPaidSubscription(customer.id, now, trx, 'share');
+      const paidTier = liveSub && (liveSub.plan_id === 'plus' || liveSub.plan_id === 'pro')
         ? liveSub.plan_id as PlanTier : 'free';
       const effectiveTier: PlanTier = (isGuestPrincipal(principalId) || isGuestPrincipal(lockedCustomer.principal_id)) ? 'guest' : paidTier;
       const plan = COMMERCIAL_PLANS[effectiveTier];
@@ -636,11 +944,7 @@ export class CommercialBillingService {
       if (!lockedCustomer) throw new Error('Billing customer disappeared during reasoning quota consumption.');
       const now = Date.now();
       const today = new Date(now).toISOString().slice(0, 10);
-      const liveSub = await trx('subscriptions')
-        .where({ customer_id: customer.id })
-        .whereIn('status', ['active', 'authenticated'])
-        .where('current_period_end', '>', now)
-        .orderBy('current_period_end', 'desc').first();
+      const liveSub = await this.selectEntitledPaidSubscription(customer.id, now, trx, 'share');
       const paidTier: PlanTier = liveSub && (liveSub.plan_id === 'plus' || liveSub.plan_id === 'pro')
         ? liveSub.plan_id as PlanTier : 'free';
       const tier = (isGuestPrincipal(principalId) || isGuestPrincipal(lockedCustomer.principal_id)) ? 'guest' : paidTier;
@@ -691,7 +995,7 @@ export class CommercialBillingService {
     referenceId?: string,
     metadata: Record<string, any> = {}
   ): Promise<{ reservationId: string; amountCredits: number; expiresAt: number }> {
-    if (amountCredits <= 0) {
+    if (!Number.isFinite(amountCredits) || amountCredits <= 0) {
       throw new Error('Reservation amount must be positive.');
     }
 
@@ -718,13 +1022,18 @@ export class CommercialBillingService {
         throw new InsufficientCreditsError(amountCredits, 0);
       }
 
-      const account = await trx('credit_accounts')
+      let account = await trx('credit_accounts')
         .where({ customer_id: customer.id })
         .forUpdate()
         .first();
 
       if (!account) {
         throw new Error(`Credit account not found for customer ${customer.id}`);
+      }
+
+      const expiredNow = await this.expireStaleCreditGrants(account.id, now, trx);
+      if (expiredNow > 0) {
+        account = await trx('credit_accounts').where({ id: account.id }).forUpdate().first();
       }
 
       const balance = Number(account.balance_credits);
@@ -798,6 +1107,9 @@ export class CommercialBillingService {
       }
 
       const holdAmount = Number(reservation.amount_credits);
+      if (!Number.isFinite(actualAmountCredits) || actualAmountCredits < 0) {
+        throw new Error('Actual settlement amount must be a finite non-negative number.');
+      }
       const actualDebit = Math.min(holdAmount, Math.max(0, actualAmountCredits));
       const releaseAmount = holdAmount - actualDebit;
 
@@ -826,6 +1138,26 @@ export class CommercialBillingService {
         });
 
       if (actualDebit > 0) {
+        // Deduct settled debit across grants ordered soonest-expiring first, including grants that
+        // expired while held by this reservation so held expired credits absorb settlement rather
+        // than stealing from newer paid grants. Remaining expired balance is swept below.
+        let remainingToDebit = actualDebit;
+        const debitCandidateGrants = await trx('credit_grants')
+          .where({ account_id: account.id })
+          .where('remaining_credits', '>', 0)
+          .orderByRaw('expires_at ASC NULLS LAST, created_at ASC')
+          .forUpdate()
+          .select('*');
+        for (const gr of debitCandidateGrants || []) {
+          if (remainingToDebit <= 0) break;
+          const rem = Number(gr.remaining_credits || 0);
+          const take = Math.min(rem, remainingToDebit);
+          if (take > 0) {
+            await trx('credit_grants').where({ id: gr.id }).update({ remaining_credits: rem - take });
+            remainingToDebit -= take;
+          }
+        }
+
         await trx('credit_transactions').insert({
           id: `ctx_${crypto.randomUUID().replace(/-/g, '')}`,
           account_id: account.id,
@@ -841,10 +1173,16 @@ export class CommercialBillingService {
         });
       }
 
+      // Sweep any remaining expired grant credits that were held under reservation until settlement.
+      const sweptAfterSettle = await this.expireStaleCreditGrants(account.id, now, trx);
+      const finalBalance = sweptAfterSettle > 0
+        ? Number((await trx('credit_accounts').where({ id: account.id }).first())?.balance_credits ?? newBalance)
+        : newBalance;
+
       return {
         settledAmount: actualDebit,
         releasedAmount: releaseAmount,
-        balanceAfter: newBalance
+        balanceAfter: finalBalance
       };
     });
   }
@@ -898,6 +1236,9 @@ export class CommercialBillingService {
           updated_at: now
         });
 
+      // Now that reserved_credits decreased, sweep any expired grants held back earlier.
+      await this.expireStaleCreditGrants(account.id, now, trx);
+
       return { releasedAmount: holdAmount };
     });
   }
@@ -911,8 +1252,12 @@ export class CommercialBillingService {
     grantType = 'subscription_monthly',
     expiresAt?: number,
     rolloverCap = 7500,
-    metadata: Record<string, any> = {}
+    metadata: Record<string, any> = {},
+    outerTrx?: Knex.Transaction | Knex
   ): Promise<{ newBalance: number; grantId: string }> {
+    if (!Number.isFinite(amountCredits) || amountCredits <= 0) {
+      throw new Error('Credit grant amount must be a positive finite number.');
+    }
     if (isGuestPrincipal(principalId)) {
       throw new Error('Cannot grant credits to guest principal.');
     }
@@ -923,14 +1268,19 @@ export class CommercialBillingService {
     const now = Date.now();
     const grantId = `grant_${crypto.randomUUID().replace(/-/g, '')}`;
 
-    return await db.transaction(async (trx) => {
-      const account = await trx('credit_accounts')
+    const execute = async (trx: any) => {
+      let account = await trx('credit_accounts')
         .where({ customer_id: customer.id })
         .forUpdate()
         .first();
 
       if (!account) {
         throw new Error(`Account not found for customer ${customer.id}`);
+      }
+
+      const expiredNow = await this.expireStaleCreditGrants(account.id, now, trx);
+      if (expiredNow > 0) {
+        account = await trx('credit_accounts').where({ id: account.id }).forUpdate().first();
       }
 
       const currentBalance = Number(account.balance_credits);
@@ -972,14 +1322,19 @@ export class CommercialBillingService {
         amount_credits: allowedGrant,
         balance_before: currentBalance,
         balance_after: newBalance,
-        idempotency_key: `grant_${grantId}`,
+        idempotency_key: metadata.idempotencyKey || `grant_${grantId}`,
         description: `Credit Grant (${grantType})`,
         metadata: JSON.stringify({ grantId, requestedAmount: amountCredits, allowedGrant, ...metadata }),
         created_at: now
       });
 
       return { newBalance, grantId };
-    });
+    };
+
+    if (outerTrx) {
+      return await execute(outerTrx);
+    }
+    return await db.transaction(execute);
   }
 
   /**
@@ -1022,6 +1377,333 @@ export class CommercialBillingService {
       metadata: JSON.stringify(params.metadata || {}),
       created_at: Date.now()
     });
+  }
+
+  /**
+   * Reads persisted billing/GST tax profile for a principal from billing_customers.
+   */
+  async getBillingTaxProfile(principalId: string): Promise<BillingTaxProfile> {
+    const cust = await db('billing_customers').where({ principal_id: principalId }).first();
+    if (!cust) {
+      return {
+        accountType: 'individual',
+        legalName: null,
+        addressLine1: null,
+        addressLine2: null,
+        city: null,
+        stateCode: null,
+        stateName: null,
+        postalCode: null,
+        country: 'IN',
+        customerGstin: null,
+        taxId: null,
+        gstinValidatedAt: null,
+        isB2b: false
+      };
+    }
+
+    const taxInfo = parseJsonSafe(cust.tax_info);
+    const country = (cust.billing_country || taxInfo.country || cust.country_code || 'IN').toUpperCase();
+    const isIndia = country === 'IN';
+    const rawState = isIndia
+      ? (cust.billing_state_code || taxInfo.stateCode || null)
+      : (taxInfo.stateCode || cust.billing_state_code || null);
+    const stateNorm = isIndia && rawState ? taxDeterminationService.normalizePlaceOfSupply(rawState) : 'UNKNOWN';
+    const resolvedStateCode = isIndia
+      ? (stateNorm !== 'UNKNOWN' ? stateNorm : null)
+      : (rawState ? String(rawState).trim().slice(0, 64) : null);
+    const normalizeSavedBiz = (raw: any): SavedBusinessBillingSnapshot | null => {
+      if (!raw || typeof raw !== 'object') return null;
+      const snap: SavedBusinessBillingSnapshot = {
+        legalName: typeof raw.legalName === 'string' && raw.legalName.trim() ? raw.legalName.trim() : null,
+        addressLine1: typeof raw.addressLine1 === 'string' && raw.addressLine1.trim() ? raw.addressLine1.trim() : null,
+        addressLine2: typeof raw.addressLine2 === 'string' && raw.addressLine2.trim() ? raw.addressLine2.trim() : null,
+        city: typeof raw.city === 'string' && raw.city.trim() ? raw.city.trim() : null,
+        stateCode: typeof raw.stateCode === 'string' && raw.stateCode.trim() ? raw.stateCode.trim() : null,
+        postalCode: typeof raw.postalCode === 'string' && raw.postalCode.trim() ? raw.postalCode.trim() : null,
+        country: typeof raw.country === 'string' && raw.country.trim() ? raw.country.trim().toUpperCase() : null,
+        customerGstin: typeof raw.customerGstin === 'string' && raw.customerGstin.trim() ? raw.customerGstin.trim().toUpperCase() : null,
+        taxId: typeof raw.taxId === 'string' && raw.taxId.trim() ? raw.taxId.trim() : null
+      };
+      return Object.values(snap).some(Boolean) ? snap : null;
+    };
+
+    const jurisdiction = isIndia && resolvedStateCode ? taxDeterminationService.getJurisdiction(resolvedStateCode) : undefined;
+    const rawGstin = (cust.customer_gstin || taxInfo.gstin || null) as string | null;
+    const validatedRawGstin = Boolean(rawGstin && validateGstin(rawGstin).valid);
+    const rawTaxId = typeof taxInfo.taxId === 'string' && taxInfo.taxId.trim()
+      ? taxInfo.taxId.trim().slice(0, 64)
+      : (validatedRawGstin ? String(rawGstin).toUpperCase() : null);
+
+    const accountType: 'individual' | 'business' =
+      taxInfo.accountType === 'individual'
+        ? 'individual'
+        : validatedRawGstin || taxInfo.accountType === 'business' || Boolean(!isIndia && rawTaxId)
+          ? 'business'
+          : 'individual';
+
+    const effectiveGstin = accountType === 'individual' ? null : (rawGstin ? String(rawGstin).toUpperCase() : null);
+    const effectiveTaxId = accountType === 'individual' ? null : rawTaxId;
+    const savedBusinessProfile = normalizeSavedBiz(taxInfo.savedBusiness);
+
+    return {
+      accountType,
+      legalName: cust.billing_legal_name || cust.name || taxInfo.legalName || null,
+      addressLine1: cust.billing_address_line1 || taxInfo.addressLine1 || null,
+      addressLine2: cust.billing_address_line2 || taxInfo.addressLine2 || null,
+      city: cust.billing_city || taxInfo.city || null,
+      stateCode: resolvedStateCode,
+      stateName: isIndia ? (jurisdiction?.name || null) : resolvedStateCode,
+      postalCode: cust.billing_postal_code || taxInfo.postalCode || null,
+      country,
+      customerGstin: effectiveGstin,
+      taxId: effectiveTaxId,
+      gstinValidatedAt: accountType === 'individual' ? null : (cust.gstin_validated_at ? Number(cust.gstin_validated_at) : null),
+      isB2b: accountType === 'business' && Boolean((effectiveGstin && validateGstin(effectiveGstin).valid) || !isIndia),
+      hasSavedBusinessProfile: Boolean(savedBusinessProfile),
+      savedBusinessProfile
+    };
+  }
+
+  /**
+   * Validates and persists subscriber billing profile across Indian GST & Global accounts.
+   */
+  async upsertBillingTaxProfile(
+    principalId: string,
+    input: BillingTaxProfileInput,
+    outerTrx?: Knex.Transaction | Knex
+  ): Promise<BillingTaxProfile> {
+    const cleanCountry = (input.country || 'IN').trim().toUpperCase().slice(0, 8) || 'IN';
+    const isIndia = cleanCountry === 'IN';
+    const rawGstin = typeof input.customerGstin === 'string' ? input.customerGstin.trim().toUpperCase() : '';
+    const rawTaxId = typeof input.taxId === 'string' ? input.taxId.trim() : '';
+    const rawState = typeof input.stateCode === 'string' ? input.stateCode.trim() : '';
+
+    let resolvedStateCode: string | null = null;
+    let dbStateCodeCol: string | null = null;
+    if (rawState) {
+      if (isIndia) {
+        const normalized = taxDeterminationService.normalizePlaceOfSupply(rawState);
+        if (normalized === 'UNKNOWN') {
+          throw new Error(`VALIDATION_ERROR: Unsupported Indian GST state or Union Territory code '${rawState}'.`);
+        }
+        resolvedStateCode = normalized;
+        dbStateCodeCol = normalized;
+      } else {
+        resolvedStateCode = rawState.slice(0, 64);
+        dbStateCodeCol = resolvedStateCode.length <= 4 ? resolvedStateCode : null;
+      }
+    }
+
+    let validatedGstin: string | null = null;
+    let gstinValidatedAt: number | null = null;
+    if (rawGstin) {
+      const check = validateGstin(rawGstin);
+      if (!check.valid || !check.normalized || !check.stateCode) {
+        throw new Error(`VALIDATION_ERROR: Invalid B2B GSTIN '${rawGstin}': ${check.reason || 'verification failed'}.`);
+      }
+      if (isIndia && resolvedStateCode && resolvedStateCode !== check.stateCode) {
+        throw new Error(
+          `VALIDATION_ERROR: GSTIN state prefix '${check.stateCode}' does not match selected billing state '${resolvedStateCode}'.`
+        );
+      }
+      validatedGstin = check.normalized;
+      if (isIndia) {
+        resolvedStateCode = check.stateCode;
+        dbStateCodeCol = check.stateCode;
+      }
+      gstinValidatedAt = Date.now();
+    }
+
+    if (isIndia && !resolvedStateCode) {
+      throw new Error('VALIDATION_ERROR: A valid Indian State or Union Territory is required for GST billing.');
+    }
+
+    const executor = outerTrx || db;
+    let custRow = await executor('billing_customers').where({ principal_id: principalId }).first();
+    if (!custRow) {
+      const customer = await this.getOrCreateCustomer(principalId, undefined, input.legalName, cleanCountry);
+      custRow = await executor('billing_customers').where({ id: customer.id }).first() || { id: customer.id };
+    }
+    const prevTaxInfo = parseJsonSafe(custRow?.tax_info);
+    const now = Date.now();
+
+    const cleanOpt = (v: unknown, maxLen: number): string | null => {
+      if (typeof v !== 'string') return null;
+      const t = v.trim();
+      return t ? t.slice(0, maxLen) : null;
+    };
+
+    const normalizeSavedBiz = (raw: any): SavedBusinessBillingSnapshot | null => {
+      if (!raw || typeof raw !== 'object') return null;
+      const snap: SavedBusinessBillingSnapshot = {
+        legalName: cleanOpt(raw.legalName, 255),
+        addressLine1: cleanOpt(raw.addressLine1, 255),
+        addressLine2: cleanOpt(raw.addressLine2, 255),
+        city: cleanOpt(raw.city, 120),
+        stateCode: cleanOpt(raw.stateCode, 64),
+        postalCode: cleanOpt(raw.postalCode, 16),
+        country: typeof raw.country === 'string' && raw.country.trim() ? raw.country.trim().toUpperCase().slice(0, 8) : null,
+        customerGstin: typeof raw.customerGstin === 'string' && raw.customerGstin.trim() ? raw.customerGstin.trim().toUpperCase().slice(0, 15) : null,
+        taxId: cleanOpt(raw.taxId, 64)
+      };
+      return Object.values(snap).some(Boolean) ? snap : null;
+    };
+
+    const existingSavedBiz = normalizeSavedBiz(prevTaxInfo.savedBusiness);
+    const prevGstin = typeof custRow?.customer_gstin === 'string' && custRow.customer_gstin.trim()
+      ? custRow.customer_gstin.trim().toUpperCase()
+      : (typeof prevTaxInfo.gstin === 'string' && prevTaxInfo.gstin.trim() ? prevTaxInfo.gstin.trim().toUpperCase() : null);
+    const prevTaxId = typeof prevTaxInfo.taxId === 'string' && prevTaxInfo.taxId.trim() ? prevTaxInfo.taxId.trim() : null;
+    const wasBusiness = prevTaxInfo.accountType === 'business' || Boolean(prevGstin) || Boolean(prevTaxId);
+
+    const requestedAccountType: 'individual' | 'business' | undefined = input.accountType;
+    const effectiveAccountType: 'individual' | 'business' = requestedAccountType === 'business'
+      ? 'business'
+      : requestedAccountType === 'individual'
+        ? 'individual'
+        : (validatedGstin || (prevTaxInfo.accountType === 'business' && (prevGstin || !isIndia)) ? 'business' : 'individual');
+
+    // Non-destructively capture previous business profile before switching to Individual.
+    let savedBizSnapshot: SavedBusinessBillingSnapshot | null = existingSavedBiz;
+    if (!input.clearSavedBusinessDetails && effectiveAccountType === 'individual' && wasBusiness) {
+      savedBizSnapshot = normalizeSavedBiz({
+        legalName: prevTaxInfo.legalName ?? custRow?.billing_legal_name,
+        addressLine1: prevTaxInfo.addressLine1 ?? custRow?.billing_address_line1,
+        addressLine2: prevTaxInfo.addressLine2 ?? custRow?.billing_address_line2,
+        city: prevTaxInfo.city ?? custRow?.billing_city,
+        stateCode: prevTaxInfo.stateCode ?? custRow?.billing_state_code,
+        postalCode: prevTaxInfo.postalCode ?? custRow?.billing_postal_code,
+        country: prevTaxInfo.country ?? custRow?.billing_country,
+        customerGstin: prevGstin,
+        taxId: prevTaxId ?? prevGstin
+      }) ?? existingSavedBiz;
+    }
+
+    const switchingBackToBusiness =
+      effectiveAccountType === 'business' &&
+      prevTaxInfo.accountType === 'individual' &&
+      savedBizSnapshot !== null &&
+      !input.clearSavedBusinessDetails;
+
+    const legalName = input.legalName !== undefined
+      ? cleanOpt(input.legalName, 255)
+      : (switchingBackToBusiness && savedBizSnapshot?.legalName
+          ? savedBizSnapshot.legalName
+          : (custRow?.billing_legal_name ?? custRow?.name ?? null));
+    const addressLine1 = input.addressLine1 !== undefined
+      ? cleanOpt(input.addressLine1, 255)
+      : (switchingBackToBusiness && savedBizSnapshot?.addressLine1
+          ? savedBizSnapshot.addressLine1
+          : (custRow?.billing_address_line1 ?? null));
+    const addressLine2 = input.addressLine2 !== undefined
+      ? cleanOpt(input.addressLine2, 255)
+      : (switchingBackToBusiness && savedBizSnapshot?.addressLine2
+          ? savedBizSnapshot.addressLine2
+          : (custRow?.billing_address_line2 ?? null));
+    const city = input.city !== undefined
+      ? cleanOpt(input.city, 120)
+      : (switchingBackToBusiness && savedBizSnapshot?.city
+          ? savedBizSnapshot.city
+          : (custRow?.billing_city ?? null));
+    const postalCode = input.postalCode !== undefined
+      ? cleanOpt(input.postalCode, 16)
+      : (switchingBackToBusiness && savedBizSnapshot?.postalCode
+          ? savedBizSnapshot.postalCode
+          : (custRow?.billing_postal_code ?? null));
+
+    let effectiveGstin: string | null = null;
+    let effectiveGstinValidatedAt: number | null = null;
+    let effectiveTaxId: string | null = null;
+
+    if (effectiveAccountType === 'business') {
+      effectiveGstin = validatedGstin;
+      effectiveGstinValidatedAt = gstinValidatedAt;
+      if (input.customerGstin === undefined) {
+        const candidateGstin = prevGstin || (switchingBackToBusiness ? savedBizSnapshot?.customerGstin || null : null);
+        if (isIndia && candidateGstin && resolvedStateCode && candidateGstin.slice(0, 2) !== resolvedStateCode) {
+          throw new Error(
+            `VALIDATION_ERROR: Saved B2B GSTIN prefix '${candidateGstin.slice(0, 2)}' does not match updated billing state '${resolvedStateCode}'. Clear or update GSTIN to switch states.`
+          );
+        }
+        effectiveGstin = candidateGstin;
+        effectiveGstinValidatedAt = candidateGstin ? (Number(custRow?.gstin_validated_at || 0) || now) : null;
+      }
+
+      effectiveTaxId = input.taxId !== undefined
+        ? (rawTaxId ? rawTaxId.slice(0, 64) : null)
+        : (prevTaxId || (switchingBackToBusiness ? savedBizSnapshot?.taxId || null : null) || effectiveGstin || null);
+
+      if (!input.clearSavedBusinessDetails) {
+        savedBizSnapshot = normalizeSavedBiz({
+          legalName,
+          addressLine1,
+          addressLine2,
+          city,
+          stateCode: resolvedStateCode,
+          postalCode,
+          country: cleanCountry,
+          customerGstin: effectiveGstin,
+          taxId: effectiveTaxId
+        });
+      }
+    }
+
+    if (input.clearSavedBusinessDetails) {
+      savedBizSnapshot = null;
+    }
+
+    const nextTaxInfo: Record<string, any> = {
+      ...prevTaxInfo,
+      accountType: effectiveAccountType,
+      legalName,
+      addressLine1,
+      addressLine2,
+      city,
+      stateCode: resolvedStateCode,
+      postalCode,
+      country: cleanCountry,
+      gstin: effectiveGstin,
+      taxId: effectiveTaxId
+    };
+    if (savedBizSnapshot) {
+      nextTaxInfo.savedBusiness = savedBizSnapshot;
+    } else {
+      delete nextTaxInfo.savedBusiness;
+    }
+
+    await executor('billing_customers').where({ id: custRow.id }).update({
+      billing_legal_name: legalName,
+      billing_address_line1: addressLine1,
+      billing_address_line2: addressLine2,
+      billing_city: city,
+      billing_state_code: dbStateCodeCol,
+      billing_postal_code: postalCode,
+      billing_country: cleanCountry,
+      customer_gstin: isIndia ? effectiveGstin : (effectiveGstin || null),
+      gstin_validated_at: effectiveGstinValidatedAt,
+      tax_info: JSON.stringify(nextTaxInfo),
+      updated_at: now
+    });
+
+    const jurisdiction = isIndia && resolvedStateCode ? taxDeterminationService.getJurisdiction(resolvedStateCode) : undefined;
+    return {
+      accountType: effectiveAccountType,
+      legalName,
+      addressLine1,
+      addressLine2,
+      city,
+      stateCode: resolvedStateCode,
+      stateName: isIndia ? (jurisdiction?.name || null) : resolvedStateCode,
+      postalCode,
+      country: cleanCountry,
+      customerGstin: effectiveGstin,
+      taxId: effectiveTaxId,
+      gstinValidatedAt: effectiveGstinValidatedAt,
+      isB2b: Boolean(effectiveAccountType === 'business' && (effectiveGstin || !isIndia)),
+      hasSavedBusinessProfile: Boolean(savedBizSnapshot),
+      savedBusinessProfile: savedBizSnapshot
+    };
   }
 }
 

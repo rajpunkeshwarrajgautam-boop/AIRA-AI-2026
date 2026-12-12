@@ -1,0 +1,28 @@
+# ──────────────────────────────────────────────────────────────
+# Certification Runner — Environment Variables (Template)
+# ──────────────────────────────────────────────────────────────
+# Copy this file to .env.local or export the variables directly.
+# All credential fields REQUIRE explicit values — no defaults.
+# Do NOT commit actual credentials.
+# ──────────────────────────────────────────────────────────────
+
+# PostgreSQL host (e.g., 127.0.0.1, localhost, or a Docker container name)
+export CERT_PG_HOST=127.0.0.1
+
+# PostgreSQL port (standard is 5432; adjust if using a mapped port)
+export CERT_PG_PORT=5432
+
+# PostgreSQL username (a role with CREATE/DROP DATABASE privilege)
+export CERT_PG_USER=<your_pg_username>
+
+# PostgreSQL password for the above role
+export CERT_PG_PASS=<your_pg_password>
+
+# Database name prefix — final DB = ${prefix}_cert_${timestamp}
+export CERT_DB_PREFIX=aira_certification
+
+# Set to "true" to run Phase 2A tests after migration
+export CERT_RUN_TESTS=false
+
+# Set to "false" to keep the ephemeral database for inspection
+export CERT_CLEANUP_DB=true

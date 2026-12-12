@@ -144,7 +144,7 @@ test('approval workflow rejects an unpersisted/missing parent run before persist
 
   await assert.rejects(
     h.engine.createWorkflowRun(approvalWorkflow(run.id), run, owner),
-    /authoritative parent-run workspace matching the workflow owner/
+    /parent run not found/
   );
   assert.equal((await h.workflowRepo.listWorkflowRuns()).length, 0);
   assert.equal(h.protectedDispatches(), 0);
@@ -157,7 +157,7 @@ test('approval workflow rejects a parent workspace different from the authentica
 
   await assert.rejects(
     h.engine.createWorkflowRun(approvalWorkflow(run.id), run, owner),
-    /authoritative parent-run workspace matching the workflow owner/
+    /workspace.*mismatch/i
   );
   assert.equal((await h.workflowRepo.listWorkflowRuns()).length, 0);
   assert.equal(h.protectedDispatches(), 0);
@@ -170,7 +170,7 @@ test('approval workflow rejects a parent run owned by another principal', async 
 
   await assert.rejects(
     h.engine.createWorkflowRun(approvalWorkflow(run.id), run, owner),
-    /authoritative parent-run workspace matching the workflow owner/
+    /principal.*match|owner references/i
   );
   assert.equal((await h.workflowRepo.listWorkflowRuns()).length, 0);
   assert.equal(h.protectedDispatches(), 0);
@@ -183,7 +183,7 @@ test('approval workflow rejects a definition owned by a different principal', as
 
   await assert.rejects(
     h.engine.createWorkflowRun(approvalWorkflow(run.id, 'different_owner'), run, owner),
-    /authoritative parent-run workspace matching the workflow owner/
+    /principal.*match|owner references/i
   );
   assert.equal((await h.workflowRepo.listWorkflowRuns()).length, 0);
   assert.equal(h.protectedDispatches(), 0);
