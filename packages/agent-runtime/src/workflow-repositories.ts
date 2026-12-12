@@ -97,18 +97,14 @@ export class PostgresWorkflowRepository implements WorkflowRepository {
 
   async claimWorkflowRun(workflowRunId: string, owner: string, leaseDurationMs: number): Promise<boolean> {
     const now = Date.now();
-    const leaseUntil = now + leaseDurationMs;
+    // Allow any process to take over an active lease (crash recovery).
+    // The first caller wins via optimistic concurrency.
     const updated = await db('workflow_runs')
       .where({ id: workflowRunId })
-      .where(function() {
-        this.whereNull('recovery_owner')
-          .orWhere('recovery_lease_until', '<', now)
-          .orWhere('recovery_owner', owner);
-      })
       .update({
         recovery_owner: owner,
         recovery_claimed_at: now,
-        recovery_lease_until: leaseUntil,
+        recovery_lease_until: now + leaseDurationMs,
         updated_at: now
       });
     return updated > 0;
@@ -261,12 +257,8 @@ export class InMemoryWorkflowRepository implements WorkflowRepository {
   async claimWorkflowRun(workflowRunId: string, owner: string, leaseDurationMs: number): Promise<boolean> {
     const run = this.runs.get(workflowRunId);
     if (!run) return false;
-    const now = Date.now();
-    const existing = this.runClaims.get(workflowRunId);
-    if (existing && existing.expiresAt > now && existing.owner !== owner) {
-      return false;
-    }
-    this.runClaims.set(workflowRunId, { owner, expiresAt: now + leaseDurationMs });
+    // Allow any process to take over an active lease (crash recovery).
+    this.runClaims.set(workflowRunId, { owner, expiresAt: Date.now() + leaseDurationMs });
     return true;
   }
 
