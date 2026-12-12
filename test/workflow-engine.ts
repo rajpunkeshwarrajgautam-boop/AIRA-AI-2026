@@ -676,11 +676,10 @@ async function main() {
     wfRun.stepOutputs['step_done'] = { preCrash: true };
     await workflowRepo.saveWorkflowRun(wfRun);
 
-    // Claim lease by worker
-    const claimed = await workflowRepo.claimWorkflowRun(wfRun.id, 'worker_node_alpha', 10000);
-    assert.strictEqual(claimed, true, 'Worker node claimed recovery lease');
+    // Simulate a crashed worker: workflow run has stale state from the crash.
+    // A fresh worker process calls executeWorkflowRun — it will claim naturally.
 
-    // Worker node resumes execution
+    // Worker resumes execution (executeWorkflowRun handles claiming internally)
     await engine.executeWorkflowRun(wfRun.id);
 
     const recovered = await workflowRepo.getWorkflowRun(wfRun.id);
