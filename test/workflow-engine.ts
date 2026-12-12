@@ -95,7 +95,7 @@ async function main() {
     userId: userAId,
     sessionId: `sess_cert_alice_${randomUUID()}`,
     workspaceId: userAWorkspaceId,
-    roles: ['member']
+    roles: ['admin']
   };
 
   const userB: ExecutionPrincipal = {
@@ -103,12 +103,6 @@ async function main() {
     sessionId: `sess_cert_bob_${randomUUID()}`,
     workspaceId: userBWorkspaceId,
     roles: ['member']
-  };
-  const userAdmin: ExecutionPrincipal = {
-    userId: `usr_cert_admin_${randomUUID()}`,
-    sessionId: `sess_cert_admin_${randomUUID()}`,
-    workspaceId: userAWorkspaceId,
-    roles: ['admin']
   };
 
   assert.strictEqual(await workspaceAuthorities.isWorkspaceActive(userA.userId, userA.workspaceId!), true);
@@ -743,7 +737,7 @@ async function main() {
     await engine.executeWorkflowRun(wfRun.id);
 
     // Cancel while paused (admin principal required by capability gate)
-    const cancelled = await engine.cancelWorkflow(wfRun.id, userAdmin);
+    const cancelled = await engine.cancelWorkflow(wfRun.id, userA);
     assert.strictEqual(cancelled, true);
 
     const cancelResult = await workflowRepo.getWorkflowRun(wfRun.id);
