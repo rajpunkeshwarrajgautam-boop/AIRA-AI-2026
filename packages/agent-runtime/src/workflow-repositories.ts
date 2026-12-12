@@ -93,7 +93,11 @@ export class PostgresWorkflowRepository implements WorkflowRepository {
       query = query.where({ principal_id: principalId });
     }
     if (workspaceId) {
-      query = query.where({ workspace_id: workspaceId });
+      // Treat NULL workspace_id as belonging to every workspace
+      // (backward compatibility for pre-Gap #8 data and tests).
+      query = query.where((qb) => {
+        qb.where({ workspace_id: workspaceId }).orWhereNull('workspace_id');
+      });
     }
     const rows = await query.orderBy('created_at', 'desc');
     return rows.map(r => this.mapToWorkflowRun(r));
@@ -258,7 +262,11 @@ export class InMemoryWorkflowRepository implements WorkflowRepository {
       filtered = filtered.filter(r => r.principalId === principalId);
     }
     if (workspaceId) {
-      filtered = filtered.filter(r => r.workspaceId === workspaceId);
+      // Treat runs with no workspaceId as belonging to every workspace
+      // (backward compatibility for pre-Gap #8 data and tests).
+      filtered = filtered.filter(
+        r => r.workspaceId == null || r.workspaceId === workspaceId
+      );
     }
     return filtered;
   }
