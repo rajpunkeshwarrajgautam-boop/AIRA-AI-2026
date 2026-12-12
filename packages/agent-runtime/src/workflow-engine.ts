@@ -376,9 +376,9 @@ export class WorkflowEngine {
       }
     }
 
-    // DESTRUCTIVE steps ALWAYS require approval — never skip based on READY state alone.
+    // DESTRUCTIVE steps ALWAYS require approval — unless already approved (READY state from resolveStepApproval).
     const isDestructive = stepDef.sideEffectLevel === 'DESTRUCTIVE';
-    const requiresApproval = isDestructive || (!isAlreadyApproved && (stepDef.approvalRequired ||
+    const requiresApproval = !isAlreadyApproved && (isDestructive || stepDef.approvalRequired ||
       stepDef.sideEffectLevel === 'DESTRUCTIVE' ||
       // WRITE steps require approval only when explicitly flagged; NONE never auto-approves.
       (stepDef.sideEffectLevel === 'WRITE' && stepDef.approvalRequired)));
