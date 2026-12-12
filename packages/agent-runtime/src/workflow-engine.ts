@@ -322,9 +322,9 @@ export class WorkflowEngine {
       if (nowAllTerminal) {
         const hasFailures = definition.steps.some(step => currentRun.stepStates[step.stepId] === 'FAILED');
         if (hasFailures) {
-          await this.failWorkflow(workflowRun, 'One or more workflow steps failed.');
+          await this.failWorkflow(currentRun, 'One or more workflow steps failed.');
         } else {
-          await this.completeWorkflow(workflowRun, definition);
+          await this.completeWorkflow(currentRun, definition);
         }
         break;
       }
