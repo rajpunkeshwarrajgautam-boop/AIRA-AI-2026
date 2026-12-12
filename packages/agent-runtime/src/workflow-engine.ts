@@ -309,18 +309,18 @@ export class WorkflowEngine {
       await Promise.all(stepPromises);
 
       // Reload workflow run state to reflect step completions
-      workflowRun = (await this.workflowRepo.getWorkflowRun(workflowRunId))!;
-      if (workflowRun.state === 'WAITING_FOR_APPROVAL') {
+      const currentRun = (await this.workflowRepo.getWorkflowRun(workflowRunId))!;
+      if (currentRun.state === 'WAITING_FOR_APPROVAL') {
         break; // Pause execution loop until user approves
       }
 
       // Check if all steps are now terminal — avoid false deadlock below.
       const nowAllTerminal = definition.steps.every(step => {
-        const s = workflowRun.stepStates[step.stepId];
+        const s = currentRun.stepStates[step.stepId];
         return s === 'COMPLETED' || s === 'SKIPPED' || s === 'FAILED';
       });
       if (nowAllTerminal) {
-        const hasFailures = definition.steps.some(step => workflowRun.stepStates[step.stepId] === 'FAILED');
+        const hasFailures = definition.steps.some(step => currentRun.stepStates[step.stepId] === 'FAILED');
         if (hasFailures) {
           await this.failWorkflow(workflowRun, 'One or more workflow steps failed.');
         } else {
