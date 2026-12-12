@@ -3800,9 +3800,10 @@ app.post('/api/automations/cron/execute', handleCronCycleExecution);
 
 app.get('/api/workflows/runs', async (req: Request, res: Response) => {
   try {
+    if (!req.principal) return res.status(401).json({ error: 'Unauthorized' });
     const wfRepo = agentRuntime.getWorkflowRepository();
     const runs = await wfRepo.listWorkflowRuns(
-      req.principal!.userId,
+      req.principal.userId,
       req.principal.workspaceId
     );
     res.json(runs);
