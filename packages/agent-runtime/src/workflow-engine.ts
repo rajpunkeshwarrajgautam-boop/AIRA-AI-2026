@@ -718,6 +718,16 @@ Current UTC time: ${now.toISOString()}`;
       throw new Error(`Unauthorized: Principal "${principal.userId}" does not match workflow owner.`);
     }
 
+    // Capability gate: cancel requires at least 'workspace:admin' role or 'workflow:cancel' scope.
+    const hasCancelCapability =
+      (principal.roles && principal.roles.some(r => ['admin', 'owner', 'workspace_admin'].includes(r))) ||
+      (principal.scopes && principal.scopes.includes('workflow:cancel'));
+    if (!hasCancelCapability) {
+      throw new Error(
+        `Forbidden: Principal "${principal.userId}" lacks capability to cancel workflows. Requires admin/owner role or workflow:cancel scope.`
+      );
+    }
+
     if (['COMPLETED', 'FAILED', 'CANCELLED'].includes(workflowRun.state)) {
       return false;
     }
