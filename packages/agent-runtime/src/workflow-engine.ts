@@ -815,7 +815,6 @@ Current UTC time: ${now.toISOString()}`;
     if (principal.workspaceId && parentRun.workspaceId !== principal.workspaceId) {
       throw new Error('Workspace mismatch: cancellation principal must belong to the workflow workspace.');
     }
-    }
 
     if (['COMPLETED', 'FAILED', 'CANCELLED'].includes(workflowRun.state)) {
       return false;
