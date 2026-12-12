@@ -357,9 +357,9 @@ export class WorkflowEngine {
     let workflowRun = (await this.workflowRepo.getWorkflowRun(workflowRunId))!;
     const runId = workflowRun.runId;
 
-    // 1. Idempotency Check — scoped to this workflow run only.
+    // 1. Idempotency Check — global deduplication across all runs sharing the same key.
     if (stepDef.idempotencyKey) {
-      const existing = await this.workflowRepo.getStepByIdempotencyKey(stepDef.idempotencyKey, workflowRunId);
+      const existing = await this.workflowRepo.getStepByIdempotencyKey(stepDef.idempotencyKey);
       if (existing && existing.state === 'COMPLETED') {
         await this.withRunLock(workflowRunId, async () => {
           const fresh = (await this.workflowRepo.getWorkflowRun(workflowRunId))!;
