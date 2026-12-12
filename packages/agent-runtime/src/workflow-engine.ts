@@ -313,6 +313,21 @@ export class WorkflowEngine {
       if (workflowRun.state === 'WAITING_FOR_APPROVAL') {
         break; // Pause execution loop until user approves
       }
+
+      // Check if all steps are now terminal — avoid false deadlock below.
+      const nowAllTerminal = definition.steps.every(step => {
+        const s = workflowRun.stepStates[step.stepId];
+        return s === 'COMPLETED' || s === 'SKIPPED' || s === 'FAILED';
+      });
+      if (nowAllTerminal) {
+        const hasFailures = definition.steps.some(step => workflowRun.stepStates[step.stepId] === 'FAILED');
+        if (hasFailures) {
+          await this.failWorkflow(workflowRun, 'One or more workflow steps failed.');
+        } else {
+          await this.completeWorkflow(workflowRun, definition);
+        }
+        break;
+      }
     }
   }
 
