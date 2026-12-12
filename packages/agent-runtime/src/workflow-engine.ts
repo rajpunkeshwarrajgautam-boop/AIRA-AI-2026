@@ -117,6 +117,7 @@ export class WorkflowEngine {
       runId: run.id,
       principalId: principal.userId,
       sessionId: principal.sessionId,
+      workspaceId: run.workspaceId ?? principal.workspaceId,
       state: 'CREATED',
       stepStates: initialStepStates,
       stepOutputs: {},

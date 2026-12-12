@@ -13,7 +13,7 @@ export interface WorkflowRepository {
   saveWorkflowRun(run: WorkflowRun): Promise<void>;
   getWorkflowRun(id: string): Promise<WorkflowRun | undefined>;
   getWorkflowRunByRunId(runId: string): Promise<WorkflowRun | undefined>;
-  listWorkflowRuns(principalId?: string): Promise<WorkflowRun[]>;
+  listWorkflowRuns(principalId?: string, workspaceId?: string): Promise<WorkflowRun[]>;
   claimWorkflowRun(workflowRunId: string, owner: string, leaseDurationMs: number): Promise<boolean>;
 
   saveWorkflowStep(step: WorkflowStepExecution): Promise<void>;
@@ -61,6 +61,7 @@ export class PostgresWorkflowRepository implements WorkflowRepository {
       run_id: run.runId,
       principal_id: run.principalId,
       session_id: run.sessionId,
+      workspace_id: run.workspaceId || null,
       state: run.state,
       step_states: JSON.stringify(run.stepStates),
       step_outputs: JSON.stringify(run.stepOutputs),
@@ -86,10 +87,13 @@ export class PostgresWorkflowRepository implements WorkflowRepository {
     return this.mapToWorkflowRun(row);
   }
 
-  async listWorkflowRuns(principalId?: string): Promise<WorkflowRun[]> {
+  async listWorkflowRuns(principalId?: string, workspaceId?: string): Promise<WorkflowRun[]> {
     let query = db('workflow_runs').select('*');
     if (principalId) {
       query = query.where({ principal_id: principalId });
+    }
+    if (workspaceId) {
+      query = query.where({ workspace_id: workspaceId });
     }
     const rows = await query.orderBy('created_at', 'desc');
     return rows.map(r => this.mapToWorkflowRun(r));
@@ -170,6 +174,7 @@ export class PostgresWorkflowRepository implements WorkflowRepository {
       runId: row.run_id,
       principalId: row.principal_id,
       sessionId: row.session_id,
+      workspaceId: row.workspace_id || undefined,
       state: row.state,
       stepStates: typeof row.step_states === 'string' ? JSON.parse(row.step_states) : (row.step_states || {}),
       stepOutputs: typeof row.step_outputs === 'string' ? JSON.parse(row.step_outputs) : (row.step_outputs || {}),
@@ -246,12 +251,16 @@ export class InMemoryWorkflowRepository implements WorkflowRepository {
     return this.getWorkflowRun(id);
   }
 
-  async listWorkflowRuns(principalId?: string): Promise<WorkflowRun[]> {
+  async listWorkflowRuns(principalId?: string, workspaceId?: string): Promise<WorkflowRun[]> {
     const all = Array.from(this.runs.values());
+    let filtered = all;
     if (principalId) {
-      return all.filter(r => r.principalId === principalId);
+      filtered = filtered.filter(r => r.principalId === principalId);
     }
-    return all;
+    if (workspaceId) {
+      filtered = filtered.filter(r => r.workspaceId === workspaceId);
+    }
+    return filtered;
   }
 
   async claimWorkflowRun(workflowRunId: string, owner: string, leaseDurationMs: number): Promise<boolean> {
