@@ -1,6 +1,5 @@
 /**
  * AIRA AI 2026 — First-Party Backend-for-Frontend (BFF) Session Security Gateway
- * 
  * Implements production-grade first-party session management for Neon Managed Better Auth:
  * - Issues opaque 256-bit signed HttpOnly cookies (__Host-aira_auth_session / aira_auth_session).
  * - Backed by server-side session store (BffSessionStore); zero bearer credentials in cookies.
@@ -647,6 +646,9 @@ export function verifyCsrfAndOrigin(req: Request, session?: BffServerSession | n
   if (origin) {
     // Never let client-controlled forwarding headers widen the trusted-origin allowlist.
     if (!isAllowedOrigin(origin)) return false;
+  } else if (session) {
+    // Authenticated state-changing browser mutations must always provide an explicit origin or referer
+    return false;
   } else if (secFetchSite !== 'same-origin' && secFetchSite !== 'same-site' && !hasAntiCsrfHeader) {
     // Some legitimate browser paths omit both Origin and Fetch Metadata. A non-simple
     // custom header is permitted only after the unconditional cross-site rejection above;
@@ -1031,7 +1033,6 @@ export async function handleBffSignUp(req: Request, res: Response): Promise<void
 
 /**
  * BFF Endpoint: POST /api/auth/oauth-exchange
- * 
  * Bridges an upstream Neon Auth OAuth session (e.g. from Google OAuth) into a first-party
  * signed HttpOnly BFF session cookie (__Host-aira_auth_session / aira_auth_session).
  * 
@@ -1143,7 +1144,6 @@ function sanitizeUpstreamCookie(cookieStr: string, isProduction: boolean): strin
 
 /**
  * BFF endpoints: /api/auth/oauth/{google|github}/start
- * 
  * Initiates allowlisted Google or GitHub OAuth with Neon Auth from the backend:
  * - Generates an opaque random 192-bit flowId.
  * - Sets a signed HttpOnly first-party state cookie (__Host-aira_oauth_flow / aira_oauth_flow).

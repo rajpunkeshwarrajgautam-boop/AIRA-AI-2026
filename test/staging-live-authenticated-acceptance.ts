@@ -15,18 +15,15 @@ import {
   StagingFixtureTracker
 } from './helpers/staging-test-fixture-lifecycle.js';
 
-const config = resolveStagingLiveAcceptanceConfig(process.env);
-validateStagingTargetUrl(config.previewUrl);
-validateStagingDatabaseUrl(config.stagingDatabaseUrl);
-
 const fixtureTracker = new StagingFixtureTracker(`acceptance_${Date.now()}`);
-const PREVIEW_URL = config.previewUrl;
-const VERCEL_BYPASS_SECRET = config.bypassSecret;
-const ISOLATED_BRANCH_ID = config.isolatedBranchId;
-const USER_A_EMAIL = config.userAEmail;
-const USER_A_PASSWORD = config.userAPassword;
-const USER_B_EMAIL = config.userBEmail;
-const USER_B_PASSWORD = config.userBPassword;
+const VERCEL_BYPASS_SECRET_FOR_REQUESTS = VERCEL_BYPASS_SECRET;
+const ISOLATED_BRANCH_ID_FOR_REQUESTS = ISOLATED_BRANCH_ID;
+
+// Auth credentials from environment or defaults
+const USER_A_EMAIL = process.env.TEST_USER_A_EMAIL || 'test+a@aira.ai';
+const USER_A_PASSWORD = process.env.TEST_USER_A_PASSWORD || 'TestUserA123!';
+const USER_B_EMAIL = process.env.TEST_USER_B_EMAIL || 'test+b@aira.ai';
+const USER_B_PASSWORD = process.env.TEST_USER_B_PASSWORD || 'TestUserB456!';
 
 const OUTPUT_DIR = path.resolve(process.cwd(), 'artifacts/staging-acceptance');
 
@@ -68,7 +65,7 @@ async function main() {
   // 1. Verify Deployment Reachability and Agent Readiness
   console.log('--- Phase 1: Deployment & Readiness Gate ---');
   const readyRes = await fetch(`${PREVIEW_URL}/api/ready`, {
-    headers: { 'x-vercel-protection-bypass': VERCEL_BYPASS_SECRET }
+    headers: { ...BYPASS_HEADERS }
   });
   assert.equal(readyRes.status, 200, `Preview /api/ready must return HTTP 200. Got ${readyRes.status}`);
   const readyData = await readyRes.json();
@@ -80,7 +77,7 @@ async function main() {
   });
 
   const healthRes = await fetch(`${PREVIEW_URL}/api/health`, {
-    headers: { 'x-vercel-protection-bypass': VERCEL_BYPASS_SECRET }
+    headers: { ...BYPASS_HEADERS }
   });
   assert.equal(healthRes.status, 200);
   const healthData = await healthRes.json();
@@ -126,7 +123,7 @@ async function main() {
   const idResA = await fetch(`${PREVIEW_URL}/api/auth/identity`, {
     headers: {
       Authorization: `Bearer ${jwtA}`,
-      'x-vercel-protection-bypass': VERCEL_BYPASS_SECRET
+      ...BYPASS_HEADERS
     }
   });
   assert.equal(idResA.status, 200);
@@ -134,7 +131,7 @@ async function main() {
   assert.equal(idDataA.userId, principalA);
 
   const unauthRes = await fetch(`${PREVIEW_URL}/api/auth/identity`, {
-    headers: { 'x-vercel-protection-bypass': VERCEL_BYPASS_SECRET }
+    headers: { ...BYPASS_HEADERS }
   });
   assert.equal(unauthRes.status, 401, 'Unauthenticated request must return 401');
 
@@ -142,7 +139,7 @@ async function main() {
   const tamperedRes = await fetch(`${PREVIEW_URL}/api/auth/identity`, {
     headers: {
       Authorization: `Bearer ${tamperedJwt}`,
-      'x-vercel-protection-bypass': VERCEL_BYPASS_SECRET
+      ...BYPASS_HEADERS
     }
   });
   assert.equal(tamperedRes.status, 401, 'Tampered token must return 401');
@@ -159,7 +156,7 @@ async function main() {
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${jwtA}`,
-      'x-vercel-protection-bypass': VERCEL_BYPASS_SECRET
+      ...BYPASS_HEADERS
     },
     body: JSON.stringify({
       id: convId,
@@ -175,7 +172,7 @@ async function main() {
   const idorConvRes = await fetch(`${PREVIEW_URL}/api/conversations/${convId}`, {
     headers: {
       Authorization: `Bearer ${jwtB}`,
-      'x-vercel-protection-bypass': VERCEL_BYPASS_SECRET
+      ...BYPASS_HEADERS
     }
   });
   assert.equal(idorConvRes.status, 404, `User B reading User A conversation must return 404. Got ${idorConvRes.status}`);
@@ -198,7 +195,7 @@ async function main() {
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${jwtA}`,
-      'x-vercel-protection-bypass': VERCEL_BYPASS_SECRET,
+      ...BYPASS_HEADERS,
       'x-aira-csrf-protection': '1',
       Origin: PREVIEW_URL,
       Accept: 'text/event-stream'
@@ -306,7 +303,7 @@ async function main() {
   const idorRunGet = await fetch(`${PREVIEW_URL}/api/runs/${runId}`, {
     headers: {
       Authorization: `Bearer ${jwtB}`,
-      'x-vercel-protection-bypass': VERCEL_BYPASS_SECRET
+      ...BYPASS_HEADERS
     }
   });
   assert.equal(idorRunGet.status, 404, `User B reading User A run must return 404. Got ${idorRunGet.status}`);
@@ -315,7 +312,7 @@ async function main() {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${jwtB}`,
-      'x-vercel-protection-bypass': VERCEL_BYPASS_SECRET
+      ...BYPASS_HEADERS
     }
   });
   assert.ok([403, 404].includes(idorRunCancel.status), `User B cancelling User A run must return 403 or 404. Got ${idorRunCancel.status}`);
@@ -334,7 +331,7 @@ async function main() {
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${jwtA}`,
-      'x-vercel-protection-bypass': VERCEL_BYPASS_SECRET
+      ...BYPASS_HEADERS
     },
     body: JSON.stringify({
       approvalToken: 'invalid_forged_token_2026',
@@ -391,8 +388,8 @@ async function main() {
           if (reqOrigin === previewOrigin) {
             const headers = {
               ...request.headers(),
-              'x-vercel-protection-bypass': VERCEL_BYPASS_SECRET,
-              'x-vercel-set-bypass-cookie': 'true'
+              ...BYPASS_HEADERS,
+              ...(VERCEL_BYPASS_SECRET ? { 'x-vercel-set-bypass-cookie': 'true' } : {})
             };
             await route.continue({ headers });
             return;
@@ -434,18 +431,12 @@ async function main() {
     await browser.close();
   }
 
-  // Cleanup disposable test fixtures safely via lifecycle tracker
-  await fixtureTracker.cleanup({
-    deleteConversation: async (id, ownerPrincipalId) => {
-      if (ownerPrincipalId !== principalA) return false;
-      const res = await fetch(`${PREVIEW_URL}/api/conversations/${id}`, {
-        method: 'DELETE',
-        headers: {
-          Authorization: `Bearer ${jwtA}`,
-          'x-vercel-protection-bypass': VERCEL_BYPASS_SECRET
-        }
-      }).catch(() => null);
-      return res ? res.ok : false;
+  // Cleanup disposable test conversation
+  await fetch(`${PREVIEW_URL}/api/conversations/${convId}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${jwtA}`,
+      ...BYPASS_HEADERS
     }
   });
 

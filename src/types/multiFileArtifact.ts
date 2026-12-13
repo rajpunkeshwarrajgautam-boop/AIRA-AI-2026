@@ -9,10 +9,10 @@
  */
 
 export type ArtifactFileKind = 
-  | 'html' 
-  | 'css' 
-  | 'javascript' 
-  | 'typescript' 
+  | 'html'
+  | 'css'
+  | 'javascript'
+  | 'typescript'
   | 'json' 
   | 'markdown' 
   | 'svg' 
@@ -95,4 +95,6 @@ export interface WorkspaceSyncResult {
   targetWorkspaceId: string;
   timestamp: number;
   error?: string;
+  durable: boolean;
+  persistenceTier: 'durable' | 'memory-only';
 }
