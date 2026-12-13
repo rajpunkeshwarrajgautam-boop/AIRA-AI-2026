@@ -120,10 +120,11 @@ export interface TombstoneRecord {
 }
 
 const inMemoryConversations = new Map<string, Conversation[]>();
-let inMemoryProjects: Project[] | null = null;
+const inMemoryProjects = new Map<string, Project[]>();
 let inMemorySettings: AppSettings | null = null;
 const inMemoryAccountSettings = new Map<string, ScopedAccountSettingsRecord>();
 const inMemoryTombstones = new Map<string, TombstoneRecord>();
+let inMemoryDevicePreferences: DevicePreferences | null = null;
 
 function getTombstoneKey(id: string, entityType: 'conversation' | 'project'): string {
   return `${entityType}:${id}`;
@@ -555,9 +556,10 @@ export function deleteProjectRecord(id: string): void {
   const now = Date.now();
   recordEntityDeletion(id, 'project', now);
 
-  const currentProjects = inMemoryProjects || [];
+  const guestKey = STORAGE_KEYS.PROJECTS;
+  const currentProjects = inMemoryProjects.get(guestKey) || [];
   const updated = currentProjects.filter(p => p.id !== id);
-  inMemoryProjects = updated;
+  inMemoryProjects.set(guestKey, updated);
 
   if (typeof localStorage !== 'undefined') {
     try {
@@ -566,7 +568,7 @@ export function deleteProjectRecord(id: string): void {
   }
 
   if (isIndexedDbSupported()) {
-    void idbSet(STORES.PROJECTS, 'projects', updated).catch(() => {});
+    void idbSet(STORES.PROJECTS, guestKey, updated).catch(() => {});
   }
 }
 
@@ -637,7 +639,7 @@ export async function migrateLocalStorageToIndexedDb(): Promise<{ migrated: bool
           await idbSet(STORES.PROJECTS, 'projects', reconciledProjects);
           const verifiedProjects = await idbGet<Project[]>(STORES.PROJECTS, 'projects');
           if (Array.isArray(verifiedProjects) && verifiedProjects.length === reconciledProjects.length) {
-            inMemoryProjects = verifiedProjects;
+            inMemoryProjects.set(STORAGE_KEYS.PROJECTS, verifiedProjects);
             migratedAny = true;
             freedKeys++;
           }
@@ -667,51 +669,6 @@ export async function migrateLocalStorageToIndexedDb(): Promise<{ migrated: bool
 export interface StorageHydrationResult {
   conversations: Conversation[] | null;
   projects: Project[] | null;
-}
-
-/**
- * Hydrates projects from IndexedDB asynchronously into in-memory cache and LocalStorage mirror,
- * running deterministic reconciliation to protect against stale overwrite.
- */
-export async function hydrateProjectsFromIndexedDb(): Promise<Project[] | null> {
-  if (isIndexedDbSupported()) {
-    try {
-      await hydrateTombstonesFromIndexedDb();
-      const idbProjects = await idbGet<Project[]>(STORES.PROJECTS, 'projects');
-      let localProjects: Project[] = [];
-      if (typeof localStorage !== 'undefined') {
-        const raw = localStorage.getItem(STORAGE_KEYS.PROJECTS);
-        if (raw) {
-          try {
-            const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed)) localProjects = parsed;
-          } catch {}
-        }
-      }
-      if (localProjects.length === 0) {
-        localProjects = inMemoryProjects || [];
-      }
-
-      const hasIdb = Array.isArray(idbProjects);
-      const hasLocal = typeof localStorage !== 'undefined' && localStorage.getItem(STORAGE_KEYS.PROJECTS) !== null;
-      if (hasIdb || hasLocal || localProjects.length > 0) {
-        const reconciled = reconcileProjects(localProjects, idbProjects || []);
-        inMemoryProjects = reconciled;
-        await idbSet(STORES.PROJECTS, 'projects', reconciled);
-        if (typeof localStorage !== 'undefined') {
-          try {
-            localStorage.setItem(STORAGE_KEYS.PROJECTS, JSON.stringify(reconciled));
-          } catch {
-            // Non-blocking
-          }
-        }
-        return reconciled;
-      }
-    } catch {
-      // Non-blocking fallback
-    }
-  }
-  return inMemoryProjects;
 }
 
 /**
@@ -779,14 +736,14 @@ export async function hydrateStorageFromIndexedDb(userId?: string): Promise<Stor
         }
       }
       if (localProjects.length === 0) {
-        localProjects = inMemoryProjects || [];
+        localProjects = inMemoryProjects.get(STORAGE_KEYS.PROJECTS) || [];
       }
 
       const hasIdbProjects = Array.isArray(idbProjects);
       const hasLocalProjects = typeof localStorage !== 'undefined' && localStorage.getItem(STORAGE_KEYS.PROJECTS) !== null;
       if (hasIdbProjects || hasLocalProjects || localProjects.length > 0) {
         reconciledProjects = reconcileProjects(localProjects, idbProjects || []);
-        inMemoryProjects = reconciledProjects;
+        inMemoryProjects.set(STORAGE_KEYS.PROJECTS, reconciledProjects);
 
         await idbSet(STORES.PROJECTS, 'projects', reconciledProjects);
 
@@ -808,7 +765,7 @@ export async function hydrateStorageFromIndexedDb(userId?: string): Promise<Stor
 
   return {
     conversations: reconciledConvs || inMemoryConversations.get(key) || null,
-    projects: reconciledProjects || inMemoryProjects || null,
+    projects: reconciledProjects || inMemoryProjects.get(STORAGE_KEYS.PROJECTS) || null,
   };
 }
 
@@ -820,20 +777,24 @@ export async function hydrateProjectsFromIndexedDb(userId?: string): Promise<Pro
 
   if (isIndexedDbSupported()) {
     try {
-      const idbData = await idbGet<Project[]>(STORES.PROJECTS, key);
+      let idbData = await idbGet<Project[]>(STORES.PROJECTS, key);
+      // Filter tombstoned projects to prevent resurrection from stale mirrors
       if (Array.isArray(idbData) && idbData.length > 0) {
-        inMemoryProjects.set(key, idbData);
-        return idbData;
+        const filtered = idbData.filter(p => !isEntityDeleted(p.id, 'project', p.updatedAt));
+        inMemoryProjects.set(key, filtered);
+        return filtered;
       }
     } catch {
       // Continue to fallback
     }
     if (!userId) {
       try {
-        const legacyData = await idbGet<Project[]>(STORES.PROJECTS, 'projects');
+        let legacyData = await idbGet<Project[]>(STORES.PROJECTS, 'projects');
+        // Filter tombstoned projects from legacy key too
         if (Array.isArray(legacyData) && legacyData.length > 0) {
-          inMemoryProjects.set(key, legacyData);
-          return legacyData;
+          const filtered = legacyData.filter(p => !isEntityDeleted(p.id, 'project', p.updatedAt));
+          inMemoryProjects.set(key, filtered);
+          return filtered;
         }
       } catch {
         // Non-blocking
@@ -981,20 +942,20 @@ export function setSessionActiveChatId(id: string | null): void {
   }
 }
 
-export function loadProjects(): Project[] {
-  if (inMemoryProjects && inMemoryProjects.length > 0) return inMemoryProjects;
+export function loadProjects(userId?: string): Project[] {
+  const key = getProjectsStorageKey(userId);
+  if (inMemoryProjects.has(key)) return inMemoryProjects.get(key)!;
 
-  let projectsList: Project[] = [];
   try {
     if (typeof localStorage !== 'undefined') {
       const raw = localStorage.getItem(STORAGE_KEYS.PROJECTS);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          inMemoryProjects = parsed;
+          inMemoryProjects.set(key, parsed);
           // Trigger safe background reconciliation instead of blind idbSet!
           if (isIndexedDbSupported()) {
-            void hydrateProjectsFromIndexedDb();
+            void hydrateProjectsFromIndexedDb(userId);
           }
           return parsed;
         }
@@ -1006,11 +967,11 @@ export function loadProjects(): Project[] {
 
   // Trigger background hydration from IndexedDB if in-memory is empty
   if (isIndexedDbSupported()) {
-    void hydrateProjectsFromIndexedDb();
+    void hydrateProjectsFromIndexedDb(userId);
   }
 
-  inMemoryProjects = inMemoryProjects || [];
-  return inMemoryProjects;
+  const current = inMemoryProjects.get(key) || [];
+  return current;
 }
 
 export function saveProjects(projects: Project[], userId?: string): void {
@@ -1259,7 +1220,14 @@ function doesArchiveMatchOwner(archive: QuarantinedLegacySettingsArchive, owner:
 function tryClaimQuarantinedArchive(owner: NormalizedSettingsOwner): ScopedAccountSettingsRecord | null {
   if (typeof localStorage === 'undefined') return null;
   const scopedKey = getAccountSettingsStorageKey(owner.userId);
-  if (localStorage.getItem(scopedKey)) {
+  let hasScoped = false;
+  try {
+    hasScoped = !!localStorage.getItem(scopedKey);
+  } catch {
+    // Storage unavailable during failure injection — skip claim
+    return null;
+  }
+  if (hasScoped) {
     return null;
   }
   try {
@@ -1466,21 +1434,20 @@ export async function hydrateSettingsFromIndexedDb(identity?: SettingsOwnerIdent
 
   if (!accountData) {
     try {
-      localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+      localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(accountData));
     } catch (e: unknown) {
       // QuotaExceededError on aira_settings_v1:
       // Clear verified storage blobs and retry once
       evictVerifiedLocalStorageBlobsSync();
       try {
-        localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+        localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(accountData));
       } catch {
         // If still blocked, settings remain safe in inMemorySettings and IndexedDB
         storageHealthState.lastQuotaErrorAt = Date.now();
         storageHealthState.status = 'degraded_quota';
       }
-    } catch {
-      // Non-blocking
     }
+    // Non-blocking — accountData stays null if both paths fail
   }
 
   if (!accountData) return null;
@@ -1589,7 +1556,7 @@ export function exportAllStorageData(identity?: SettingsOwnerIdentity): string {
  */
 export function resetStorageForTesting(): void {
   inMemoryConversations.clear();
-  inMemoryProjects = null;
+  inMemoryProjects.clear();
   inMemorySettings = null;
   verifiedIdbWorkspaceHashes.clear();
   inMemoryTombstones.clear();

@@ -97,6 +97,8 @@ function App() {
   // When an active session exists (in-tab session or ?c= param), restore it on reload.
   // Capture initial ?c= or in-tab active chat ID before async BFF session/server hydration runs.
   const pendingSessionChatIdRef = useRef<string | null>(getSessionActiveChatId());
+  // Cancellation flag for async hydration callbacks
+  const isCancelledRef = useRef(false);
   const [activeChatId, setActiveChatId] = useState<string>(() => {
     const sessionChatId = pendingSessionChatIdRef.current;
     if (sessionChatId) {
@@ -126,7 +128,7 @@ function App() {
       }
     });
     void hydrateProjectsFromIndexedDb(currentUserId || undefined).then(loaded => {
-      if (!isCancelled && projectsOwnerRef.current === (currentUserId || null)) {
+      if (!isCancelledRef.current && projectsOwnerRef.current === (currentUserId || null)) {
         if (loaded && loaded.length > 0) {
           setProjects(prev => (prev.length === 0 ? loaded : prev));
         }
@@ -137,7 +139,7 @@ function App() {
       ? { userId: currentUser.id, email: currentUser.email }
       : (currentUserId ? { userId: currentUserId } : undefined);
     void hydrateSettingsFromIndexedDb(idbIdentity).then(loadedSettings => {
-      if (!isCancelled && loadedSettings && settingsOwnerRef.current === (currentUserId || null)) {
+      if (!isCancelledRef.current && loadedSettings && settingsOwnerRef.current === (currentUserId || null)) {
         setSettings(prev => ({
           ...loadedSettings,
           userName: prev.userName || loadedSettings.userName,
@@ -146,7 +148,7 @@ function App() {
       }
     });
     return () => {
-      isCancelled = true;
+      isCancelledRef.current = true;
     };
   }, [currentUserId]);
 
