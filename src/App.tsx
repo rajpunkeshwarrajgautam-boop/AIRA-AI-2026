@@ -5,7 +5,7 @@ import {
   loadConversations, saveConversations, saveActiveChatId,
   getSessionActiveChatId, setSessionActiveChatId,
   loadProjects, saveProjects, loadSettings, saveSettings, clearAccountSettings, INITIAL_CONVERSATION,
-  hydrateStorageFromIndexedDb, hydrateProjectsFromIndexedDb, hydrateSettingsFromIndexedDb
+  hydrateStorageFromIndexedDb, hydrateProjectsFromIndexedDb, hydrateSettingsFromIndexedDb, deleteConversationRecord, deleteProjectRecord
 } from './utils/storage';
 import { streamAIResponse } from './utils/aiEngine';
 import { appendAgentTimelineEvent } from './utils/agentTimeline';
@@ -97,6 +97,8 @@ function App() {
   // When an active session exists (in-tab session or ?c= param), restore it on reload.
   // Capture initial ?c= or in-tab active chat ID before async BFF session/server hydration runs.
   const pendingSessionChatIdRef = useRef<string | null>(getSessionActiveChatId());
+  // Cancellation flag for async hydration callbacks
+  const isCancelledRef = useRef(false);
   const [activeChatId, setActiveChatId] = useState<string>(() => {
     const sessionChatId = pendingSessionChatIdRef.current;
     if (sessionChatId) {
@@ -109,19 +111,24 @@ function App() {
     return '';
   });
   useEffect(() => {
-    let isCancelled = false;
-    void hydrateStorageFromIndexedDb(currentUserId || undefined).then(loaded => {
-      if (!isCancelled && loaded && loaded.length > 0) {
+    void hydrateStorageFromIndexedDb(currentUserId || undefined).then(({ conversations: loadedConvs, projects: loadedProjs }) => {
+      if (loadedConvs && loadedConvs.length > 0) {
         setConversations(prev => {
           if (prev.length === 1 && prev[0].id === 'welcome-to-aira' && prev[0].messages.length === 0) {
-            return loaded;
+            return loadedConvs;
           }
+          return prev;
+        });
+      }
+      if (loadedProjs && loadedProjs.length > 0) {
+        setProjects(prev => {
+          if (prev.length === 0) return loadedProjs;
           return prev;
         });
       }
     });
     void hydrateProjectsFromIndexedDb(currentUserId || undefined).then(loaded => {
-      if (!isCancelled && projectsOwnerRef.current === (currentUserId || null)) {
+      if (!isCancelledRef.current && projectsOwnerRef.current === (currentUserId || null)) {
         if (loaded && loaded.length > 0) {
           setProjects(prev => (prev.length === 0 ? loaded : prev));
         }
@@ -132,7 +139,7 @@ function App() {
       ? { userId: currentUser.id, email: currentUser.email }
       : (currentUserId ? { userId: currentUserId } : undefined);
     void hydrateSettingsFromIndexedDb(idbIdentity).then(loadedSettings => {
-      if (!isCancelled && loadedSettings && settingsOwnerRef.current === (currentUserId || null)) {
+      if (!isCancelledRef.current && loadedSettings && settingsOwnerRef.current === (currentUserId || null)) {
         setSettings(prev => ({
           ...loadedSettings,
           userName: prev.userName || loadedSettings.userName,
@@ -141,7 +148,7 @@ function App() {
       }
     });
     return () => {
-      isCancelled = true;
+      isCancelledRef.current = true;
     };
   }, [currentUserId]);
 
@@ -916,6 +923,7 @@ useEffect(() => {
 
   const handleDeleteChat = (id: string) => {
     if (!conversations.some(conversation => conversation.id === id)) return;
+    deleteConversationRecord(id, currentUserId || undefined);
     setConversations(prev => {
       const filtered = prev.filter(c => c.id !== id);
       const next = filtered.length ? filtered : [{ ...INITIAL_CONVERSATION, id: 'chat-' + Date.now(), createdAt: Date.now(), updatedAt: Date.now() }];
@@ -929,6 +937,13 @@ useEffect(() => {
     conversationSyncVersionsRef.current.delete(id);
     void deleteConversationFromServer(id);
     showToast('Conversation deleted');
+  };
+
+  const handleDeleteProject = (id: string) => {
+    deleteProjectRecord(id);
+    setProjects(prev => prev.filter(p => p.id !== id));
+    if (activeProjectId === id) setActiveProjectId(undefined);
+    showToast('Project deleted');
   };
 
   const handleRenameChat = (id: string, title: string) => updateConversation(id, c => ({ ...c, title, updatedAt: Date.now() }));
@@ -1044,8 +1059,9 @@ useEffect(() => {
   const handleSwitchToAgentAndReview = useCallback((prompt: string) => {
     setWorkspaceMode('agent');
     setActiveAgentPrompt(prompt);
-    // Normal conversation is primary; workspace remains closed by default
-    showToast('Switched to Agent Mode. Task ready in conversation.');
+    setIsStudioOpen(true);
+    userDismissedStudioRef.current = false;
+    showToast('Switched to Agent Mode. Review task and sandbox authorization in workspace.');
   }, [setWorkspaceMode, showToast]);
 
   const handleConfirmAutomation = useCallback(async (proposal: {
@@ -1083,7 +1099,7 @@ useEffect(() => {
         const scheduleInfo = proposal.humanSchedule ? `\n**Proposed Cadence:** ${proposal.humanSchedule}` : '';
         const tzInfo = proposal.timezone ? `\n**Timezone:** ${proposal.timezone}` : '';
         const triggerDetail = proposal.cronExpression ? ` (\`${proposal.cronExpression}\`)` : (proposal.targetRunAt ? ' (one-time)' : '');
-        
+
         const isActuallyActive = result.enabled === true;
         const statusLabel = isActuallyActive ? 'ACTIVE' : 'INACTIVE (Draft)';
         const headerTitle = isActuallyActive ? '[Automation Confirmed & Activated]' : '[Automation Saved — Inactive Draft]';
@@ -1365,8 +1381,9 @@ useEffect(() => {
 
     // 3. BUILDER APP IN AGENT MODE (Launch builder and open contextual panel)
     if (intent.capability === 'BUILDER_APP' && workspaceMode === 'agent') {
-      // Normal conversation is primary; workspace remains closed by default
       setActiveAgentPrompt(intent.cleanPrompt || rawText);
+      setIsStudioOpen(true);
+      userDismissedStudioRef.current = false;
     }
 
     // 4. AUTOMATION ENGINE CAPABILITY DISPATCH (Requires explicit schedule resolution and user confirmation)
@@ -1778,9 +1795,9 @@ useEffect(() => {
             <div className="aira-header-primary flex min-w-0 items-center gap-1 max-sm:flex-wrap">
             {!sidebarOpen && (
               <>
-                <button 
-                  onClick={() => setSidebarOpen(true)} 
-                  className="min-h-10 min-w-10 flex items-center justify-center p-2 -ml-1 rounded-lg text-claude-muted-light dark:text-claude-muted-dark hover:bg-claude-surface2-light dark:hover:bg-claude-surface2-dark transition-colors touch-manipulation" 
+                <button
+                  onClick={() => setSidebarOpen(true)}
+                  className="min-h-10 min-w-10 flex items-center justify-center p-2 -ml-1 rounded-lg text-claude-muted-light dark:text-claude-muted-dark hover:bg-claude-surface2-light dark:hover:bg-claude-surface2-dark transition-colors touch-manipulation"
                   title="Open sidebar"
                   aria-label="Open sidebar navigation"
                 >
@@ -1884,7 +1901,7 @@ useEffect(() => {
 
         <div ref={chatScrollRef} data-testid="chat-scroll-region" className={`${ADAPTIVE_STUDIO_PREVIEW ? 'aira-adaptive-chat-content ' : ''}flex-1 min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain flex flex-col`}>
           {!activeConversation || activeConversation.messages.length === 0 ? (
-            <GreetingScreen 
+            <GreetingScreen
               userName={settings.userName} 
               workspaceMode={workspaceMode} 
               conversations={conversations}
@@ -2015,6 +2032,15 @@ useEffect(() => {
               executionGraph={activeExecutionGraph}
               onApproveTask={handleTaskApproval}
               workspaceMode={workspaceMode}
+              activeAgentPrompt={activeAgentPrompt}
+              onActivePromptConsumed={() => setActiveAgentPrompt(undefined)}
+              model={settings.activeModel}
+              onPreviewAvailable={() => {
+                showToast('Live sandboxed preview ready in workspace.');
+              }}
+              onExecutionCancelled={() => {
+                showToast('Execution stopped.');
+              }}
             />
           )
         ) : (
@@ -2044,21 +2070,8 @@ useEffect(() => {
             projects={projects}
             activeProjectId={activeProjectId}
             onSelectProject={setActiveProjectId}
-            onSaveProject={project => {
-              setProjects(prev => {
-                const next = [project, ...prev.filter(p => p.id !== project.id)];
-                saveProjects(next, currentUserId || undefined);
-                return next;
-              });
-            }}
-            onDeleteProject={id => {
-              setProjects(prev => {
-                const next = prev.filter(p => p.id !== id);
-                saveProjects(next, currentUserId || undefined);
-                return next;
-              });
-              if (activeProjectId === id) setActiveProjectId(undefined);
-            }}
+            onSaveProject={project => setProjects(prev => [project, ...prev.filter(p => p.id !== project.id)])}
+            onDeleteProject={handleDeleteProject}
           />
         )}
 

@@ -10,9 +10,9 @@ export type ModelId =
   | 'aira-fast'
   | 'aira-pro'
   | 'aira-deep'
-  | 'claude-3-7-sonnet' 
-  | 'claude-3-5-sonnet' 
-  | 'claude-3-5-haiku' 
+  | 'claude-3-7-sonnet'
+  | 'claude-3-5-sonnet'
+  | 'claude-3-5-haiku'
   | 'claude-3-opus'
   | 'meta/llama-3.1-405b-instruct'
   | 'nvidia/nemotron-3-super-120b-a12b'
@@ -161,6 +161,7 @@ export interface Project {
   instructions: string;
   docs: ProjectDoc[];
   createdAt: number;
+  updatedAt?: number;
   knowledgeGraph?: import('../utils/knowledgeGraph').KnowledgeGraph;
 }
 
