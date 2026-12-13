@@ -5,7 +5,7 @@ import {
   loadConversations, saveConversations, saveActiveChatId,
   getSessionActiveChatId, setSessionActiveChatId,
   loadProjects, saveProjects, loadSettings, saveSettings, clearAccountSettings, INITIAL_CONVERSATION,
-  hydrateStorageFromIndexedDb, hydrateProjectsFromIndexedDb, hydrateSettingsFromIndexedDb
+  hydrateStorageFromIndexedDb, hydrateProjectsFromIndexedDb, hydrateSettingsFromIndexedDb, deleteConversationRecord, deleteProjectRecord
 } from './utils/storage';
 import { streamAIResponse } from './utils/aiEngine';
 import { appendAgentTimelineEvent } from './utils/agentTimeline';
@@ -109,13 +109,18 @@ function App() {
     return '';
   });
   useEffect(() => {
-    let isCancelled = false;
-    void hydrateStorageFromIndexedDb(currentUserId || undefined).then(loaded => {
-      if (!isCancelled && loaded && loaded.length > 0) {
+    void hydrateStorageFromIndexedDb(currentUserId || undefined).then(({ conversations: loadedConvs, projects: loadedProjs }) => {
+      if (loadedConvs && loadedConvs.length > 0) {
         setConversations(prev => {
           if (prev.length === 1 && prev[0].id === 'welcome-to-aira' && prev[0].messages.length === 0) {
-            return loaded;
+            return loadedConvs;
           }
+          return prev;
+        });
+      }
+      if (loadedProjs && loadedProjs.length > 0) {
+        setProjects(prev => {
+          if (prev.length === 0) return loadedProjs;
           return prev;
         });
       }
@@ -257,33 +262,6 @@ function App() {
         const validTabs = ['general', 'plan', 'billing', 'subscription', 'usage', 'reasoning', 'memory', 'instructions', 'artifacts', 'data'];
         const targetTab = tabParam && validTabs.includes(tabParam.toLowerCase()) ? tabParam.toLowerCase() : 'general';
         handleOpenSettings(targetTab);
-      }
-
-      const orderIdParam = url.searchParams.get('order_id') || url.searchParams.get('sub_id') || url.searchParams.get('subscription_id') || url.searchParams.get('cf_id') || url.searchParams.get('session_id');
-      if (orderIdParam) {
-        const returnGateway = url.searchParams.get('gateway') || 'cashfree';
-        try {
-          if (typeof sessionStorage !== 'undefined') {
-            sessionStorage.setItem('aira_cashfree_return_sub', JSON.stringify({
-              subId: orderIdParam,
-              gateway: returnGateway,
-              timestamp: Date.now()
-            }));
-          }
-        } catch {}
-        setToastMessage(`Verifying payment & activating subscription (${orderIdParam})...`);
-        url.searchParams.delete('order_id');
-        url.searchParams.delete('sub_id');
-        url.searchParams.delete('subscription_id');
-        url.searchParams.delete('cf_id');
-        url.searchParams.delete('session_id');
-        url.searchParams.delete('gateway');
-        url.searchParams.delete('payment_id');
-        url.searchParams.delete('signature');
-        url.searchParams.delete('razorpay_payment_id');
-        url.searchParams.delete('razorpay_signature');
-        url.searchParams.delete('razorpay_subscription_id');
-        window.history.replaceState({}, document.title, url.pathname + (url.search ? url.search : '') + url.hash);
       }
     } catch {
       // ignore URL parsing errors
@@ -916,6 +894,7 @@ useEffect(() => {
 
   const handleDeleteChat = (id: string) => {
     if (!conversations.some(conversation => conversation.id === id)) return;
+    deleteConversationRecord(id, currentUserId || undefined);
     setConversations(prev => {
       const filtered = prev.filter(c => c.id !== id);
       const next = filtered.length ? filtered : [{ ...INITIAL_CONVERSATION, id: 'chat-' + Date.now(), createdAt: Date.now(), updatedAt: Date.now() }];
@@ -929,6 +908,13 @@ useEffect(() => {
     conversationSyncVersionsRef.current.delete(id);
     void deleteConversationFromServer(id);
     showToast('Conversation deleted');
+  };
+
+  const handleDeleteProject = (id: string) => {
+    deleteProjectRecord(id);
+    setProjects(prev => prev.filter(p => p.id !== id));
+    if (activeProjectId === id) setActiveProjectId(undefined);
+    showToast('Project deleted');
   };
 
   const handleRenameChat = (id: string, title: string) => updateConversation(id, c => ({ ...c, title, updatedAt: Date.now() }));
@@ -1044,8 +1030,9 @@ useEffect(() => {
   const handleSwitchToAgentAndReview = useCallback((prompt: string) => {
     setWorkspaceMode('agent');
     setActiveAgentPrompt(prompt);
-    // Normal conversation is primary; workspace remains closed by default
-    showToast('Switched to Agent Mode. Task ready in conversation.');
+    setIsStudioOpen(true);
+    userDismissedStudioRef.current = false;
+    showToast('Switched to Agent Mode. Review task and sandbox authorization in workspace.');
   }, [setWorkspaceMode, showToast]);
 
   const handleConfirmAutomation = useCallback(async (proposal: {
@@ -1365,8 +1352,9 @@ useEffect(() => {
 
     // 3. BUILDER APP IN AGENT MODE (Launch builder and open contextual panel)
     if (intent.capability === 'BUILDER_APP' && workspaceMode === 'agent') {
-      // Normal conversation is primary; workspace remains closed by default
       setActiveAgentPrompt(intent.cleanPrompt || rawText);
+      setIsStudioOpen(true);
+      userDismissedStudioRef.current = false;
     }
 
     // 4. AUTOMATION ENGINE CAPABILITY DISPATCH (Requires explicit schedule resolution and user confirmation)
@@ -2015,6 +2003,15 @@ useEffect(() => {
               executionGraph={activeExecutionGraph}
               onApproveTask={handleTaskApproval}
               workspaceMode={workspaceMode}
+              activeAgentPrompt={activeAgentPrompt}
+              onActivePromptConsumed={() => setActiveAgentPrompt(undefined)}
+              model={settings.activeModel}
+              onPreviewAvailable={() => {
+                showToast('Live sandboxed preview ready in workspace.');
+              }}
+              onExecutionCancelled={() => {
+                showToast('Execution stopped.');
+              }}
             />
           )
         ) : (
@@ -2044,21 +2041,8 @@ useEffect(() => {
             projects={projects}
             activeProjectId={activeProjectId}
             onSelectProject={setActiveProjectId}
-            onSaveProject={project => {
-              setProjects(prev => {
-                const next = [project, ...prev.filter(p => p.id !== project.id)];
-                saveProjects(next, currentUserId || undefined);
-                return next;
-              });
-            }}
-            onDeleteProject={id => {
-              setProjects(prev => {
-                const next = prev.filter(p => p.id !== id);
-                saveProjects(next, currentUserId || undefined);
-                return next;
-              });
-              if (activeProjectId === id) setActiveProjectId(undefined);
-            }}
+            onSaveProject={project => setProjects(prev => [project, ...prev.filter(p => p.id !== project.id)])}
+            onDeleteProject={handleDeleteProject}
           />
         )}
 
@@ -2072,10 +2056,6 @@ useEffect(() => {
             conversations={conversations}
             projects={projects}
             initialTab={settingsInitialTab}
-            onEntitlementsUpdated={(planId) => {
-              setUserTier(planId);
-              setEntitlementState('verified');
-            }}
             onImportData={data => {
               setConversations(data.conversations);
               setProjects(data.projects);
@@ -2187,10 +2167,6 @@ useEffect(() => {
           isOpen={isPricingOpen}
           onClose={() => setIsPricingOpen(false)}
           currentPlan={userTier}
-          onSubscriptionActivated={(planId) => {
-            setUserTier(planId);
-            setEntitlementState('verified');
-          }}
         />
 
         <VisionStudioModal
