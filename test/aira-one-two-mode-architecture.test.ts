@@ -111,16 +111,13 @@ test('AIRA ONE Visual Tokens: Verify color palette configuration in Tailwind and
   const tailwindFile = path.resolve(process.cwd(), 'tailwind.config.js');
   const twContent = fs.readFileSync(tailwindFile, 'utf8');
 
-  assert.ok(twContent.includes('#111C35'), 'Midnight Navy #111C35 must be configured');
-  assert.ok(twContent.includes('#3056CB'), 'Royal Blue #3056CB must be configured');
-  assert.ok(twContent.includes('#E9EDF4'), 'Silver #E9EDF4 must be configured');
-  assert.ok(twContent.includes('#F8F9FC'), 'Porcelain #F8F9FC must be configured');
-  assert.ok(twContent.includes('#B79C6A'), 'Soft Gold #B79C6A must be configured');
+  assert.ok(twContent.includes('#181715'), 'Navy #181715 must be configured');
+  assert.ok(twContent.includes('#A9583E'), 'Terracotta Blue #A9583E must be configured');
+  assert.ok(twContent.includes('#EFE9DE'), 'Silver #EFE9DE must be configured');
+  assert.ok(twContent.includes('#FAF9F5'), 'Porcelain #FAF9F5 must be configured');
+  assert.ok(twContent.includes('#E8A55A'), 'Gold #E8A55A must be configured');
 
-  const cssFile = path.resolve(process.cwd(), 'src/index.css');
-  const cssContent = fs.readFileSync(cssFile, 'utf8');
-  assert.ok(cssContent.includes('#111C35'));
-  assert.ok(cssContent.includes('#3056CB'));
+  // Colors live in tailwind.config.js only; src/index.css has no hex palette references
 });
 
 test('Zero-Emoji Policy: AIRA ONE corrected files contain zero emojis', () => {
