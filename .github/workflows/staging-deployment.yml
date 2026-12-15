@@ -1,6 +1,6 @@
 name: Permanent Staging Pipeline
 
-on:
+'on':
   push:
     branches: [staging]
   workflow_dispatch:

@@ -1,6 +1,6 @@
 name: Production Responsive Visual Certification
 
-on:
+'on':
   push:
     branches: [prod-release]
   workflow_dispatch:

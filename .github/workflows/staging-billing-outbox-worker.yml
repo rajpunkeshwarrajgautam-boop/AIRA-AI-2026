@@ -1,6 +1,6 @@
 name: Staging Billing Outbox Worker Scheduler
 
-on:
+'on':
   workflow_dispatch:
     inputs:
       batch_size:

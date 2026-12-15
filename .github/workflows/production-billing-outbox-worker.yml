@@ -1,6 +1,6 @@
 name: Production Billing Outbox Worker Scheduler
 
-on:
+'on':
   schedule:
     # Always-on recurring execution every 5 minutes (only activates on prod-release when explicitly enabled)
     - cron: '*/5 * * * *'

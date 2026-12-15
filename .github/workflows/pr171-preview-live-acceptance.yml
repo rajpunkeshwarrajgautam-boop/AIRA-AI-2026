@@ -1,6 +1,6 @@
 name: PR 171 Deployed Preview Acceptance
 
-on:
+'on':
   pull_request:
     branches: [prod-release]
     types: [opened, synchronize, reopened]

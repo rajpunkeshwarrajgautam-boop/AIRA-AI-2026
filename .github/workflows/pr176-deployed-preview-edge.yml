@@ -1,6 +1,6 @@
 name: PR 176 Deployed Preview Edge Acceptance
 
-on:
+'on':
   pull_request:
     branches: [prod-release]
 

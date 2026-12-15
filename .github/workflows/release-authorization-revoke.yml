@@ -1,6 +1,6 @@
 name: Revoke Release Authorization via GitHub App (No Deployment)
 
-on:
+'on':
   workflow_dispatch:
     inputs:
       pr_number:

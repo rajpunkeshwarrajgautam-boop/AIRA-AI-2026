@@ -1,5 +1,5 @@
 name: Workspace V3 certification
-on:
+'on':
   push:
     branches:
       - feat/workspace-v3-staging-20261114

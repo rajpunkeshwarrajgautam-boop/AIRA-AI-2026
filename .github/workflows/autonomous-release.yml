@@ -2,7 +2,7 @@ name: Autonomous Production Release (Conservative)
 
 # Event-driven, with no idle polling. This runs the trusted prod-release copy
 # of the release operator; no PR checkout or untrusted artifact is executed.
-on:
+'on':
   workflow_run:
     workflows: ["CI", "Disposable PostgreSQL Certification"]
     types: [completed]

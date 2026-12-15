@@ -1,7 +1,7 @@
 name: Release Authorization Attestation (No Deployment)
 run-name: "Release Authorization: PR #${{ inputs.pr_number }} [${{ inputs.candidate_sha }}] [${{ inputs.approval_phrase }}]"
 
-on:
+'on':
   workflow_dispatch:
     inputs:
       pr_number:
