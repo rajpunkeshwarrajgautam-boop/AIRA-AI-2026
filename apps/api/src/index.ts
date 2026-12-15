@@ -2304,6 +2304,7 @@ app.post('/api/chat/stream', async (req: Request, res: Response) => {
       // execution must survive transport interruption for authenticated replay.
       if (!runCreatedForRequest && !firstTokenEmitted) {
         await releaseQuotaIfUnused();
+      }
     });
 
     let headersFlushed = false;
