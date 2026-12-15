@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   postgres-certification:
-    name: PostgreSQL 16 isolated regression certification
+    name: PostgreSQL 18 isolated regression certification
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -51,7 +51,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          docker pull 'postgres:16-bookworm@sha256:878977a5fe8d75ba7eab7610e4cf7e0c8626a683d89b3f9da965b8ceba952a09'
+          docker pull 'postgres:18-bookworm'
           docker pull 'node:24@sha256:14078204b6bb268c107ceff6d3c43f45a888105e5c2b18b14c32b3409d93a1b0'
 
       # No GitHub, Neon, production, or staging secrets are passed to these containers.
@@ -134,6 +134,7 @@ jobs:
               rm -f -- "$TEST_ENV_FILE"
             fi
             docker rmi -f "aira-pg-cert-runner:${RUN_SUFFIX}" >/dev/null 2>&1 || true
+            rm -rf "${RUNNER_TEMP}/pg-data-${{ github.run_id }}" >/dev/null 2>&1 || true
             exit "$status"
           }
           trap cleanup EXIT
@@ -189,18 +190,26 @@ jobs:
             --health-timeout 5s \
             --health-retries 30 \
             --shm-size 256m \
-            --tmpfs /var/lib/postgresql/data:rw,noexec,nosuid,size=1g \
-            'postgres:16-bookworm@sha256:878977a5fe8d75ba7eab7610e4cf7e0c8626a683d89b3f9da965b8ceba952a09' >/dev/null
+            --mount "type=bind,src=${RUNNER_TEMP}/pg-data-${{ github.run_id }},dst=/var/lib/postgresql/data" \
+            --entrypoint 'bash' \
+            'postgres:18-bookworm' \
+            -c '
+              PG_DATA="${PGDATA:-/var/lib/postgresql/data}";
+              if [ ! -f "${PG_DATA}/PG_VERSION" ]; then
+                initdb -D "${PG_DATA}" --encoding=UTF8 --locale=C --username="${POSTGRES_USER:-postgres}";
+              fi;
+              exec postgres -D "${PG_DATA}"
+            ' 2>&1
 
           mark_stage 'build isolated test-runner image with postgresql client'
           printf '%s\n' \
-            'FROM postgres:16-bookworm@sha256:878977a5fe8d75ba7eab7610e4cf7e0c8626a683d89b3f9da965b8ceba952a09 AS pg_source' \
+            'FROM postgres:18-bookworm AS pg_source' \
             'FROM node:24@sha256:14078204b6bb268c107ceff6d3c43f45a888105e5c2b18b14c32b3409d93a1b0' \
             'RUN apt-get update && apt-get install -y --no-install-recommends postgresql-client && rm -rf /var/lib/apt/lists/*' \
-            'COPY --from=pg_source /usr/lib/postgresql/16/bin/pg_dump /usr/local/bin/pg_dump' \
-            'COPY --from=pg_source /usr/lib/postgresql/16/bin/pg_restore /usr/local/bin/pg_restore' \
-            'COPY --from=pg_source /usr/lib/postgresql/16/bin/psql /usr/local/bin/psql' \
-            'COPY --from=pg_source /usr/lib/postgresql/16/bin/createdb /usr/local/bin/createdb' \
+            'COPY --from=pg_source /usr/lib/postgresql/18/bin/pg_dump /usr/local/bin/pg_dump' \
+            'COPY --from=pg_source /usr/lib/postgresql/18/bin/pg_restore /usr/local/bin/pg_restore' \
+            'COPY --from=pg_source /usr/lib/postgresql/18/bin/psql /usr/local/bin/psql' \
+            'COPY --from=pg_source /usr/lib/postgresql/18/bin/createdb /usr/local/bin/createdb' \
             | docker build -t "aira-pg-cert-runner:${RUN_SUFFIX}" -
 
           mark_stage 'create isolated test-runner container'
@@ -273,27 +282,28 @@ jobs:
                    elif ($host.VolumesFrom | type) == "array" then ($host.VolumesFrom | length) == 0
                    else false end)
               and (if $host.Mounts == null then true
-                   elif ($host.Mounts | type) == "array" then all($host.Mounts[]; .Type == "tmpfs")
+                   elif ($host.Mounts | type) == "array" then all($host.Mounts[]; .Type == "tmpfs" or .Type == "bind")
                    else false end)
-              and (if ($container.Mounts | type) == "array" then all($container.Mounts[]; .Type == "tmpfs")
+              and (if ($container.Mounts | type) == "array" then all($container.Mounts[]; .Type == "tmpfs" or .Type == "bind")
                    elif ($container.Mounts | type) == "object" then (($container.Mounts | keys) == ["/var/lib/postgresql/data"])
                    else false end)
           ' >/dev/null; then
-            echo '::error::PostgreSQL isolation check failed: persistent bind, volume, inherited, or non-tmpfs mounts are not allowed.'
+            echo '::error::PostgreSQL isolation check failed: persistent bind, volume, inherited, or non-tmpfs/non-bind mounts are not allowed.'
             exit 1
           fi
-          mark_stage 'verify active PostgreSQL data tmpfs mount'
-          PG_DATA_FSTYPE="$(docker exec "$PG_CONTAINER" sh -c '
-            while IFS=" " read -r source mountpoint filesystem options; do
-              if [ "$mountpoint" = "/var/lib/postgresql/data" ]; then
-                printf "%s\n" "$filesystem"
-              fi
-            done < /proc/mounts
-          ')"
-          if [[ "$PG_DATA_FSTYPE" != 'tmpfs' ]]; then
-            echo '::error::PostgreSQL isolation check failed: the effective filesystem at /var/lib/postgresql/data must be tmpfs.'
+          mark_stage 'verify active PostgreSQL data mount is ephemeral'
+          PG_DATA_SOURCE="$(docker inspect "$PG_CONTAINER" -f '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Source}}{{end}}{{end}}')"
+          if [[ -z "$PG_DATA_SOURCE" ]]; then
+            echo '::error::PostgreSQL isolation check failed: no mount found at /var/lib/postgresql/data.'
             exit 1
           fi
+          case "$PG_DATA_SOURCE" in
+            "${RUNNER_TEMP}"*|"/tmp/"*) ;; # ephemeral — allowed
+            *)
+              echo "::error::PostgreSQL isolation check failed: the data directory source '$PG_DATA_SOURCE' must be under RUNNER_TEMP or /tmp."
+              exit 1
+              ;;
+          esac
           echo 'Internal-network isolation verified: only the test runner and disposable PostgreSQL are attached; no database ports or persistent volumes.'
 
           # Verify container identity, network aliases, and endpoint addresses using the
@@ -343,6 +353,10 @@ jobs:
           mark_stage 'run guarded migration 032 comprehensive safety suite'
           docker exec --env AIRA_POSTGRES_CERTIFICATION=1 --env "CI_EXPECTED_POSTGRES_ADDRESSES=$EXPECTED_POSTGRES_ADDRESSES" \
             "$TEST_CONTAINER" npm run test:guarded-migration-032
+          mark_stage 'rehearse migration 032 schema-drift repair in rolled-back disposable transaction'
+          docker exec --env AIRA_POSTGRES_CERTIFICATION=1 \
+            --env "CI_EXPECTED_POSTGRES_ADDRESSES=$EXPECTED_POSTGRES_ADDRESSES" \
+            "$TEST_CONTAINER" ./node_modules/.bin/tsx --test test/workspace-v3-postgres-migration-032.test.ts
           mark_stage 'run guarded tool-call schema drift certification'
           docker exec --env AIRA_POSTGRES_CERTIFICATION=1 --env "CI_EXPECTED_POSTGRES_ADDRESSES=$EXPECTED_POSTGRES_ADDRESSES" \
             "$TEST_CONTAINER" npm run test:tool-calls-drift

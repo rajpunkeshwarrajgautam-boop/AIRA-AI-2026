@@ -1,7 +1,7 @@
 ========================================================================
 B01 Entitlement Regression Test Evidence Report
-Generated: 2026-12-13T09:17:24.238Z
-Platform: win32 | Node: v24.22.1
+Generated: 2026-12-14T11:44:42.321Z
+Platform: win32 | Node: v24.22.3
 ========================================================================
 
 [b01] PASS: null/undefined returns false

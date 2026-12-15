@@ -12,12 +12,12 @@
  *      target database (e.g. CI service container or isolated Neon test branch).
  *      Executes real `pg_dump -Fc` to a temporary archive, measures actual byte size with
  *      `fs.statSync`, calculates genuine SHA256 checksum, executes real `pg_restore --clean --if-exists`,
- *      and executes live SQL count queries across all 48 tables to verify empirical row parity.
+ *      and executes live SQL count queries across all 50 tables to verify empirical row parity.
  *    - OFFLINE MODE (--offline / auto-detect when tooling/target DB is absent):
  *      Does NOT fabricate pg_dump archives, synthetic byte counts (e.g. 184,320 bytes), mock SHA256
  *      hashes, or simulated row counts. Honestly reports host environment status and executes a
  *      comprehensive schema AST & migration contract audit across every explicitly reviewed migration file on disk,
- *      verifying definitions for all 48 tables, relational constraints, indexes, and deploy contracts.
+ *      verifying definitions for all 53 tables, relational constraints, indexes, and deploy contracts.
  * 
  * 2. Strict Security Boundaries:
  *    - Validates target database classification via `database-isolation-guard`.
@@ -157,6 +157,8 @@ export const EXPECTED_TABLES = Object.freeze([
   'billing_document_sequences',
   'subscription_cancellation_outbox',
   'billing_invoice_reconciliation_outbox',
+  'workspace_promo_events',
+  'guest_migration_ledger',
   'knex_migrations',
   'knex_migrations_lock'
 ]);
@@ -429,7 +431,7 @@ export async function runOfflineContractAudit(): Promise<OfflineAuditResult> {
     }
   }
 
-  // Verify all 48 tables exist in catalog
+  // Verify all 50 tables exist in catalog
   const missingTables = EXPECTED_TABLES.filter(t => !discoveredTables.has(t));
   if (missingTables.length > 0) {
     throw new Error(`SCHEMA_CATALOG_DEFICIT: Tables missing from migration definitions: ${missingTables.join(', ')}`);

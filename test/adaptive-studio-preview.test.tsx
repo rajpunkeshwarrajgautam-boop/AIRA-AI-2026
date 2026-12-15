@@ -38,10 +38,8 @@ test('Adaptive Studio empty state supports clean dismissal and safe preview hint
     })
   );
 
-  assert.match(html, /aria-label="Artifact Studio"/);
-  assert.match(html, /data-testid="adaptive-studio-close"/);
-  assert.match(html, /Your next creation starts here/);
-  assert.match(html, /real preview will appear/);
-  assert.match(html, /existing isolated preview runtime/);
+  assert.match(html, /data-testid="unified-workspace-empty"/);
+  assert.match(html, /Unified Workspace Ready/);
+  assert.match(html, /Interactive artifact previews/);
   assert.doesNotMatch(html, /<iframe|<canvas|Create an interactive solar system/);
 });
