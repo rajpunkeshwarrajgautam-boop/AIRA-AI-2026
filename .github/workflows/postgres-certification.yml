@@ -190,14 +190,15 @@ jobs:
             --health-retries 30 \
             --shm-size 256m \
             --tmpfs /var/lib/postgresql/data:rw,noexec,nosuid,size=1g \
-            'postgres:18-bookworm' >/dev/null
-
-          # PostgreSQL 18's Docker image requires explicit initdb when the data
-          # directory is a tmpfs mount (the default PG_DATA_DIR inside the image
-          # is /var/lib/postgresql/data which is empty on first tmpfs mount).
-          mark_stage 'initialize PostgreSQL cluster on tmpfs'
-          docker exec "$PG_CONTAINER" sh -c \
-            'test -f /var/lib/postgresql/data/PG_VERSION || initdb -D /var/lib/postgresql/data'
+            --entrypoint 'bash' \
+            'postgres:18-bookworm' \
+            -c '
+              PG_DATA="${PGDATA:-/var/lib/postgresql/data}";
+              if [ ! -f "${PG_DATA}/PG_VERSION" ]; then
+                initdb -D "${PG_DATA}" --encoding=UTF8 --locale=C --username="${POSTGRES_USER:-postgres}";
+              fi;
+              exec postgres -c config_file=/usr/share/postgresql/postgresql.conf.sample -D "${PG_DATA}"
+            ' >/dev/null
 
           mark_stage 'build isolated test-runner image with postgresql client'
           printf '%s\n' \
