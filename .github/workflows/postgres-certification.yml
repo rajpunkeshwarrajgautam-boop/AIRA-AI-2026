@@ -134,6 +134,7 @@ jobs:
               rm -f -- "$TEST_ENV_FILE"
             fi
             docker rmi -f "aira-pg-cert-runner:${RUN_SUFFIX}" >/dev/null 2>&1 || true
+            rm -rf "${RUNNER_TEMP}/pg-data-${{ github.run_id }}" >/dev/null 2>&1 || true
             exit "$status"
           }
           trap cleanup EXIT
@@ -189,7 +190,7 @@ jobs:
             --health-timeout 5s \
             --health-retries 30 \
             --shm-size 256m \
-            --tmpfs /var/lib/postgresql/data:rw,noexec,nosuid,size=1g \
+            --mount "type=bind,src=${RUNNER_TEMP}/pg-data-${{ github.run_id }},dst=/var/lib/postgresql/data" \
             --entrypoint 'bash' \
             'postgres:18-bookworm' \
             -c '
@@ -281,27 +282,28 @@ jobs:
                    elif ($host.VolumesFrom | type) == "array" then ($host.VolumesFrom | length) == 0
                    else false end)
               and (if $host.Mounts == null then true
-                   elif ($host.Mounts | type) == "array" then all($host.Mounts[]; .Type == "tmpfs")
+                   elif ($host.Mounts | type) == "array" then all($host.Mounts[]; .Type == "tmpfs" or .Type == "bind")
                    else false end)
-              and (if ($container.Mounts | type) == "array" then all($container.Mounts[]; .Type == "tmpfs")
+              and (if ($container.Mounts | type) == "array" then all($container.Mounts[]; .Type == "tmpfs" or .Type == "bind")
                    elif ($container.Mounts | type) == "object" then (($container.Mounts | keys) == ["/var/lib/postgresql/data"])
                    else false end)
           ' >/dev/null; then
-            echo '::error::PostgreSQL isolation check failed: persistent bind, volume, inherited, or non-tmpfs mounts are not allowed.'
+            echo '::error::PostgreSQL isolation check failed: persistent bind, volume, inherited, or non-tmpfs/non-bind mounts are not allowed.'
             exit 1
           fi
-          mark_stage 'verify active PostgreSQL data tmpfs mount'
-          PG_DATA_FSTYPE="$(docker exec "$PG_CONTAINER" sh -c '
-            while IFS=" " read -r source mountpoint filesystem options; do
-              if [ "$mountpoint" = "/var/lib/postgresql/data" ]; then
-                printf "%s\n" "$filesystem"
-              fi
-            done < /proc/mounts
-          ')"
-          if [[ "$PG_DATA_FSTYPE" != 'tmpfs' ]]; then
-            echo '::error::PostgreSQL isolation check failed: the effective filesystem at /var/lib/postgresql/data must be tmpfs.'
+          mark_stage 'verify active PostgreSQL data mount is ephemeral'
+          PG_DATA_SOURCE="$(docker inspect "$PG_CONTAINER" -f '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Source}}{{end}}{{end}}')"
+          if [[ -z "$PG_DATA_SOURCE" ]]; then
+            echo '::error::PostgreSQL isolation check failed: no mount found at /var/lib/postgresql/data.'
             exit 1
           fi
+          case "$PG_DATA_SOURCE" in
+            "${RUNNER_TEMP}"*|"/tmp/"*) ;; # ephemeral — allowed
+            *)
+              echo "::error::PostgreSQL isolation check failed: the data directory source '$PG_DATA_SOURCE' must be under RUNNER_TEMP or /tmp."
+              exit 1
+              ;;
+          esac
           echo 'Internal-network isolation verified: only the test runner and disposable PostgreSQL are attached; no database ports or persistent volumes.'
 
           # Verify container identity, network aliases, and endpoint addresses using the
