@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   postgres-certification:
-    name: PostgreSQL 16 isolated regression certification
+    name: PostgreSQL 18 isolated regression certification
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -191,6 +191,13 @@ jobs:
             --shm-size 256m \
             --tmpfs /var/lib/postgresql/data:rw,noexec,nosuid,size=1g \
             'postgres:18-bookworm' >/dev/null
+
+          # PostgreSQL 18's Docker image requires explicit initdb when the data
+          # directory is a tmpfs mount (the default PG_DATA_DIR inside the image
+          # is /var/lib/postgresql/data which is empty on first tmpfs mount).
+          mark_stage 'initialize PostgreSQL cluster on tmpfs'
+          docker exec "$PG_CONTAINER" sh -c \
+            'test -f /var/lib/postgresql/data/PG_VERSION || initdb -D /var/lib/postgresql/data'
 
           mark_stage 'build isolated test-runner image with postgresql client'
           printf '%s\n' \
