@@ -197,8 +197,8 @@ jobs:
               if [ ! -f "${PG_DATA}/PG_VERSION" ]; then
                 initdb -D "${PG_DATA}" --encoding=UTF8 --locale=C --username="${POSTGRES_USER:-postgres}";
               fi;
-              exec postgres -c config_file=/usr/share/postgresql/postgresql.conf.sample -D "${PG_DATA}"
-            ' >/dev/null
+              exec postgres -D "${PG_DATA}"
+            ' 2>&1
 
           mark_stage 'build isolated test-runner image with postgresql client'
           printf '%s\n' \
