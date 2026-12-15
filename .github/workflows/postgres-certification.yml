@@ -51,7 +51,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          docker pull 'postgres:16-bookworm@sha256:878977a5fe8d75ba7eab7610e4cf7e0c8626a683d89b3f9da965b8ceba952a09'
+          docker pull 'postgres:18-bookworm'
           docker pull 'node:24@sha256:14078204b6bb268c107ceff6d3c43f45a888105e5c2b18b14c32b3409d93a1b0'
 
       # No GitHub, Neon, production, or staging secrets are passed to these containers.
@@ -190,17 +190,17 @@ jobs:
             --health-retries 30 \
             --shm-size 256m \
             --tmpfs /var/lib/postgresql/data:rw,noexec,nosuid,size=1g \
-            'postgres:16-bookworm@sha256:878977a5fe8d75ba7eab7610e4cf7e0c8626a683d89b3f9da965b8ceba952a09' >/dev/null
+            'postgres:18-bookworm' >/dev/null
 
           mark_stage 'build isolated test-runner image with postgresql client'
           printf '%s\n' \
-            'FROM postgres:16-bookworm@sha256:878977a5fe8d75ba7eab7610e4cf7e0c8626a683d89b3f9da965b8ceba952a09 AS pg_source' \
+            'FROM postgres:18-bookworm AS pg_source' \
             'FROM node:24@sha256:14078204b6bb268c107ceff6d3c43f45a888105e5c2b18b14c32b3409d93a1b0' \
             'RUN apt-get update && apt-get install -y --no-install-recommends postgresql-client && rm -rf /var/lib/apt/lists/*' \
-            'COPY --from=pg_source /usr/lib/postgresql/16/bin/pg_dump /usr/local/bin/pg_dump' \
-            'COPY --from=pg_source /usr/lib/postgresql/16/bin/pg_restore /usr/local/bin/pg_restore' \
-            'COPY --from=pg_source /usr/lib/postgresql/16/bin/psql /usr/local/bin/psql' \
-            'COPY --from=pg_source /usr/lib/postgresql/16/bin/createdb /usr/local/bin/createdb' \
+            'COPY --from=pg_source /usr/lib/postgresql/18/bin/pg_dump /usr/local/bin/pg_dump' \
+            'COPY --from=pg_source /usr/lib/postgresql/18/bin/pg_restore /usr/local/bin/pg_restore' \
+            'COPY --from=pg_source /usr/lib/postgresql/18/bin/psql /usr/local/bin/psql' \
+            'COPY --from=pg_source /usr/lib/postgresql/18/bin/createdb /usr/local/bin/createdb' \
             | docker build -t "aira-pg-cert-runner:${RUN_SUFFIX}" -
 
           mark_stage 'create isolated test-runner container'
