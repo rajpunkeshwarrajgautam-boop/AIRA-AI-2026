@@ -18,10 +18,10 @@ export interface AiraBrandMarkProps {
 const sizeClassMap: Record<string, string> = {
   xs: 'w-4 h-4',       // 16px
   sm: 'w-5 h-5',       // 20px
-  md: 'w-7 h-7',       // 28px (AIRA standard medium mark)
+  md: 'w-7 h-7',       // 28px (Neyrin standard medium mark)
   lg: 'w-10 h-10',     // 40px
   xl: 'w-16 h-16',     // 64px
-  hero: 'w-28 h-28 sm:w-32 sm:h-32 md:w-36 md:h-36', // AIRA responsive hero mark
+  hero: 'w-28 h-28 sm:w-32 sm:h-32 md:w-36 md:h-36', // Neyrin responsive hero mark
 };
 
 /**
@@ -41,7 +41,7 @@ export const AiraBrandMark: React.FC<AiraBrandMarkProps> = ({
   className = '',
   forceReducedMotion = false,
   onAnimationComplete,
-  'aria-label': ariaLabel = 'AIRA Identity',
+  'aria-label': ariaLabel = 'Neyrin Identity',
 }) => {
   // If Product Motion is explicitly requested
   if (variant === 'product' && mode !== 'static') {

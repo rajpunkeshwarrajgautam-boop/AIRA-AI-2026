@@ -92,7 +92,7 @@ export const ProjectsModal: React.FC<ProjectsModalProps> = ({
                   <FolderGit2 className="w-5 h-5 sm:w-6 sm:h-6" />
                 </div>
                 <div>
-                  <h2 id="aira-projects-title" className="font-bold text-base sm:text-lg tracking-tight text-claude-text-light dark:text-white">Aira Projects</h2>
+                  <h2 id="aira-projects-title" className="font-bold text-base sm:text-lg tracking-tight text-claude-text-light dark:text-white">Neyrin Projects</h2>
                   <p className="text-xs font-medium text-claude-muted-light dark:text-claude-muted-dark mt-0.5">Persistent context for related work</p>
                 </div>
               </div>
@@ -128,7 +128,7 @@ export const ProjectsModal: React.FC<ProjectsModalProps> = ({
                           <FolderGit2 className="w-12 h-12 mx-auto mb-4 text-claude-accentInk/40" />
                           <h3 className="text-base font-bold text-claude-text-light dark:text-white mb-2">No projects yet</h3>
                           <p className="text-[13px] text-claude-muted-light dark:text-claude-muted-dark max-w-sm mx-auto mb-6 leading-relaxed font-medium">
-                            Projects give Aira persistent context. Group your conversations, reference files, and custom instructions together to help Aira understand your specific goals.
+                            Projects give Neyrin persistent context. Group your conversations, reference files, and custom instructions together to help Neyrin understand your specific goals.
                           </p>
                           <motion.button 
                             whileHover={{ scale: 1.02 }}
@@ -169,7 +169,7 @@ export const ProjectsModal: React.FC<ProjectsModalProps> = ({
                   <motion.div key="create" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }} className="space-y-5">
                     <input aria-label="Project name" autoFocus value={name} onChange={e => setName(e.target.value)} placeholder="Project name" className="w-full px-4 py-3.5 rounded-2xl bg-claude-surface2-light dark:bg-claude-surface2-dark border border-claude-border-light dark:border-claude-border-dark outline-none focus:border-claude-terracotta focus:shadow-sm text-sm font-medium transition-colors duration-150" />
                     <input aria-label="Project description" value={description} onChange={e => setDescription(e.target.value)} placeholder="Description" className="w-full px-4 py-3.5 rounded-2xl bg-claude-surface2-light dark:bg-claude-surface2-dark border border-claude-border-light dark:border-claude-border-dark outline-none focus:border-claude-terracotta focus:shadow-sm text-sm font-medium transition-colors duration-150" />
-                    <textarea aria-label="Project instructions" value={instructions} onChange={e => setInstructions(e.target.value)} rows={4} placeholder="Project instructions for Aira (e.g., 'Always use functional components', 'Focus on SEO')" className="w-full px-4 py-3.5 rounded-2xl bg-claude-surface2-light dark:bg-claude-surface2-dark border border-claude-border-light dark:border-claude-border-dark outline-none focus:border-claude-terracotta focus:shadow-sm text-sm font-medium transition-colors duration-150 resize-none" />
+                    <textarea aria-label="Project instructions" value={instructions} onChange={e => setInstructions(e.target.value)} rows={4} placeholder="Project instructions for Neyrin (e.g., 'Always use functional components', 'Focus on SEO')" className="w-full px-4 py-3.5 rounded-2xl bg-claude-surface2-light dark:bg-claude-surface2-dark border border-claude-border-light dark:border-claude-border-dark outline-none focus:border-claude-terracotta focus:shadow-sm text-sm font-medium transition-colors duration-150 resize-none" />
                     
                     <div className="p-5 rounded-2xl bg-claude-surface-light dark:bg-claude-surface-dark border border-claude-border-light dark:border-claude-border-dark space-y-3">
                       <div className="text-xs font-semibold text-claude-muted-light dark:text-claude-muted-dark">Add knowledge document</div>

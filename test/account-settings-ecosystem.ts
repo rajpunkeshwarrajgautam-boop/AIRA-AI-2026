@@ -10,7 +10,7 @@ function artifactPath(filename: string): string {
 }
 
 const PRESETS = [
-  { id: 'linear-precision', name: 'Aira Atelier' },
+  { id: 'linear-precision', name: 'Neyrin Atelier' },
   { id: 'warm-parchment', name: 'Warm Parchment' },
   { id: 'liquid-glass', name: 'Liquid Glass' },
   { id: 'industrial-brutalist', name: 'Industrial Brutalist' },
@@ -62,7 +62,7 @@ async function setupPage(page: Page, options: { authenticated?: boolean } = {}) 
       body: JSON.stringify({
         principalId: 'usr_test_alex',
         planId: 'pro',
-        planName: 'AIRA Pro Workspace',
+        planName: 'Neyrin Pro Workspace',
         subscriptionStatus: 'active',
         availableCredits: 500,
         lifetimeGranted: 1000,
@@ -145,7 +145,7 @@ async function closeModal(page: Page, closeSelector?: string) {
 }
 
 async function run() {
-  console.log('--- AIRA AI 2026: Account, Settings & Help Center Ecosystem Verification ---');
+  console.log('--- Neyrin: Account, Settings & Help Center Ecosystem Verification ---');
   const browser: Browser = await chromium.launch({ headless: true, channel: 'msedge' });
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
@@ -172,7 +172,7 @@ async function run() {
     await userEmail.waitFor({ state: 'visible' });
 
     // Assert real plan loaded from /api/billing/summary
-    const planBadge = menu.locator('span:has-text("AIRA Pro Workspace")');
+    const planBadge = menu.locator('span:has-text("Neyrin Pro Workspace")');
     await planBadge.waitFor({ state: 'visible', timeout: 5000 });
 
     // Assert verified badge is visible because emailVerified is true

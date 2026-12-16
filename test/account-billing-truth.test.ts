@@ -8,7 +8,7 @@ import {
 
 const realSummary = {
   principalId: 'owner',
-  planId: 'plus', planName: 'AIRA Plus', subscriptionStatus: 'active',
+  planId: 'plus', planName: 'Neyrin Plus', subscriptionStatus: 'active',
   availableCredits: 0, lifetimeGranted: 100, lifetimeSpent: 100,
   dailyChatsUsed: 0, dailyChatLimit: 15, monthlyUnitsUsed: 0,
   monthlyUnitLimit: 150, reasoningBoostsUsed: 0, reasoningBoostLimit: 5
@@ -31,7 +31,7 @@ test('linked providers are derived from the authenticated provider list, never h
 
 test('billing rejects missing, malformed and fabricated fallback-shaped responses', () => {
   assert.equal(parseBillingSummary(null, 'owner'), null);
-  assert.equal(parseBillingSummary({ planId: 'free', planName: 'AIRA Free' }, 'owner'), null);
+  assert.equal(parseBillingSummary({ planId: 'free', planName: 'Neyrin Free' }, 'owner'), null);
   assert.equal(parseBillingSummary({ ...realSummary, availableCredits: -1 }, 'owner'), null);
   assert.equal(parseBillingSummary({ ...realSummary, dailyChatsUsed: '2' }, 'owner'), null);
   assert.equal(parseBillingSummary(realSummary, 'other'), null);

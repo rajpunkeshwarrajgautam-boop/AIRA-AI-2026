@@ -296,7 +296,7 @@ export async function streamAIResponse(
 
         const finishStreamOrFailEmpty = () => {
           if (!accumulatedResponse.trim() && !emittedArtifact) {
-            wrappedCallbacks.onError('Aira runtime closed the stream without producing a response.');
+            wrappedCallbacks.onError('Neyrin runtime closed the stream without producing a response.');
             return;
           }
           wrappedCallbacks.onComplete();
@@ -436,7 +436,7 @@ export async function streamAIResponse(
                   }
                   activeArtifact = null;
                 } else if (currentEvent === 'error' || data.error) {
-                  wrappedCallbacks.onError(data.error || data.message || 'Aira runtime failed before producing a response');
+                  wrappedCallbacks.onError(data.error || data.message || 'Neyrin runtime failed before producing a response');
                   return;
                 } else if (currentEvent === 'done') {
                   finishStreamOrFailEmpty();

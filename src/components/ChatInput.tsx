@@ -223,7 +223,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           value={inputText}
           onChange={event => setInputText(event.target.value)}
           onKeyDown={handleKeyDown}
-          aria-label="Message Aira"
+          aria-label="Message Neyrin"
           placeholder={placeholder}
           rows={1}
           spellCheck={false}
@@ -357,9 +357,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             type="button"
             onClick={handleSubmit}
             disabled={!canSubmit}
-            aria-label={isLoading ? 'Aira is responding' : 'Send message'}
+            aria-label={isLoading ? 'Neyrin is responding' : 'Send message'}
             whileTap={canSubmit && !reducedMotion ? { scale: 0.9 } : undefined}
-            title={isLoading ? 'Aira is responding' : 'Send message (Enter)'}
+            title={isLoading ? 'Neyrin is responding' : 'Send message (Enter)'}
             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[9px] transition-colors ${
               canSubmit
                 ? 'gradient-terracotta-btn text-claude-onAccent shadow-sm'
@@ -372,7 +372,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       </motion.div>
 
       <div className="mt-1 sm:mt-3 text-center text-[10px] sm:text-[11px] text-claude-muted-light dark:text-claude-muted-dark">
-        Aira can make mistakes. Verify important information.
+        Neyrin can make mistakes. Verify important information.
       </div>
     </div>
   );

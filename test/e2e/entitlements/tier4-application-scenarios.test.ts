@@ -28,7 +28,7 @@ export function registerTier4Tests() {
         token: guestToken,
         guestId: 'guest_user_s01',
         chatsUsed: 0,
-        conversations: [{ id: 'c_guest_s1', title: 'Exploring AIRA capabilities', messages: [] }],
+        conversations: [{ id: 'c_guest_s1', title: 'Exploring Neyrin capabilities', messages: [] }],
         createdAt: Date.now()
       });
 
@@ -65,7 +65,7 @@ export function registerTier4Tests() {
 
       // 7. Verify newly authenticated account now has full Free tier allowances
       const authUsage = await authClient.getUsage();
-      assert.strictEqual(authUsage.body.planName, 'AIRA Free');
+      assert.strictEqual(authUsage.body.planName, 'Neyrin Free');
       assert.strictEqual(authUsage.body.dailyChatsLimit, 15);
       assert.strictEqual(authUsage.body.remainingDailyChats, 15);
     }

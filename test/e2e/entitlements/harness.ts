@@ -179,7 +179,7 @@ export class E2ETestServer {
       {
         id: 'ann-2026-v2',
         version: '2026.2.0',
-        title: 'Introducing AIRA Autonomous Agents & Pro Tools',
+        title: 'Introducing Neyrin Autonomous Agents & Pro Tools',
         summary: 'Explore full browser automation, python sandbox, and 4-tier entitlement system.',
         features: ['Pro Browser Automation', 'Python Sandbox', 'Contextual Upgrades'],
         publishedAt: '2026-11-01T00:00:00Z'
@@ -187,7 +187,7 @@ export class E2ETestServer {
       {
         id: 'ann-2026-v1',
         version: '2026.1.0',
-        title: 'AIRA Next-Gen Reasoning Models',
+        title: 'Neyrin Next-Gen Reasoning Models',
         summary: 'DeepSeek R1 and OpenAI o1 reasoning boost support now available for Plus & Pro.',
         features: ['Reasoning Boosts', 'Artifact Studio v2'],
         publishedAt: '2026-10-15T00:00:00Z'
@@ -370,7 +370,7 @@ export class E2ETestServer {
       res.end(
         JSON.stringify({
           planId: user.tier,
-          planName: user.tier === 'guest' ? 'AIRA Guest' : user.tier === 'free' ? 'AIRA Free' : user.tier === 'plus' ? 'AIRA Plus' : 'AIRA Pro',
+          planName: user.tier === 'guest' ? 'Neyrin Guest' : user.tier === 'free' ? 'Neyrin Free' : user.tier === 'plus' ? 'Neyrin Plus' : 'Neyrin Pro',
           dailyChatsUsed: user.dailyChatsUsed,
           dailyChatsLimit: quota.dailyStandardChatLimit,
           remainingDailyChats: Math.max(0, quota.dailyStandardChatLimit - user.dailyChatsUsed),
@@ -563,7 +563,7 @@ export class E2ETestServer {
             JSON.stringify({
               error: 'PLAN_TOOL_RESTRICTED',
               tool: toolName,
-              message: 'Browser execution tools require AIRA Pro plan.',
+              message: 'Browser execution tools require Neyrin Pro plan.',
               requiredTier: 'pro'
             })
           );
@@ -578,7 +578,7 @@ export class E2ETestServer {
             JSON.stringify({
               error: 'PLAN_TOOL_RESTRICTED',
               tool: toolName,
-              message: 'Python Sandbox execution requires AIRA Pro plan.',
+              message: 'Python Sandbox execution requires Neyrin Pro plan.',
               requiredTier: 'pro'
             })
           );
@@ -606,7 +606,7 @@ export class E2ETestServer {
           JSON.stringify({
             error: 'PLAN_CAPABILITY_RESTRICTED',
             capability: 'autonomous_agents',
-            message: 'Autonomous multi-step agent execution is restricted to AIRA Pro.',
+            message: 'Autonomous multi-step agent execution is restricted to Neyrin Pro.',
             requiredTier: 'pro'
           })
         );
@@ -858,16 +858,16 @@ export class E2ETestServer {
           (prompt.includes('run') || prompt.includes('sandbox') || prompt.includes('execute') || prompt.includes('code')))
       ) {
         requiredTier = 'pro';
-        reason = 'Python code execution requires AIRA Pro.';
+        reason = 'Python code execution requires Neyrin Pro.';
         recommendedFeature = 'Python Sandbox';
       } else if (prompt.includes('browse') || prompt.includes('browser automate') || prompt.includes('browse web')) {
         requiredTier = 'pro';
-        reason = 'Browser automation tools require AIRA Pro.';
+        reason = 'Browser automation tools require Neyrin Pro.';
         recommendedFeature = 'Browser Automation Tools';
       } else if (prompt.includes('deep reasoning') || prompt.includes('complex logic proof') || prompt.includes('reasoning proof')) {
         if (user.tier === 'guest' || user.tier === 'free') {
           requiredTier = 'plus';
-          reason = 'Advanced reasoning models are unlocked on AIRA Plus and Pro.';
+          reason = 'Advanced reasoning models are unlocked on Neyrin Plus and Pro.';
           recommendedFeature = 'Reasoning Boosts';
         }
       }

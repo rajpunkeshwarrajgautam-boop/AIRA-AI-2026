@@ -123,7 +123,7 @@ export const OnboardingWalkthrough: React.FC<OnboardingWalkthroughProps> = ({
             </div>
             <div>
               <span className="text-xs font-semibold text-aira-blue dark:text-cyan-400">
-                AIRA Tour
+                Neyrin Tour
               </span>
               <span className="text-xs text-stone-400 dark:text-stone-500 ml-2">
                 Step {stageIndex + 1} of {ONBOARDING_STAGES.length}
@@ -164,14 +164,14 @@ export const OnboardingWalkthrough: React.FC<OnboardingWalkthroughProps> = ({
               </div>
               <div>
                 <h3 className="text-2xl font-bold text-stone-900 dark:text-white">
-                  Welcome to AIRA
+                  Welcome to Neyrin
                 </h3>
                 <p className="text-sm font-medium text-stone-500 dark:text-stone-400 mt-1">
                   Autonomous Agent Workspace and Multi-Model Intelligence
                 </p>
               </div>
               <p className="text-sm text-stone-600 dark:text-stone-300 leading-relaxed">
-                AIRA combines multi-model conversational intelligence with autonomous agent execution, persistent memory, and live interactive artifact rendering. Let’s take a quick 1-minute walkthrough to help you get the most out of your workspace.
+                Neyrin combines multi-model conversational intelligence with autonomous agent execution, persistent memory, and live interactive artifact rendering. Let’s take a quick 1-minute walkthrough to help you get the most out of your workspace.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                 <div className="p-3.5 rounded-xl border border-stone-200/80 dark:border-white/10 bg-stone-50/50 dark:bg-white/[0.02]">
@@ -245,7 +245,7 @@ export const OnboardingWalkthrough: React.FC<OnboardingWalkthroughProps> = ({
                 </p>
               </div>
               <p className="text-sm text-stone-600 dark:text-stone-300 leading-relaxed">
-                When a task requires real actions (such as web research, Python calculations, creating multi-file projects, or automated testing), switch to Agent Mode. AIRA breaks down your prompt into explicit waves and executes safely.
+                When a task requires real actions (such as web research, Python calculations, creating multi-file projects, or automated testing), switch to Agent Mode. Neyrin breaks down your prompt into explicit waves and executes safely.
               </p>
               <div className="p-4 rounded-xl bg-stone-50 dark:bg-white/[0.03] border border-stone-200/80 dark:border-white/5 space-y-2">
                 <div className="flex items-center gap-2 text-xs font-bold text-stone-800 dark:text-stone-200">
@@ -308,7 +308,7 @@ export const OnboardingWalkthrough: React.FC<OnboardingWalkthroughProps> = ({
                 </p>
               </div>
               <p className="text-sm text-stone-600 dark:text-stone-300 leading-relaxed">
-                AIRA features a 4-tier entitlement system (Guest, Free, Plus, and Pro). You can monitor your daily chat quota, reasoning boosts, and credits anytime in Account Settings under "My Plan & Usage".
+                Neyrin features a 4-tier entitlement system (Guest, Free, Plus, and Pro). You can monitor your daily chat quota, reasoning boosts, and credits anytime in Account Settings under "My Plan & Usage".
               </p>
               <div className="p-4 rounded-xl bg-stone-50 dark:bg-white/[0.03] border border-stone-200/80 dark:border-white/5 space-y-2">
                 <div className="flex items-center justify-between">

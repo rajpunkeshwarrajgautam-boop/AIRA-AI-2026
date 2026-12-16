@@ -73,7 +73,7 @@ export function createBillingRoutes(): Router {
       res.json({
         principalId: principal.userId,
         planId: entitlements.plan,
-        planName: COMMERCIAL_PLANS[entitlements.plan]?.name || (entitlements.plan === 'guest' ? 'Guest' : 'AIRA Free'),
+        planName: COMMERCIAL_PLANS[entitlements.plan]?.name || (entitlements.plan === 'guest' ? 'Guest' : 'Neyrin Free'),
         subscriptionStatus: entitlements.subscriptionStatus,
         availableCredits: entitlements.availableCredits,
         lifetimeGranted: entitlements.creditBalance,

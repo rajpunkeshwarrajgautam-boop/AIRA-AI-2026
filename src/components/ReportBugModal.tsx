@@ -218,7 +218,7 @@ export const ReportBugModal: React.FC<ReportBugModalProps> = ({
                 Report a Defect or Issue
               </h2>
               <p className="text-xs text-claude-muted-light dark:text-claude-muted-dark">
-                Submit an actionable diagnostic bug report to help improve AIRA
+                Submit an actionable diagnostic bug report to help improve Neyrin
               </p>
             </div>
           </div>

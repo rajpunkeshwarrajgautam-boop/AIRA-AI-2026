@@ -24,7 +24,7 @@ export interface ModelCapabilityDescriptor {
 export const VERIFIED_MODEL_REGISTRY: Record<string, ModelCapabilityDescriptor> = {
   'aira-auto': {
     id: 'aira-auto',
-    displayName: 'AIRA Auto',
+    displayName: 'Neyrin Auto',
     provider: 'groq',
     upstreamModelId: 'openai/gpt-oss-120b',
     minTier: 'free',
@@ -36,7 +36,7 @@ export const VERIFIED_MODEL_REGISTRY: Record<string, ModelCapabilityDescriptor> 
   },
   'aira-fast': {
     id: 'aira-fast',
-    displayName: 'AIRA Fast',
+    displayName: 'Neyrin Fast',
     provider: 'groq',
     upstreamModelId: 'openai/gpt-oss-120b',
     minTier: 'guest',
@@ -48,7 +48,7 @@ export const VERIFIED_MODEL_REGISTRY: Record<string, ModelCapabilityDescriptor> 
   },
   'aira-pro': {
     id: 'aira-pro',
-    displayName: 'AIRA Pro',
+    displayName: 'Neyrin Pro',
     provider: 'groq',
     upstreamModelId: 'openai/gpt-oss-120b',
     minTier: 'plus',
@@ -60,7 +60,7 @@ export const VERIFIED_MODEL_REGISTRY: Record<string, ModelCapabilityDescriptor> 
   },
   'aira-deep': {
     id: 'aira-deep',
-    displayName: 'AIRA Deep',
+    displayName: 'Neyrin Deep',
     provider: 'groq',
     upstreamModelId: 'openai/gpt-oss-120b',
     minTier: 'pro',

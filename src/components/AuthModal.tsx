@@ -195,7 +195,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
         password,
         preserveGuestData
       });
-      setSuccessMessage(`Account created successfully! Welcome to AIRA, ${user.name}!`);
+      setSuccessMessage(`Account created successfully! Welcome to Neyrin, ${user.name}!`);
       onAuthSuccess?.(user);
     } catch (err: any) {
       setErrorMessage(err.message || 'Registration failed. Please try again.');
@@ -831,7 +831,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
                     </div>
 
                     <p className="text-xs text-claude-text-light dark:text-gray-200 leading-relaxed">
-                      Your recovery request has been cryptographically recorded in the AIRA security audit log.
+                      Your recovery request has been cryptographically recorded in the Neyrin security audit log.
                     </p>
 
                     <div className="p-3 bg-black/10 dark:bg-black/30 rounded-lg border border-emerald-500/20 space-y-1.5">

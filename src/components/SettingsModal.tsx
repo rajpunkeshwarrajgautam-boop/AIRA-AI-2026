@@ -48,7 +48,7 @@ export interface PresetTheme {
 export const PRESET_THEMES: PresetTheme[] = [
   {
     id: 'linear-precision',
-    name: 'Aira Atelier',
+    name: 'Neyrin Atelier',
     badge: 'Default',
     feature: 'Warm cream canvas, coral accents & editorial serif typography',
     swatches: ['#FAF9F5', '#181715', '#CC785C'],
@@ -422,7 +422,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         const text = String(ev.target?.result || '');
         const parseResult = validateAndParseBackup(text, conversations, projects);
         if (!parseResult.valid || !parseResult.data) {
-          alert(`Import failed: ${parseResult.error || 'Invalid Aira backup format.'}`);
+          alert(`Import failed: ${parseResult.error || 'Invalid Neyrin backup format.'}`);
           return;
         }
 
@@ -1174,7 +1174,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <div className="flex items-center justify-between">
                       <div>
                         <div className="text-xs font-bold text-claude-text-light dark:text-white">Extended Thinking / Deep Output Budget</div>
-                        <div className="text-[11px] text-claude-muted-light dark:text-claude-muted-dark mt-0.5">Caps generation ceiling (1,024–8,192 tokens) on AIRA Deep. Native thinking tokens emit only when the active upstream provider supports them (NVIDIA Nemotron 70B applies output max_tokens cap).</div>
+                        <div className="text-[11px] text-claude-muted-light dark:text-claude-muted-dark mt-0.5">Caps generation ceiling (1,024–8,192 tokens) on Neyrin Deep. Native thinking tokens emit only when the active upstream provider supports them (NVIDIA Nemotron 70B applies output max_tokens cap).</div>
                       </div>
                       <label className="relative inline-flex items-center cursor-pointer">
                         <input
@@ -1324,7 +1324,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         <div>
                           <div className="font-bold">Pro Tip: Safe Cross-Conversation Memory</div>
                           <p className="mt-0.5 text-[11px] leading-relaxed opacity-90">
-                            AIRA automatically consolidates important facts across sessions while scrubbing authorization tokens and passwords to maintain continuous, private context.
+                            Neyrin automatically consolidates important facts across sessions while scrubbing authorization tokens and passwords to maintain continuous, private context.
                           </p>
                         </div>
                       </div>
@@ -1366,7 +1366,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <div>
                         <div className="font-bold">Pro Tip: Custom Personality & Coding Style</div>
                         <p className="mt-0.5 text-[11px] leading-relaxed opacity-90">
-                          Custom directives steer AIRA&apos;s output style across every chat. User context bio lets AIRA tailor explanations to your seniority and tech stack.
+                          Custom directives steer Neyrin&apos;s output style across every chat. User context bio lets Neyrin tailor explanations to your seniority and tech stack.
                         </p>
                       </div>
                     </div>
@@ -1606,7 +1606,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   {/* Interactive Tutorial / Walkthrough Restart */}
                   <div className="p-4 rounded-xl border border-claude-border-light dark:border-claude-border-dark bg-claude-surface2-light/40 dark:bg-claude-surface2-dark/40 flex items-center justify-between">
                     <div>
-                      <div className="text-xs font-bold text-claude-text-light dark:text-white">AIRA Interactive Walkthrough</div>
+                      <div className="text-xs font-bold text-claude-text-light dark:text-white">Neyrin Interactive Walkthrough</div>
                       <div className="text-[11px] text-claude-muted-light dark:text-claude-muted-dark mt-0.5">Restart the 5-stage onboarding tour covering Chat, Reasoning, Agent Mode, and Artifacts.</div>
                     </div>
                     <button
@@ -1666,7 +1666,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                   <div className="pt-4 border-t border-claude-border-light dark:border-claude-border-dark">
                     <button 
-                      onClick={() => { if (confirm('Reset all Aira local data, conversations, and projects from this browser? (Local device data only; does not affect server-side accounts)')) onClearAll(); }} 
+                      onClick={() => { if (confirm('Reset all Neyrin local data, conversations, and projects from this browser? (Local device data only; does not affect server-side accounts)')) onClearAll(); }} 
                       className="text-xs font-bold text-red-500 hover:text-red-600 transition-colors flex items-center justify-center w-full min-h-[40px] px-3 py-2.5 rounded-xl hover:bg-red-50 dark:hover:bg-red-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-claude-terracotta active:scale-[0.99]"
                     >
                       Reset all local workspace data (This device only)

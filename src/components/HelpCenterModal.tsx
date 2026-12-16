@@ -64,10 +64,10 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
     {
       id: 'getting-started-overview',
       category: 'getting-started',
-      title: 'Welcome to AIRA AI 2026',
+      title: 'Welcome to Neyrin',
       summary: 'An architectural AI operating environment pairing next-generation reasoning with structured artifact execution.',
       content: [
-        'AIRA provides two primary workspace modes:',
+        'Neyrin provides two primary workspace modes:',
         '• Chat Workspace: Conversational reasoning, continuous synthesis, and markdown formatting.',
         '• Agent Workspace: Multi-step execution with autonomous tool invocation, computer use, and background pipelines.',
         'Toggle between modes instantly via the top navigation selector or the Cmd/Ctrl + K command palette.'
@@ -92,7 +92,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
       title: 'Feature Showcase & Motion Studio',
       summary: 'Explore the 30-second motion walkthrough highlighting Groq LPU inference, deep reasoning traces, and cognitive settings.',
       content: [
-        'Watch the interactive Video Studio showcasing AIRA\'s verified capabilities.',
+        'Watch the interactive Video Studio showcasing Neyrin\'s verified capabilities.',
         '• Scene 1: Multi-Model Cognitive Architecture & 128K Context',
         '• Scene 2: Ultra-Fast Groq LPU with Google Gemini Failover',
         '• Scene 3: Deep Reasoning Traces & Adaptive Effort Bounds',
@@ -106,11 +106,11 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
       id: 'models-reasoning-budget',
       category: 'models',
       title: 'Output Ceilings & Extended Thinking',
-      summary: 'Configure output token bounds (1,024–8,192) on AIRA Deep for structured architectural synthesis and coding analysis.',
+      summary: 'Configure output token bounds (1,024–8,192) on Neyrin Deep for structured architectural synthesis and coding analysis.',
       content: [
-        'On Pro-entitled AIRA Deep runs, toggle Extended Thinking in the model selector or Settings.',
+        'On Pro-entitled Neyrin Deep runs, toggle Extended Thinking in the model selector or Settings.',
         'Configure the token ceiling from 1,024 up to 8,192 tokens inside Settings > Model & Reasoning.',
-        'AIRA forwards native effort/budget parameters where the active upstream provider supports them (Groq reasoning_effort) and caps max_tokens on experimental providers.'
+        'Neyrin forwards native effort/budget parameters where the active upstream provider supports them (Groq reasoning_effort) and caps max_tokens on experimental providers.'
       ]
     },
     {
@@ -119,8 +119,8 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
       title: 'Model Providers & Operational Routing',
       summary: 'High-speed multi-provider routing across Groq LPU and Google Gemini, with experimental NVIDIA NIM.',
       content: [
-        'AIRA connects via high-speed server-side inference gateways (Groq LPU with automatic Google Gemini failover, and experimental NVIDIA NIM).',
-        'AIRA Auto dynamically selects the fastest engine for low-latency queries and deep reasoning for complex analysis.',
+        'Neyrin connects via high-speed server-side inference gateways (Groq LPU with automatic Google Gemini failover, and experimental NVIDIA NIM).',
+        'Neyrin Auto dynamically selects the fastest engine for low-latency queries and deep reasoning for complex analysis.',
         'Credentials and upstream access are secured behind authenticated server-side boundaries.'
       ]
     },
@@ -130,7 +130,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
       title: 'Persistent Memory & Privacy Scrubbing',
       summary: 'Cross-conversation knowledge retention with automatic privacy scrubbing.',
       content: [
-        'AIRA integrates a persistent memory vault across working, episodic, semantic, and procedural memory tiers.',
+        'Neyrin integrates a persistent memory vault across working, episodic, semantic, and procedural memory tiers.',
         'All extracted memory items pass through a privacy scrubber to prevent secrets or credentials from persisting.',
         'You can inspect, search, edit, or purge memories anytime in Settings > Personalization or via the Memory Vault modal.'
       ]
@@ -141,7 +141,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
       title: 'Aesthetic Presets & Visual Systems',
       summary: 'Eight handcrafted design systems balancing typographic rhythm and architectural contrast.',
       content: [
-        'Choose from Aira Atelier, Warm Parchment, Liquid Glass, Industrial Brutalist, Nordic Earth, Solaris Gold, Tokyo Cyber, or Vanguard Monolith.',
+        'Choose from Neyrin Atelier, Warm Parchment, Liquid Glass, Industrial Brutalist, Nordic Earth, Solaris Gold, Tokyo Cyber, or Vanguard Monolith.',
         'All presets seamlessly adapt across Light, Dark, and System appearance modes.',
         'Visual preferences persist automatically across your browser sessions.'
       ]
@@ -152,7 +152,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
       title: 'Artifact Studio & Live Previews',
       summary: 'Interactive rendering for React components, SVG illustrations, HTML5 prototypes, and Mermaid diagrams.',
       content: [
-        'When AIRA generates comprehensive code or diagrams, Artifact Studio opens in a split-screen canvas.',
+        'When Neyrin generates comprehensive code or diagrams, Artifact Studio opens in a split-screen canvas.',
         'Features include live interactive preview, syntax-highlighted code inspection, copy-to-clipboard, and version history.',
         'Toggle automatic artifact opening in Settings > General.'
       ]
@@ -174,7 +174,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
       title: 'Connection & Stream Recovery',
       summary: 'Resolving streaming interruptions, rate limit delays, or network reconnections.',
       content: [
-        'If an SSE response stream is interrupted, AIRA automatically attempts state resumption without losing previous turns.',
+        'If an SSE response stream is interrupted, Neyrin automatically attempts state resumption without losing previous turns.',
         'If you encounter a rate limit warning, allow the countdown timer to refresh or switch to an alternate provider in Settings.',
         'To force a fresh session, use Settings > Privacy & Data > Clear Application Cache.'
       ]
@@ -198,7 +198,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
       title: 'Privacy Controls & Data Ownership',
       summary: 'Full control over data retention, local exports, and telemetry settings.',
       content: [
-        'You own your conversational data. AIRA does not sell or distribute personal training data.',
+        'You own your conversational data. Neyrin does not sell or distribute personal training data.',
         'Export your full conversational history and project configurations anytime in JSON format.',
         'Review complete privacy controls in the dedicated Privacy Center.'
       ],
@@ -258,7 +258,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
             </div>
             <div>
               <h2 id="help-center-title" className="text-base font-bold text-claude-text-light dark:text-white tracking-tight">
-                AIRA Help Center & Guides
+                Neyrin Help Center & Guides
               </h2>
               <p className="text-xs text-claude-muted-light dark:text-claude-muted-dark">
                 Searchable documentation, architecture manuals, and support resources

@@ -67,7 +67,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       {
         id: 'new-chat',
         label: 'New chat',
-        description: 'Start a fresh Aira conversation',
+        description: 'Start a fresh Neyrin conversation',
         keywords: 'new chat task conversation',
         icon: <Plus className="h-4 w-4" />,
         run: onNewChat,
@@ -160,7 +160,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           <motion.div
             role="dialog"
             aria-modal="true"
-            aria-label="Aira command search"
+            aria-label="Neyrin command search"
             initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -10, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.985 }}

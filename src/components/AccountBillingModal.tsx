@@ -233,7 +233,7 @@ export const AccountBillingModal: React.FC<AccountBillingModalProps> = ({
                 Account & Billing Center
               </h2>
               <p className="text-xs text-stone-400">
-                {sessionVerified ? (user?.email || user?.name || 'Signed-in account') : 'Guest or unconfirmed session'} · AIRA Account
+                {sessionVerified ? (user?.email || user?.name || 'Signed-in account') : 'Guest or unconfirmed session'} · Neyrin Account
               </p>
             </div>
           </div>
@@ -402,7 +402,7 @@ export const AccountBillingModal: React.FC<AccountBillingModalProps> = ({
                   Financial Ledger Protection
                 </div>
                 <p>
-                  AIRA records usage and credit reservations in your account ledger. If current balances cannot be retrieved, the values remain unavailable until your account data is confirmed.
+                  Neyrin records usage and credit reservations in your account ledger. If current balances cannot be retrieved, the values remain unavailable until your account data is confirmed.
                 </p>
               </div>
             </div>
@@ -572,7 +572,7 @@ export const AccountBillingModal: React.FC<AccountBillingModalProps> = ({
               <h4 className="text-sm font-semibold text-white">Session & Identity Integrity</h4>
               {!sessionVerified && identity.status !== 'checking' && identity.status !== 'syncing' && (
                 <button type="button" onClick={() => setSessionRefreshCount((count) => count + 1)} className="text-xs text-blue-300 underline underline-offset-2">
-                  Recheck session with AIRA
+                  Recheck session with Neyrin
                 </button>
               )}
               <div className="p-4 rounded-xl bg-stone-900/60 border border-white/10 space-y-3">

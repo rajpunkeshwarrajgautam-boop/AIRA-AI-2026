@@ -59,7 +59,7 @@ export function formatProvenanceBadge(provenance: NonNullable<Message['provenanc
       ? 'OpenAI'
       : provenance.provider === 'mock'
       ? 'Mock'
-      : 'Aira';
+      : 'Neyrin';
 
   const modelLabel = provenance.executedModel.split('/').pop() || provenance.executedModel;
   const isVerified = Boolean(provenance.verified);
@@ -197,7 +197,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
           <div className="min-w-0 flex-1 space-y-3">
             <div className="flex items-center gap-2.5">
               <span className="text-sm font-semibold tracking-tight text-claude-text-light dark:text-claude-text-dark">
-                Aira
+                Neyrin
               </span>
               {message.provenance ? (() => {
                 const badge = formatProvenanceBadge(message.provenance);

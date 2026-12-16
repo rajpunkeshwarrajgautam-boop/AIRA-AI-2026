@@ -171,7 +171,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
             {extendedThinking && activeModelInfo.supportsThinking && <Brain className="h-3.5 w-3.5 text-claude-accentInk" />}
           </span>
           <span className="hidden text-[10px] font-medium text-claude-muted-light sm:block dark:text-claude-muted-dark">
-            {activeModelInfo.badge || 'Aira'} · {activeModelInfo.contextWindow}
+            {activeModelInfo.badge || 'Neyrin'} · {activeModelInfo.contextWindow}
           </span>
         </span>
         <motion.span
@@ -197,7 +197,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
           >
             <div className="flex items-center justify-between px-2.5 pb-2 pt-1.5">
               <div>
-                <div className="text-xs font-semibold text-claude-muted-light dark:text-claude-muted-dark">Aira intelligence</div>
+                <div className="text-xs font-semibold text-claude-muted-light dark:text-claude-muted-dark">Neyrin intelligence</div>
                 <div className="mt-0.5 text-[12px] font-medium text-claude-text-light dark:text-white">Choose the engine for this task</div>
               </div>
               <span className="rounded-lg bg-claude-terracotta/10 p-1.5 text-claude-accentInk">
@@ -205,7 +205,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
               </span>
             </div>
 
-            <div role="listbox" aria-label="Available Aira models" className="space-y-1">
+            <div role="listbox" aria-label="Available Neyrin models" className="space-y-1">
               {AVAILABLE_MODELS.map(model => {
                 const selected = model.id === currentModel;
                 const focused = model.id === activeRow;

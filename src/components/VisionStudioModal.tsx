@@ -196,7 +196,7 @@ export const VisionStudioModal: React.FC<VisionStudioModalProps> = ({
             </div>
             <div>
               <h2 className="text-xl font-medium tracking-tight text-white flex items-center gap-2">
-                AIRA Vision Studio
+                Neyrin Vision Studio
                 <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-claude-terracotta/20 text-amber-200 border border-claude-terracotta/30">
                   Multimodal
                 </span>

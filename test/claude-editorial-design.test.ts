@@ -77,11 +77,11 @@ test('Sidebar follows each aesthetic preset and Light/Dark mode', () => {
   }
 });
 
-test('Aira Atelier retains the existing preset ID and updates user-facing text', () => {
+test('Neyrin Atelier retains the existing preset ID and updates user-facing text', () => {
   const settings = read('src/components/SettingsModal.tsx');
-  assert.match(settings, /id: 'linear-precision',\s*name: 'Aira Atelier'/);
+  assert.match(settings, /id: 'linear-precision',\s*name: 'Neyrin Atelier'/);
   assert.doesNotMatch(settings, /Claude Editorial/);
-  assert.match(read('src/components/HelpCenterModal.tsx'), /Choose from Aira Atelier/);
+  assert.match(read('src/components/HelpCenterModal.tsx'), /Choose from Neyrin Atelier/);
 });
 
 test('Greeting removes suggestion cards while keeping mode-specific copy and recent history', () => {
@@ -93,7 +93,7 @@ test('Greeting removes suggestion cards while keeping mode-specific copy and rec
   assert.match(greeting, /Continue:/);
 });
 
-test('Visual refactor keeps AIRA identity and existing interaction contracts', () => {
+test('Visual refactor keeps Neyrin identity and existing interaction contracts', () => {
   const app = read('src/App.tsx');
   const composer = read('src/components/ChatInput.tsx');
   const sidebar = read('src/components/Sidebar.tsx');

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-export const EXACT_BRAND_TITLE = 'Aira AI';
+export const EXACT_BRAND_TITLE = 'Neyrin';
 
 /**
  * Ensures a valid document title is present without overwriting

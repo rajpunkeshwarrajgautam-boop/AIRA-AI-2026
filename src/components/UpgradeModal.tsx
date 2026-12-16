@@ -86,13 +86,13 @@ export function getUpgradeModalConfig(trigger: UpgradeTrigger | null | undefined
 
   if (norm === 'model_requires_account' || norm === 'guest_model_requires_account') {
     return {
-      title: 'Sign In to Access AIRA Auto',
+      title: 'Sign In to Access Neyrin Auto',
       subtitle: 'Dynamic multi-model routing requires a registered account.',
-      description: 'Create a free account to unlock AIRA Auto dynamic routing, persistent chats, and project workspaces.',
+      description: 'Create a free account to unlock Neyrin Auto dynamic routing, persistent chats, and project workspaces.',
       recommendedTier: 'free',
       ctaText: 'Sign In / Sign Up Free',
       features: [
-        'AIRA Auto dynamic model routing',
+        'Neyrin Auto dynamic model routing',
         '15 standard chats daily',
         'Persistent multi-session conversation history',
         '3 Project workspaces',
@@ -130,13 +130,13 @@ export function getUpgradeModalConfig(trigger: UpgradeTrigger | null | undefined
     norm === 'claude-3-opus'
   ) {
     return {
-      title: 'Unlock AIRA Deep & Pro Intelligence',
-      subtitle: 'AIRA Deep and flagship frontier reasoning require AIRA Pro.',
-      description: 'Upgrade to AIRA Pro for 150 daily chats, 7,500 monthly credits, 200 reasoning boosts, isolated Python sandboxes, and headless browser automation.',
+      title: 'Unlock Neyrin Deep & Pro Intelligence',
+      subtitle: 'Neyrin Deep and flagship frontier reasoning require Neyrin Pro.',
+      description: 'Upgrade to Neyrin Pro for 150 daily chats, 7,500 monthly credits, 200 reasoning boosts, isolated Python sandboxes, and headless browser automation.',
       recommendedTier: 'pro',
       ctaText: 'Upgrade to Pro',
       features: [
-        'AIRA Deep frontier model access',
+        'Neyrin Deep frontier model access',
         '200 Complimentary Reasoning Boosts & Extended Thinking',
         '150 Standard Chats / Day with 7,500 monthly credits',
         'Isolated Python Sandbox code execution',
@@ -150,16 +150,16 @@ export function getUpgradeModalConfig(trigger: UpgradeTrigger | null | undefined
 
   if (norm === 'flagship_model' || norm === 'free_to_plus_model') {
     return {
-      title: 'Unlock AIRA Plus & Expanded Models',
-      subtitle: 'High-throughput models and extended daily compute require AIRA Plus or Pro.',
-      description: 'Upgrade to AIRA Plus for 50 chats per day, AIRA Pro model quality, reasoning controls, Vision Studio, and 3,000 monthly credits.',
+      title: 'Unlock Neyrin Plus & Expanded Models',
+      subtitle: 'High-throughput models and extended daily compute require Neyrin Plus or Pro.',
+      description: 'Upgrade to Neyrin Plus for 50 chats per day, Neyrin Pro model quality, reasoning controls, Vision Studio, and 3,000 monthly credits.',
       recommendedTier: 'plus',
       ctaText: 'Upgrade to Plus',
       features: [
         '50 Chats/Day with 3,000 monthly credits',
-        'AIRA Pro model quality & reasoning controls',
+        'Neyrin Pro model quality & reasoning controls',
         'Experimental NVIDIA Nemotron 70B access',
-        'AIRA Vision Studio (Generate & Edit)',
+        'Neyrin Vision Studio (Generate & Edit)',
         '10 Projects & 250 Memories',
       ],
       showResetTimer: false,
@@ -176,8 +176,8 @@ export function getUpgradeModalConfig(trigger: UpgradeTrigger | null | undefined
   ) {
     return {
       title: 'Unlock Autonomous Agent Missions with Plus',
-      subtitle: 'Multi-step goal execution and workflow automation are available on AIRA Plus.',
-      description: 'Upgrade to AIRA Plus to run autonomous agent missions, save up to 3 custom agents, and enjoy 50 daily chats with verified reasoning.',
+      subtitle: 'Multi-step goal execution and workflow automation are available on Neyrin Plus.',
+      description: 'Upgrade to Neyrin Plus to run autonomous agent missions, save up to 3 custom agents, and enjoy 50 daily chats with verified reasoning.',
       recommendedTier: 'plus',
       ctaText: 'Upgrade to Plus',
       features: [
@@ -185,7 +185,7 @@ export function getUpgradeModalConfig(trigger: UpgradeTrigger | null | undefined
         '3 Saved custom agent definitions',
         '50 Standard Chats / Day',
         '3,000 Monthly Premium Credits',
-        'AIRA Vision Studio (Generate & Edit)',
+        'Neyrin Vision Studio (Generate & Edit)',
         '10 Project workspaces & 250 Memories',
       ],
       showResetTimer: false,
@@ -203,8 +203,8 @@ export function getUpgradeModalConfig(trigger: UpgradeTrigger | null | undefined
   ) {
     return {
       title: 'Execute with Live Sandboxes & Browser Tools',
-      subtitle: 'Isolated Python code execution and web browser automation require AIRA Pro.',
-      description: 'AIRA Pro provides isolated Python sandbox runtimes, headless browser tools, up to 20 saved agents, 150 daily chats, and 2 concurrent inference streams.',
+      subtitle: 'Isolated Python code execution and web browser automation require Neyrin Pro.',
+      description: 'Neyrin Pro provides isolated Python sandbox runtimes, headless browser tools, up to 20 saved agents, 150 daily chats, and 2 concurrent inference streams.',
       recommendedTier: 'pro',
       ctaText: 'Upgrade to Pro',
       features: [
@@ -242,7 +242,7 @@ export function getUpgradeModalConfig(trigger: UpgradeTrigger | null | undefined
 
   // Graceful fallback for unknown trigger identifiers
   return {
-    title: 'Upgrade Your AIRA Plan',
+    title: 'Upgrade Your Neyrin Plan',
     subtitle: 'Expand your intelligence, reasoning, and tool limits.',
     description: 'Choose the commercial tier that matches your engineering velocity with transparent compute allowances.',
     recommendedTier: 'plus',

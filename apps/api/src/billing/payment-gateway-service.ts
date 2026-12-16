@@ -2658,7 +2658,7 @@ export class PaymentGatewayService {
       }
 
       const dateStr = new Date(params.now).toISOString().split('T')[0];
-      const planName = COMMERCIAL_PLANS[params.planTier]?.name || (params.planTier === 'pro' ? 'AIRA Pro' : 'AIRA Plus');
+      const planName = COMMERCIAL_PLANS[params.planTier]?.name || (params.planTier === 'pro' ? 'Neyrin Pro' : 'Neyrin Plus');
 
       const invoiceRecord: InvoiceRecord = {
         invoiceNumber,
