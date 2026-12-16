@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Keyboard, X } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 
 interface KeyboardShortcutsModalProps {
   isOpen: boolean;
@@ -25,6 +26,8 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
     typeof navigator !== 'undefined' ? /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform || navigator.userAgent) : false
   );
   const modalRef = useRef<HTMLDivElement>(null);
+
+  useFocusTrap({ isActive: isOpen, onEscape: onClose });
 
   useEffect(() => {
     if (!isOpen) return;
@@ -74,12 +77,13 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div 
+    <div
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="shortcuts-title"
     >
+      <div className="sr-only" aria-live="polite" aria-atomic="true" />
       <motion.div
         ref={modalRef}
         initial={{ opacity: 0, scale: 0.96, y: 8 }}

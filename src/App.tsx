@@ -60,6 +60,8 @@ import { LegalViewerModal } from './components/LegalViewerModal';
 import { ReportBugModal } from './components/ReportBugModal';
 import { UpgradeModal } from './components/UpgradeModal';
 import { MotionStudioModal } from './components/MotionStudioModal';
+import { GenUIModal } from './components/GenUIModal';
+import { DeepResearchPage } from './pages/DeepResearchPage';
 import { FeatureFlagProvider } from './lib/featureFlags';
 import { WhatsNewAnnouncementModal } from './components/WhatsNewAnnouncementModal';
 import { OnboardingWalkthrough } from './components/OnboardingWalkthrough';
@@ -246,6 +248,8 @@ function App() {
   const [isReportBugOpen, setIsReportBugOpen] = useState(false);
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
   const [isMotionStudioOpen, setIsMotionStudioOpen] = useState(false);
+  const [isDeepResearchOpen, setIsDeepResearchOpen] = useState(false);
+  const [isGenGUIModalOpen, setIsGenGUIModalOpen] = useState(false);
   const [upgradeModalTrigger, setUpgradeModalTrigger] = useState<string | null>(null);
   const [entitlementState, setEntitlementState] = useState<EntitlementResolutionState>(() => neonAuth.getCurrentUser() ? 'pending' : 'guest');
   const [userTier, setUserTier] = useState<PlanTier>(() => neonAuth.getCurrentUser() ? 'free' : 'guest');
@@ -283,6 +287,12 @@ function App() {
       const hash = window.location.hash;
       if (viewParam === 'video-studio' || viewParam === 'motion-studio' || hash === '#video-studio' || hash === '#motion-studio') {
         setIsMotionStudioOpen(true);
+      }
+      if (viewParam === 'deep-research' || hash === '#deep-research') {
+        setIsDeepResearchOpen(true);
+      }
+      if (viewParam === 'gen-gui' || hash === '#gen-gui') {
+        setIsGenGUIModalOpen(true);
       }
       const isSettingsPath = url.pathname.includes('/settings');
       if (isSettingsPath || tabParam) {
@@ -1821,6 +1831,8 @@ useEffect(() => {
         onSelectWorkspace={handleSelectWorkspaceMode}
         onOpenProjects={() => setIsProjectsOpen(true)}
         onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenDeepResearch={() => { setIsCommandPaletteOpen(false); setIsDeepResearchOpen(true); }}
+        onOpenGenGUI={() => { setIsCommandPaletteOpen(false); setIsGenGUIModalOpen(true); }}
       />
 
       <ConversationSearchOverlay
@@ -1832,9 +1844,17 @@ useEffect(() => {
         onSelectChat={handleSelectSearchResult}
       />
 
+      <a
+        href="#aira-chat-input"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:bg-claude-bg-light dark:focus:bg-claude-bg-dark focus:text-claude-text-light dark:focus:text-claude-text-dark focus:px-4 focus:py-2 focus:rounded-lg focus:shadow-xl focus:border focus:border-claude-border-light dark:focus:border-claude-border-dark"
+        tabIndex={0}
+      >
+        Skip to chat
+      </a>
+
       <InlineToast message={toastMessage} />
 
-      <main className={`${ADAPTIVE_STUDIO_PREVIEW ? 'aira-adaptive-main ' : 'bg-mesh-canvas '}flex-1 min-w-0 min-h-0 h-[100dvh] flex flex-col overflow-hidden w-full max-w-full`}>
+      <main id="aira-main-content" className={`${ADAPTIVE_STUDIO_PREVIEW ? 'aira-adaptive-main ' : 'bg-mesh-canvas '}flex-1 min-w-0 min-h-0 h-[100dvh] flex flex-col overflow-hidden w-full max-w-full`}>
         <header className={`aira-editorial-header ${ADAPTIVE_STUDIO_PREVIEW ? 'aira-adaptive-header ' : ''}min-h-[60px] h-auto md:h-[64px] shrink-0 px-2 sm:px-3 md:px-6 py-1 md:py-0 flex items-center justify-between max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:auto-rows-min max-sm:gap-y-1 border-b border-claude-border-light dark:border-claude-border-dark gradient-fade-header relative z-30 bg-claude-bg-light dark:bg-claude-bg-dark`}>
           <div className="aira-header-leading flex flex-1 items-center gap-1 min-w-0 max-sm:contents">
             <div className="aira-header-primary flex min-w-0 items-center gap-1 max-sm:flex-wrap">
@@ -1940,6 +1960,15 @@ useEffect(() => {
           </div>
         </header>
 
+        {isDeepResearchOpen && (
+          <div className="flex-1 overflow-y-auto">
+            <DeepResearchPage onNavigate={(page) => {
+              if (page === 'chat') setIsDeepResearchOpen(false);
+            }} />
+          </div>
+        )}
+
+        {!isDeepResearchOpen && (
         <MessageFeed
           ref={messageFeedRef}
           conversationId={activeConversation?.id || 'new'}
@@ -1982,6 +2011,7 @@ useEffect(() => {
             />
           )}
         />
+        )}
 
         {/* Persistent Composer (Visible in both Chat Mode and Agent Mode) */}
         <div className={`${ADAPTIVE_STUDIO_PREVIEW ? 'aira-adaptive-composer ' : ''}shrink-0 min-w-0 relative z-10 pt-2 sm:pt-4 gradient-mask-bottom`}>
@@ -2324,6 +2354,11 @@ useEffect(() => {
         <MotionStudioModal
           isOpen={isMotionStudioOpen}
           onClose={() => setIsMotionStudioOpen(false)}
+        />
+
+        <GenUIModal
+          isOpen={isGenGUIModalOpen}
+          onClose={() => setIsGenGUIModalOpen(false)}
         />
       </React.Suspense>
     </div>

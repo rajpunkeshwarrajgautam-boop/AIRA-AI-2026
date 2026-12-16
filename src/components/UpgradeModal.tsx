@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import type { PlanTier } from '../types/commercial-types';
 import { COMMERCIAL_PLANS } from '../types/commercial-types';
+import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useAnnounce } from '../hooks/useAnnounce';
 
 export type UpgradeTrigger =
   | 'guest_limit'
@@ -281,6 +283,12 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
   const [countdown, setCountdown] = useState(calculateCountdownToUtcMidnight);
   const [notice, setNotice] = useState<string | null>(null);
 
+  // WCAG 2.4.3 Focus Mode — trap Tab/Shift+Tab inside dialog; Escape → onClose
+  useFocusTrap({ isActive: isOpen, onEscape: onClose });
+
+  // WCAG 4.1.3 Status messages for screen readers
+  const { announce } = useAnnounce();
+
   useEffect(() => {
     if (!isOpen) return;
     setNotice(null);
@@ -290,41 +298,34 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
     return () => clearInterval(interval);
   }, [isOpen]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
-
   if (!isOpen) return null;
 
   const handlePrimaryAction = () => {
     if (config.recommendedTier === 'free' && onOpenAuth) {
       onClose();
       onOpenAuth();
+      announce('Please sign in or create your account to continue.', 'polite');
       return;
     }
 
     if (onUpgrade) {
       onUpgrade(config.recommendedTier);
       setNotice('Paid checkout is in preview. Commercial checkout is isolated.');
+      announce(`Upgrading to ${config.recommendedTier}. Checkout is currently offline.`, 'assertive');
       return;
     }
 
     if (onOpenPricing) {
       onClose();
       onOpenPricing();
+      announce('Opening pricing plans.', 'polite');
       return;
     }
 
     if (onOpenPlanSettings) {
       onClose();
       onOpenPlanSettings();
+      announce('Opening plan settings.', 'polite');
       return;
     }
 
@@ -352,6 +353,8 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
           onClick={(e) => e.stopPropagation()}
           className="relative w-full max-w-[358px] sm:max-w-lg rounded-2xl sm:rounded-[1.75rem] border border-claude-border-light dark:border-white/10 bg-claude-surface-light dark:bg-stone-900 shadow-lg overflow-hidden flex flex-col my-auto text-claude-text-light dark:text-white"
         >
+          {/* WCAG 4.1.3 Status region */}
+          <div aria-live="polite" aria-atomic="true" className="sr-only" />
           {/* Header Banner */}
           <div className="relative px-5 sm:px-6 pt-5 pb-4 border-b border-claude-border-light/80 dark:border-white/10 bg-gradient-to-br from-claude-terracotta/10 via-transparent to-transparent">
             <div className="flex items-start justify-between gap-3">

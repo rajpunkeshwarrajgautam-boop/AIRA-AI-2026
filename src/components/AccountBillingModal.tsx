@@ -19,6 +19,8 @@ import {
   linkedProviderNames,
   parseBillingSummary
 } from '../lib/accountBillingTruth';
+import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useAnnounce } from '../hooks/useAnnounce';
 
 interface AccountBillingModalProps {
   isOpen: boolean;
@@ -48,7 +50,6 @@ export const AccountBillingModal: React.FC<AccountBillingModalProps> = ({
     providers: string[] | null;
   }>({ status: 'checking', principalId: null, providers: null });
   const [topUpCurrency, setTopUpCurrency] = useState<CurrencyCode>('INR');
-  const [topUpNotice, setTopUpNotice] = useState<string | null>(null);
 
   useEffect(() => {
     return neonAuth.onAuthStateChange((nextUser) => setUser(nextUser));
@@ -159,48 +160,24 @@ export const AccountBillingModal: React.FC<AccountBillingModalProps> = ({
   const sessionVerified = identity.status === 'verified' && Boolean(user?.id) && identity.principalId === user?.id;
   const confirmedBilling = sessionVerified && billingPrincipalId === user?.id ? billingSummary : null;
 
-  const handleTopUp = async (_credits: number, _inrPrice: number, _usdPrice: number) => {
-    setTopUpNotice('Credit top-up checkout is in preview mode. Commercial payments are currently inactive.');
-  };
+  // WCAG 2.4.3 Focus Mode — trap Tab/Shift+Tab inside dialog; Escape → onClose
+  useFocusTrap({ isActive: isOpen, onEscape: onClose });
 
-  // Keep keyboard focus inside the open dialog, close with Escape, and
-  // return focus to the previously active control after it closes.
+  // WCAG 4.1.3 Status messages for screen readers
+  const { announce } = useAnnounce();
+
+  // Announce billing load completion to screen readers
   useEffect(() => {
+    if (loading) return;
     if (!isOpen) return;
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const dialog = billingDialogRef.current;
-    dialog?.focus({ preventScroll: true });
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onCloseRef.current();
-        return;
-      }
-      if (event.key !== 'Tab' || !dialog) return;
-      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-      )).filter(element => element.getClientRects().length > 0);
-      if (!focusable.length) {
-        event.preventDefault();
-        dialog.focus();
-        return;
-      }
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && (document.activeElement === last || document.activeElement === dialog)) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      previousFocus?.focus({ preventScroll: true });
-    };
-  }, [isOpen]);
+    if (billingError) {
+      announce('Billing information could not be loaded.', 'assertive');
+      return;
+    }
+    if (confirmedBilling) {
+      announce('Billing information loaded.', 'polite');
+    }
+  }, [loading, billingError, confirmedBilling, isOpen, announce]);
 
   if (!isOpen) return null;
 
@@ -504,12 +481,6 @@ export const AccountBillingModal: React.FC<AccountBillingModalProps> = ({
                 </div>
               </div>
 
-              {topUpNotice && (
-                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs">
-                  {topUpNotice}
-                </div>
-              )}
-
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="p-5 rounded-2xl bg-claude-surface2-light/70 dark:bg-claude-surface2-dark border border-claude-border-light dark:border-white/10 flex flex-col justify-between">
                   <div>
@@ -619,6 +590,7 @@ export const AccountBillingModal: React.FC<AccountBillingModalProps> = ({
             </div>
           )}
         </div>
+        <div className="sr-only" aria-live="polite" aria-atomic="true" />
       </motion.div>
     </div>
   );

@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { neonAuth, NeonUser, NeonSessionData } from '../lib/neonAuth';
+import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useAnnounce } from '../hooks/useAnnounce';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -145,6 +147,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
+  // WCAG 2.4.3 Focus Mode — trap Tab/Shift+Tab inside dialog; Escape → onClose
+  useFocusTrap({ isActive: isOpen, onEscape: onClose });
+
+  // WCAG 4.1.3 Status messages for screen readers
+  const { announce } = useAnnounce();
+
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
@@ -161,6 +169,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
         preserveGuestData
       });
       setSuccessMessage(`Welcome back, ${user.name || user.email}!`);
+      announce('Signed in successfully', 'polite');
       onAuthSuccess?.(user);
     } catch (err: any) {
       setErrorMessage(err.message || 'Failed to sign in. Please verify your credentials.');
@@ -196,6 +205,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
         preserveGuestData
       });
       setSuccessMessage(`Account created successfully! Welcome to AIRA, ${user.name}!`);
+      announce('Account created successfully', 'polite');
       onAuthSuccess?.(user);
     } catch (err: any) {
       setErrorMessage(err.message || 'Registration failed. Please try again.');
@@ -1163,6 +1173,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
           </div>
         </motion.div>
       </div>
+      {/* WCAG 4.1.3 aria-live region for screen reader announcements */}
+      <div aria-live="polite" aria-atomic="true" className="sr-only" />
     </AnimatePresence>
   );
 };

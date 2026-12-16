@@ -3,6 +3,8 @@ import { X, Check, Shield, ArrowRight, Lock, CreditCard } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { PlanTier, CurrencyCode } from '../types/commercial-types';
 import { authenticatedApiFetch } from '../lib/neonAuth';
+import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useAnnounce } from '../hooks/useAnnounce';
 
 export type CheckoutState =
   | 'IDLE'
@@ -476,6 +478,12 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     onClose();
   }, [onClose, checkoutNotice]);
 
+  // WCAG 2.4.3 Focus Mode — trap Tab/Shift+Tab inside dialog; Escape → handleModalClose
+  useFocusTrap({ isActive: isOpen, onEscape: handleModalClose });
+
+  // WCAG 4.1.3 Status messages for screen readers
+  const { announce } = useAnnounce();
+
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
@@ -701,6 +709,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
             });
             onSubscriptionActivated?.(confirmedPlan);
           } catch {}
+          announce(`Welcome to ${data.planId === 'pro' ? 'AIRA Pro' : 'AIRA Plus'}! Your subscription is now active.`, 'polite');
           setCheckoutState('COMPLETED');
         }
         setCheckoutNotice(data.message || 'Checkout status verified.');
@@ -921,6 +930,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
       if (!res.ok) {
         isSubmittingRef.current = false;
         setCheckoutState('DEFINITIVE_FAILURE');
+        announce('Checkout failed. Please check your details and try again.', 'assertive');
         setLoadingPlan(null);
         setActivePlanTier(null);
 
@@ -1191,6 +1201,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                               invoiceNumber: latestInv?.invoiceNumber || null,
                               paymentRef
                             });
+                            announce(`Welcome to ${tier === 'pro' ? 'AIRA Pro' : 'AIRA Plus'}! Your subscription is now active.`, 'polite');
                             setCheckoutState('COMPLETED');
                             setCheckoutNotice(`Subscription active: Welcome to ${tier === 'pro' ? 'AIRA Pro' : 'AIRA Plus'}! Paid features and monthly credits are now unlocked.`);
                             onSubscriptionActivated?.(tier);
@@ -1315,6 +1326,9 @@ export const PricingModal: React.FC<PricingModalProps> = ({
         exit={{ opacity: 0, scale: 0.95 }}
         className="relative my-2 sm:my-8 max-h-[92dvh] w-full max-w-5xl overflow-y-auto rounded-3xl border border-claude-border-light dark:border-white/10 bg-claude-surface-light dark:bg-claude-surface-dark text-claude-text-light dark:text-white shadow-2xl"
       >
+        {/* WCAG 4.1.3 Status messages for screen readers */}
+        <div aria-live="polite" aria-atomic="true" className="sr-only" />
+
         {/* Header */}
         <div className="p-4 sm:p-6 md:p-8 border-b border-claude-border-light dark:border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 bg-claude-surface2-light/50 dark:bg-transparent">
           <div>

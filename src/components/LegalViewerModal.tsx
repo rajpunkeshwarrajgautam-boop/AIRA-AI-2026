@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { FileText, X, AlertTriangle, Printer } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useAnnounce } from '../hooks/useAnnounce';
 
 interface LegalViewerModalProps {
   isOpen: boolean;
@@ -15,6 +17,8 @@ export const LegalViewerModal: React.FC<LegalViewerModalProps> = ({
 }) => {
   const [activeDoc, setActiveDoc] = useState<'terms' | 'privacy'>(initialDocument);
   const modalRef = useRef<HTMLDivElement>(null);
+
+  useFocusTrap({ isActive: isOpen, onEscape: onClose });
 
   useEffect(() => {
     setActiveDoc(initialDocument);
@@ -32,15 +36,18 @@ export const LegalViewerModal: React.FC<LegalViewerModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
+  const { announce } = useAnnounce();
+
   if (!isOpen) return null;
 
   return (
-    <div 
+    <div
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="legal-viewer-title"
     >
+      <div className="sr-only" aria-live="polite" aria-atomic="true" />
       <motion.div
         ref={modalRef}
         initial={{ opacity: 0, scale: 0.96, y: 8 }}
@@ -72,7 +79,7 @@ export const LegalViewerModal: React.FC<LegalViewerModalProps> = ({
 
           <div className="flex items-center gap-2">
             <button
-              onClick={() => window.print()}
+              onClick={() => { window.print(); announce('Policy document sent to printer', 'polite'); }}
               className="p-2 rounded-xl text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light dark:hover:text-white hover:bg-claude-surface2-light dark:hover:bg-white/5 transition-colors"
               title="Print policy"
               aria-label="Print policy"

@@ -13,6 +13,8 @@ import {
   dismissAnnouncement,
   getDismissedAnnouncementIds
 } from '../utils/announcements';
+import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useAnnounce } from '../hooks/useAnnounce';
 
 export interface WhatsNewAnnouncementModalProps {
   isOpen: boolean;
@@ -40,6 +42,8 @@ export const WhatsNewAnnouncementModal: React.FC<WhatsNewAnnouncementModalProps>
     () => new Set(getDismissedAnnouncementIds(userId))
   );
 
+  useFocusTrap({ isActive: isOpen, onEscape: onClose });
+
   useEffect(() => {
     if (isOpen) {
       setViewMode(isFirstViewPopup ? 'popup' : 'center');
@@ -60,6 +64,8 @@ export const WhatsNewAnnouncementModal: React.FC<WhatsNewAnnouncementModalProps>
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen]);
 
+  const { announce } = useAnnounce();
+
   const allAnnouncements = useMemo(() => {
     const list = getAnnouncementsForTier(userTier);
     return [...list].sort(
@@ -73,6 +79,7 @@ export const WhatsNewAnnouncementModal: React.FC<WhatsNewAnnouncementModalProps>
     if (activeAnnouncement) {
       dismissAnnouncement(activeAnnouncement.id, userId);
       setDismissedSet(prev => new Set(prev).add(activeAnnouncement.id));
+      announce('Announcement dismissed', 'polite');
     }
     onClose();
   };
@@ -90,6 +97,7 @@ export const WhatsNewAnnouncementModal: React.FC<WhatsNewAnnouncementModalProps>
     }
     onClose();
     if (ctaUrl && onAction) {
+      announce('Opening announcement link', 'polite');
       onAction(ctaUrl);
     }
   };
@@ -104,6 +112,7 @@ export const WhatsNewAnnouncementModal: React.FC<WhatsNewAnnouncementModalProps>
       data-testid="whats-new-modal"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
     >
+      <div className="sr-only" aria-live="polite" aria-atomic="true" />
       <div
         className="w-full max-w-xl max-h-[85vh] flex flex-col rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-white/10 shadow-lg overflow-hidden"
         onClick={e => e.stopPropagation()}

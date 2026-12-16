@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { 
-  Bug, 
-  X, 
-  Send, 
-  CheckCircle2, 
+import {
+  Bug,
+  X,
+  Send,
+  CheckCircle2,
   Info,
   Copy,
   Check,
@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import type { AppSettings } from '../types';
+import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useAnnounce } from '../hooks/useAnnounce';
 
 interface ReportBugModalProps {
   isOpen: boolean;
@@ -49,6 +51,8 @@ export const ReportBugModal: React.FC<ReportBugModalProps> = ({
   const [copiedMarkdown, setCopiedMarkdown] = useState(false);
   const modalRef = useRef<HTMLDivElement>(null);
 
+  useFocusTrap({ isActive: isOpen, onEscape: onClose });
+
   // Compute clean diagnostic payload (no tokens, no transcripts, sanitized geometry & environment)
   const diagnostics = useMemo(() => ({
     timestamp: new Date().toISOString(),
@@ -83,6 +87,8 @@ export const ReportBugModal: React.FC<ReportBugModalProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
+
+  const { announce } = useAnnounce();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -134,6 +140,7 @@ export const ReportBugModal: React.FC<ReportBugModalProps> = ({
     setTimeout(() => {
       setIsSubmitting(false);
       setSubmittedDraftRef(draftId);
+      announce('Defect report draft recorded locally with reference: ' + draftId, 'polite');
     }, 400);
   };
 
@@ -141,6 +148,7 @@ export const ReportBugModal: React.FC<ReportBugModalProps> = ({
     if (!submittedDraftRef) return;
     navigator.clipboard.writeText(submittedDraftRef);
     setCopiedDraftRef(true);
+    announce('Draft reference copied to clipboard', 'polite');
     setTimeout(() => setCopiedDraftRef(false), 2000);
   };
 
@@ -165,6 +173,7 @@ export const ReportBugModal: React.FC<ReportBugModalProps> = ({
 
     navigator.clipboard.writeText(md);
     setCopiedMarkdown(true);
+    announce('Formatted markdown report copied to clipboard', 'polite');
     setTimeout(() => setCopiedMarkdown(false), 2000);
   };
 
@@ -188,6 +197,7 @@ export const ReportBugModal: React.FC<ReportBugModalProps> = ({
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+    announce('Bug report downloaded as JSON', 'polite');
   };
 
   if (!isOpen) return null;
@@ -199,6 +209,7 @@ export const ReportBugModal: React.FC<ReportBugModalProps> = ({
       aria-modal="true"
       aria-labelledby="report-bug-title"
     >
+      <div className="sr-only" aria-live="polite" aria-atomic="true" />
       <motion.div
         ref={modalRef}
         initial={{ opacity: 0, scale: 0.96, y: 8 }}

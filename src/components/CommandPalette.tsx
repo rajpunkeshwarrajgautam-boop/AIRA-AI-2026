@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  Brain,
   Bot,
   Command,
   FolderGit2,
@@ -8,6 +9,7 @@ import {
   Plus,
   Search,
   Settings,
+  Sparkles,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import type { Conversation, Project, WorkspaceMode } from '../types';
@@ -22,6 +24,8 @@ interface CommandPaletteProps {
   onSelectWorkspace: (mode: WorkspaceMode) => void;
   onOpenProjects: () => void;
   onOpenSettings: () => void;
+  onOpenDeepResearch: () => void;
+  onOpenGenGUI: () => void;
 }
 
 type PaletteItem = {
@@ -43,6 +47,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onSelectWorkspace,
   onOpenProjects,
   onOpenSettings,
+  onOpenDeepResearch,
+  onOpenGenGUI,
 }) => {
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -103,6 +109,22 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         keywords: 'settings preferences theme memory',
         icon: <Settings className="h-4 w-4" />,
         run: onOpenSettings,
+      },
+      {
+        id: 'deep-research',
+        label: 'Deep Research',
+        description: 'Autonomous multi-source research with citation-backed findings',
+        keywords: 'deep research browse cite discover analyze autonomous',
+        icon: <Brain className="h-4 w-4" />,
+        run: onOpenDeepResearch,
+      },
+      {
+        id: 'gen-gui',
+        label: 'GenGUI Designer',
+        description: 'AI-powered declarative GUI generation with layered component schemas',
+        keywords: 'gen gui designer generate interface ui layout schema component',
+        icon: <Sparkles className="h-4 w-4" />,
+        run: onOpenGenGUI,
       },
     ];
 

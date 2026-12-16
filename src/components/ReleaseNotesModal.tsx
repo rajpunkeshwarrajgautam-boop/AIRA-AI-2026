@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Newspaper, X, Calendar, CheckCircle2 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 
 interface ReleaseNotesModalProps {
   isOpen: boolean;
@@ -24,6 +25,8 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
   onOpenHelpCenter,
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
+
+  useFocusTrap({ isActive: isOpen, onEscape: onClose });
 
   const releases: ReleaseRecord[] = [
     {
@@ -114,12 +117,13 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div 
+    <div
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="release-notes-title"
     >
+      <div className="sr-only" aria-live="polite" aria-atomic="true" />
       <motion.div
         ref={modalRef}
         initial={{ opacity: 0, scale: 0.96, y: 8 }}

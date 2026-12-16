@@ -45,6 +45,8 @@ import { COMMERCIAL_PLANS, PlanTier, PaymentMethodSummary, GlobalBillingProfile 
 import { resetDismissedAnnouncements } from '../utils/announcements';
 import { agentMemory } from '../utils/agentMemoryEngine';
 import { createWorkspaceBackup, validateAndParseBackup } from '../utils/workspaceBackup';
+import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useAnnounce } from '../hooks/useAnnounce';
 
 export interface PresetTheme {
   id: NonNullable<AppSettings['aestheticPreset']>;
@@ -229,6 +231,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const closeHandler = useRef(onClose);
+
+  // WCAG 2.4.3 Focus Mode — trap Tab/Shift+Tab inside dialog; Escape → onClose
+  useFocusTrap({ isActive: isOpen, onEscape: onClose });
+
+  // WCAG 4.1.3 Status messages for screen readers
+  const { announce } = useAnnounce();
 
   useEffect(() => {
     if (isOpen) {
@@ -903,6 +911,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const save = () => {
     onSaveSettings(form);
     setSaved(true);
+    announce('Settings saved successfully', 'polite');
     setTimeout(() => {
       setSaved(false);
       onClose();
@@ -2857,6 +2866,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </motion.button>
               </div>
             </footer>
+            {/* WCAG 4.1.3 aria-live region for screen reader announcements */}
+            <div aria-live="polite" aria-atomic="true" className="sr-only" />
           </motion.div>
         </div>
       )}

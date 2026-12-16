@@ -1,20 +1,22 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { 
-  HelpCircle, 
-  Search, 
-  X, 
-  Compass, 
-  Cpu, 
-  Brain, 
-  Code2, 
-  UploadCloud, 
-  AlertTriangle, 
-  LifeBuoy, 
-  ChevronRight, 
+import {
+  HelpCircle,
+  Search,
+  X,
+  Compass,
+  Cpu,
+  Brain,
+  Code2,
+  UploadCloud,
+  AlertTriangle,
+  LifeBuoy,
+  ChevronRight,
   ExternalLink,
   Bug
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useAnnounce } from '../hooks/useAnnounce';
 
 interface HelpCenterModalProps {
   isOpen: boolean;
@@ -219,6 +221,8 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
     });
   }, [articles, selectedCategory, searchQuery]);
 
+  useFocusTrap({ isActive: isOpen, onEscape: onClose });
+
   // Trap focus and handle escape
   useEffect(() => {
     if (!isOpen) return;
@@ -233,6 +237,8 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
+  const { announce } = useAnnounce();
+
   if (!isOpen) return null;
 
   return (
@@ -242,6 +248,8 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
       aria-modal="true"
       aria-labelledby="help-center-title"
     >
+      <div className="sr-only" aria-live="polite" aria-atomic="true" />
+
       <motion.div
         ref={modalRef}
         initial={{ opacity: 0, scale: 0.96, y: 8 }}
@@ -375,6 +383,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                               onClick={() => {
                                 article.actionHandler?.();
                                 onClose();
+                                announce(article.actionLabel + ' opened.', 'polite');
                               }}
                               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-aira-blue/10 hover:bg-aira-blue/20 text-aira-blue dark:text-aira-cyan font-semibold transition-colors"
                             >

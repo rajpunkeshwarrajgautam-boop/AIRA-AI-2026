@@ -15,10 +15,11 @@ import {
   VolumeX,
   ExternalLink,
   Check,
-  Copy,
-  Gauge
+  Copy
 } from 'lucide-react';
-import { SHOWCASE_SCENES, type ShowcaseScene } from '../video/types';
+import { SHOWCASE_SCENES } from '../video/types';
+import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useAnnounce } from '../hooks/useAnnounce';
 
 interface MotionStudioModalProps {
   isOpen: boolean;
@@ -39,7 +40,10 @@ export const MotionStudioModal: React.FC<MotionStudioModalProps> = ({
   const [copiedCode, setCopiedCode] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
+  useFocusTrap({ isActive: isOpen, onEscape: onClose });
+
   const containerRef = useRef<HTMLDivElement>(null);
+  const { announce } = useAnnounce();
   const scene = SHOWCASE_SCENES[currentSceneIndex] || SHOWCASE_SCENES[0];
   const totalScenes = SHOWCASE_SCENES.length;
   const SCENE_DURATION_MS = 5000; // 5 seconds per scene
@@ -144,6 +148,7 @@ const MainSequence = () => {
 };`;
     navigator.clipboard.writeText(code);
     setCopiedCode(true);
+    announce('Remotion code copied to clipboard', 'polite');
     setTimeout(() => setCopiedCode(false), 2000);
   }, []);
 
@@ -163,6 +168,7 @@ const MainSequence = () => {
       aria-modal="true"
       aria-labelledby="motion-studio-title"
     >
+      <div className="sr-only" aria-live="polite" aria-atomic="true" />
       <div
         ref={containerRef}
         className={`w-full max-w-6xl h-[92vh] flex flex-col studio-shell border border-[var(--color-studio-rule)] shadow-lg overflow-hidden ${
