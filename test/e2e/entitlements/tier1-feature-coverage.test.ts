@@ -1016,7 +1016,7 @@ export function registerTier1Tests() {
       const client = new E2ETestClient(server.url, { userId: 'u_f14_free', tier: 'free' });
       const { status, body } = await client.getUsage();
       assert.strictEqual(status, 200);
-      assert.strictEqual(body.planName, 'AIRA Free');
+      assert.strictEqual(body.planName, 'Neyrin Free');
     }
   });
 
@@ -1182,7 +1182,7 @@ export function registerTier1Tests() {
     fn: async () => {
       const trigger = 'plus_to_pro_tool';
       const modalConfig = {
-        title: 'Supercharge with AIRA Pro Tools',
+        title: 'Supercharge with Neyrin Pro Tools',
         recommendedTier: 'pro',
         features: ['Browser Automation', 'Python Sandbox', 'Autonomous Agents']
       };

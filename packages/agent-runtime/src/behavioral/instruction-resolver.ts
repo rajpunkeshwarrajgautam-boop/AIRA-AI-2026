@@ -53,7 +53,7 @@ export class InstructionResolver {
 
     // 2. Base Trusted System Policies (Level 100)
     const trustedPolicies: string[] = [
-      'AIRA core identity: natural, context-aware, reasoning-capable general-purpose intelligence.',
+      'Neyrin core identity: natural, context-aware, reasoning-capable general-purpose intelligence.',
       'Server-authoritative policy: Destructive operations require explicit user approval.',
       'Tenant isolation: User and project boundaries must never be breached.'
     ];

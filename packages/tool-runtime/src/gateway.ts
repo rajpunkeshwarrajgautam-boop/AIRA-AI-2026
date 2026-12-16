@@ -363,7 +363,7 @@ export class ToolGateway extends EventEmitter {
     }
     if (def.name.startsWith('browser_') || toolName.startsWith('browser_')) {
         if (!isFeatureAllowedForTier('browsertools', callerTier)) {
-          const errorMsg = 'PLAN_TOOL_RESTRICTED: Browser execution tools require AIRA Pro plan.';
+          const errorMsg = 'PLAN_TOOL_RESTRICTED: Browser execution tools require Neyrin Pro plan.';
           this.emit('tool.permission_denied', { callId, runId, toolId: def.id, toolName: def.name, reason: errorMsg });
           return {
             toolCallId: callId,
@@ -380,7 +380,7 @@ export class ToolGateway extends EventEmitter {
 
       if (def.name === 'python_sandbox' || toolName === 'python_sandbox') {
         if (!isFeatureAllowedForTier('pythonsandbox', callerTier)) {
-          const errorMsg = 'PLAN_TOOL_RESTRICTED: Python Sandbox execution requires AIRA Pro plan.';
+          const errorMsg = 'PLAN_TOOL_RESTRICTED: Python Sandbox execution requires Neyrin Pro plan.';
           this.emit('tool.permission_denied', { callId, runId, toolId: def.id, toolName: def.name, reason: errorMsg });
           return {
             toolCallId: callId,

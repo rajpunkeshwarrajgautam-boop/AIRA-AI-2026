@@ -2826,7 +2826,7 @@ app.get('/api/knowledge/memories/export', async (req: Request, res: Response) =>
     isSystem: false
   };
   const memories = await knowledgeEngine.getMemories(scope);
-  res.setHeader('Content-Disposition', 'attachment; filename="aira-memory-export.json"');
+  res.setHeader('Content-Disposition', 'attachment; filename="neyrin-memory-export.json"');
   res.setHeader('Content-Type', 'application/json');
   res.send(JSON.stringify({ exportedAt: Date.now(), principalId: req.principal?.userId, memories }, null, 2));
 });

@@ -84,7 +84,7 @@ try {
 
     try {
       await page.goto(url.toString(), { waitUntil: 'domcontentloaded', timeout: 60000 });
-      await page.getByRole('textbox', { name: 'Message Aira' })
+      await page.getByRole('textbox', { name: 'Message Neyrin' })
         .waitFor({ state: 'visible', timeout: 25000 });
       // The header defect is in the adaptive shell. A preview without the
       // production-matching flag must fail certification rather than skip it.
@@ -108,7 +108,7 @@ try {
       });
       await record('Model selector', async () => {
         await page.getByTestId('model-selector-button').click();
-        await page.getByRole('listbox', { name: 'Available Aira models' })
+        await page.getByRole('listbox', { name: 'Available Neyrin models' })
           .waitFor({ state: 'visible', timeout: 7000 });
       });
       await page.keyboard.press('Escape');
@@ -130,7 +130,7 @@ try {
       });
       await record('Projects', async () => {
         await page.getByRole('button', { name: /^Projects/ }).first().click();
-        const dialog = page.getByRole('dialog', { name: 'Aira Projects' });
+        const dialog = page.getByRole('dialog', { name: 'Neyrin Projects' });
         await dialog.waitFor({ state: 'visible', timeout: 8000 });
         const box = await dialog.boundingBox();
         assert(box && box.x >= -2 && box.x + box.width <= width + 2 &&
@@ -185,7 +185,7 @@ try {
         // Reload a fresh guest composer: do not depend on a closing account
         // dropdown or mobile sidebar animation from the previous surface.
         await page.goto(url.toString(), { waitUntil: 'domcontentloaded', timeout: 15000 });
-        await page.getByRole('textbox', {name:'Message Aira'}).fill(
+        await page.getByRole('textbox', {name:'Message Neyrin'}).fill(
           'Long composer content to test wrapping and scrolling. '.repeat(35));
         const composer = await page.locator('.aira-composer-card').boundingBox();
         assert(composer && composer.x >= -2 && composer.x + composer.width <= width + 2 &&

@@ -91,7 +91,7 @@ export const DownloadAppsModal: React.FC<DownloadAppsModalProps> = ({
       status: 'roadmap',
       badge: 'Unreleased / Roadmap',
       description: 'Dedicated macOS desktop application.',
-      details: 'Not currently distributed. Please use AIRA via web browser or PWA on macOS.'
+      details: 'Not currently distributed. Please use Neyrin via web browser or PWA on macOS.'
     },
     {
       id: 'windows',
@@ -100,7 +100,7 @@ export const DownloadAppsModal: React.FC<DownloadAppsModalProps> = ({
       status: 'roadmap',
       badge: 'Unreleased / Roadmap',
       description: 'Dedicated Windows desktop application.',
-      details: 'Not currently distributed. Please use AIRA via web browser or PWA on Windows.'
+      details: 'Not currently distributed. Please use Neyrin via web browser or PWA on Windows.'
     },
     {
       id: 'mobile',
@@ -138,7 +138,7 @@ export const DownloadAppsModal: React.FC<DownloadAppsModalProps> = ({
             </div>
             <div>
               <h2 id="download-apps-title" className="text-base font-bold text-claude-text-light dark:text-white tracking-tight">
-                AIRA Applications & Platform Availability
+                Neyrin Applications & Platform Availability
               </h2>
               <p className="text-xs text-claude-muted-light dark:text-claude-muted-dark">
                 Progressive Web App installation and platform status
@@ -170,7 +170,7 @@ export const DownloadAppsModal: React.FC<DownloadAppsModalProps> = ({
                 </span>
               </div>
               <p className="text-xs text-claude-muted-light dark:text-claude-muted-dark max-w-md">
-                Install AIRA as a standalone desktop or mobile window with independent dock/taskbar presence, instant loading, and offline asset caching.
+                Install Neyrin as a standalone desktop or mobile window with independent dock/taskbar presence, instant loading, and offline asset caching.
               </p>
             </div>
 
@@ -201,7 +201,7 @@ export const DownloadAppsModal: React.FC<DownloadAppsModalProps> = ({
                 <span>Manual Installation Instructions</span>
               </div>
               <ul className="list-disc list-inside space-y-1 pl-1 text-claude-muted-light dark:text-claude-muted-dark">
-                <li><strong className="text-claude-text-light dark:text-white">Chrome / Edge:</strong> Click the install icon (⊕) in the browser URL bar, or choose Menu &gt; Install AIRA.</li>
+                <li><strong className="text-claude-text-light dark:text-white">Chrome / Edge:</strong> Click the install icon (⊕) in the browser URL bar, or choose Menu &gt; Install Neyrin.</li>
                 <li><strong className="text-claude-text-light dark:text-white">Safari (macOS):</strong> Choose File &gt; Add to Dock.</li>
                 <li><strong className="text-claude-text-light dark:text-white">Safari (iOS):</strong> Tap Share &gt; Add to Home Screen.</li>
               </ul>

@@ -349,7 +349,7 @@ export class BrainV2KnowledgeEngine {
 
   private async extractEntitiesFromContent(sourceId: string, content: string, scope?: PrincipalScope): Promise<void> {
     const srcEnt = await this.addEntity(`src_${sourceId}`, 'source', sourceId, scope);
-    const keywords = ['AIRA', 'Rowboat', 'ModelRouter', 'ToolRuntime', 'Approvals', 'BrainV2', 'SSE', 'Vite'];
+    const keywords = ['Neyrin', 'AIRA', 'Rowboat', 'ModelRouter', 'ToolRuntime', 'Approvals', 'BrainV2', 'SSE', 'Vite'];
     for (const kw of keywords) {
       if (content.includes(kw)) {
         const ent = await this.addEntity(kw, 'concept', sourceId, scope);
@@ -365,14 +365,14 @@ export class BrainV2KnowledgeEngine {
     const sources = await this.repo.listSources(systemScope);
     if (sources.length === 0) {
       await this.ingestDocument(
-        'AIRA Architecture Guide',
-        'Aira AI is an autonomous operating workspace uniting intelligence, deterministic run execution, and human oversight. Subsystems include Model Router, Tool Runtime with permission isolation, Approval Kernel, MCP Host, and Brain v2 Knowledge Engine.',
+        'Neyrin Architecture Guide',
+        'Neyrin is an autonomous operating workspace uniting intelligence, deterministic run execution, and human oversight. Subsystems include Model Router, Tool Runtime with permission isolation, Approval Kernel, MCP Host, and Brain v2 Knowledge Engine.',
         'text/markdown',
         'aira://system/docs/architecture',
         undefined,
         systemScope
       );
-      await this.saveMemory('workspace_identity', 'Aira AI — One workspace. Every intelligence.', 'pattern', 'system', systemScope);
+      await this.saveMemory('workspace_identity', 'Neyrin — One workspace. Every intelligence.', 'pattern', 'system', systemScope);
       await this.saveMemory('execution_boundary', 'Zero client-side secrets. Server-authoritative runs only.', 'constraint', 'system', systemScope);
     }
   }

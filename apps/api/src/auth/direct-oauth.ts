@@ -698,8 +698,8 @@ export class DirectOAuthService {
         officialRecoveryUrl: 'https://github.com/password_reset',
         guidance: 'If you lost access to your GitHub account, use GitHub Account Recovery or two-factor fallback keys.'
       },
-      alternativeLogin: 'If you previously linked both Google and GitHub to your AIRA account, you can sign in using your alternate linked provider at any time.',
-      unlinkingProtection: 'AIRA guarantees you cannot accidentally unlink your last active authentication method.'
+      alternativeLogin: 'If you previously linked both Google and GitHub to your Neyrin account, you can sign in using your alternate linked provider at any time.',
+      unlinkingProtection: 'Neyrin guarantees you cannot accidentally unlink your last active authentication method.'
     };
   }
 }

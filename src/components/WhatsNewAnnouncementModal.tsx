@@ -116,7 +116,7 @@ export const WhatsNewAnnouncementModal: React.FC<WhatsNewAnnouncementModalProps>
             </div>
             <div>
               <h2 id="whats-new-modal-title" className="text-base font-bold text-stone-900 dark:text-white">
-                {viewMode === 'popup' ? "What's New in AIRA" : "What's New & Updates"}
+                {viewMode === 'popup' ? "What's New in Neyrin" : "What's New & Updates"}
               </h2>
               <p className="text-xs text-stone-500 dark:text-stone-400">
                 {viewMode === 'popup'

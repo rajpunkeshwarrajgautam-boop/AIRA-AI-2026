@@ -89,9 +89,9 @@ test('API-01: Autonomous task endpoints enforce fail-closed Plus minimum tier wi
   const authData = await authRes.json() as any;
   assert.equal(authData.error, 'PLAN_CAPABILITY_RESTRICTED');
   assert.equal(authData.requiredTier, 'plus');
-  assert.ok(authData.message.includes('AIRA Plus or higher'));
+  assert.ok(authData.message.includes('Neyrin Plus or higher'));
   // Ensure it does NOT demand hardcoded Pro when Plus suffices
-  assert.ok(!authData.message.includes('requires AIRA Pro only'));
+  assert.ok(!authData.message.includes('requires Neyrin Pro only'));
 });
 
 test('UX-01 & UX-02: resolveModelUpgradeTrigger correctly maps tier boundaries and locks', () => {

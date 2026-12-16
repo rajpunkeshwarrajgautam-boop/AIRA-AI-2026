@@ -696,7 +696,7 @@ describe('Tier 5 Adversarial Stress & Vulnerability Hardening Suite', () => {
 
       assert.strictEqual(browserResult.isError, true);
       assert.strictEqual(browserResult.errorCode, 'PLAN_TOOL_RESTRICTED');
-      assert.match(browserResult.error, /Browser execution tools require AIRA Pro/);
+      assert.match(browserResult.error, /Browser execution tools require Neyrin Pro/);
 
       // 2. Attempt python sandbox execution
       const pythonResult = await gateway.execute({
@@ -707,7 +707,7 @@ describe('Tier 5 Adversarial Stress & Vulnerability Hardening Suite', () => {
 
       assert.strictEqual(pythonResult.isError, true);
       assert.strictEqual(pythonResult.errorCode, 'PLAN_TOOL_RESTRICTED');
-      assert.match(pythonResult.error, /Python Sandbox execution requires AIRA Pro/);
+      assert.match(pythonResult.error, /Python Sandbox execution requires Neyrin Pro/);
     });
 
     test('D4: Concurrent multi-tenant worker execution enforces tenant isolation and zero crosstalk', async () => {

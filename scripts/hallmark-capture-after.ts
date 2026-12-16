@@ -44,7 +44,7 @@ async function generateComparisonHtml(filenames: string[]) {
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>AIRA AI 2026 — Hallmark UNSLOP Visual Comparison</title>
+  <title>Neyrin — Hallmark UNSLOP Visual Comparison</title>
   <style>
     :root {
       --bg: #09090b;
@@ -167,7 +167,7 @@ async function generateComparisonHtml(filenames: string[]) {
 </head>
 <body>
   <header>
-    <h1>AIRA AI 2026 — Hallmark Production UI UNSLOP Visual Comparison</h1>
+    <h1>Neyrin — Hallmark Production UI UNSLOP Visual Comparison</h1>
     <p>Comprehensive visual comparison of production baseline vs Hallmark UNSLOP redesign across viewports and modal surfaces.</p>
     <div class="metrics">
       <div class="metric-pill">Sloplint Floor: <strong>0 FAIL (down from 547)</strong></div>
@@ -225,7 +225,7 @@ async function main() {
 
       // Model Selector open
       try {
-        const modelSelectorBtn = page.locator('button[aria-label="Select AI Model"], button:has-text("Aira Auto"), button:has-text("Aira Fast")').first();
+        const modelSelectorBtn = page.locator('button[aria-label="Select AI Model"], button:has-text("Neyrin Auto"), button:has-text("Neyrin Fast")').first();
         if (await modelSelectorBtn.isVisible()) {
           await modelSelectorBtn.click();
           await page.waitForTimeout(300);
@@ -294,7 +294,7 @@ async function main() {
           window.dispatchEvent(new HashChangeEvent('hashchange'));
         });
         await page.waitForTimeout(500);
-        const billingDialog = page.locator('div[role="dialog"]:has-text("Billing"), div[role="dialog"]:has-text("Subscription"), div:has-text("AIRA Account & Billing")').first();
+        const billingDialog = page.locator('div[role="dialog"]:has-text("Billing"), div[role="dialog"]:has-text("Subscription"), div:has-text("Neyrin Account & Billing")').first();
         if (await billingDialog.isVisible()) {
           await captureShot(page, 'billing-modal-1440.png');
           capturedFilenames.push('billing-modal-1440.png');

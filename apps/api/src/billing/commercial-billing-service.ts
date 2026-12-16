@@ -147,7 +147,7 @@ export class CommercialBillingService {
           balance_before: 0,
           balance_after: 100,
           idempotency_key: `init_grant_${customerId}`,
-          description: 'Welcome credit grant (AIRA Free)',
+          description: 'Welcome credit grant (Neyrin Free)',
           metadata: JSON.stringify({ grantId }),
           created_at: now
         });

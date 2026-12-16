@@ -56,7 +56,7 @@ async function runPreviewAcceptance() {
     assert.strictEqual(response.status(), 200, `Expected HTTP 200 from preview, got ${response.status()}`);
 
     const title = await page.title();
-    assert.ok(title.toLowerCase().includes('aira'), `Page title does not include aira: "${title}"`);
+    assert.ok(title.toLowerCase().includes('neyrin'), `Page title does not include Neyrin: "${title}"`);
     console.log(`  PASS: Preview loaded successfully (HTTP 200, Title: "${title}")`);
 
     // Verify Authoritative Deployment Identity (Mandatory Gate)

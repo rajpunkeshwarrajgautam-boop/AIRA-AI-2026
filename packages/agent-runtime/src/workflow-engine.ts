@@ -564,7 +564,7 @@ Current UTC time: ${now.toISOString()}`;
 
       const prompt = `Conduct comprehensive research on: "${topic}". Decompose key claims, cite authoritative sources with DOI/dates, and synthesize findings.\n\nRetrieved Evidence:\n${researchResults}`;
       const res = await adapter.complete([
-        { role: 'system', content: 'You are Aira AI operating in rigorous research mode. Deliver evidence-backed synthesis with citations.\n' + currentContextMsg },
+        { role: 'system', content: 'You are Neyrin operating in rigorous research mode. Deliver evidence-backed synthesis with citations.\n' + currentContextMsg },
         { role: 'user', content: prompt }
       ], policy);
       return { topic, summary: res.text };
@@ -577,7 +577,7 @@ Current UTC time: ${now.toISOString()}`;
       const policy = this.modelRouter.resolvePolicy(requestedModel, 'ANSWER');
       const adapter = this.modelRouter.getAdapter(policy);
       const res = await adapter.complete([
-        { role: 'system', content: 'You are Aira AI executing workflow synthesis. Produce a structured, verifiable final report.' },
+        { role: 'system', content: 'You are Neyrin executing workflow synthesis. Produce a structured, verifiable final report.' },
         { role: 'user', content: prompt }
       ], policy);
       return { report: res.text };

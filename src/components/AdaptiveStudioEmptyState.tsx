@@ -71,7 +71,7 @@ export const AdaptiveStudioEmptyState: React.FC<AdaptiveStudioEmptyStateProps> =
             Your next creation starts here.
           </h3>
           <p className="text-xs sm:text-sm text-claude-muted-light dark:text-claude-muted-dark leading-relaxed">
-            Ask Aira to build an artifact, or open one from a conversation. Its real preview will appear in this workspace.
+            Ask Neyrin to build an artifact, or open one from a conversation. Its real preview will appear in this workspace.
           </p>
         </div>
 
@@ -82,7 +82,7 @@ export const AdaptiveStudioEmptyState: React.FC<AdaptiveStudioEmptyStateProps> =
 
         <div className="flex items-center gap-1.5 pt-2 text-[11px] text-claude-muted-light/80 dark:text-claude-muted-dark/80">
           <ShieldCheck size={13} className="text-emerald-500/80" aria-hidden="true" />
-          <span>Generated content stays in Aira’s existing isolated preview runtime.</span>
+          <span>Generated content stays in Neyrin’s existing isolated preview runtime.</span>
         </div>
       </div>
     </div>

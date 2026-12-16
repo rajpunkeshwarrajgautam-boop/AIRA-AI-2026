@@ -125,9 +125,9 @@ async function main() {
       await menu.waitFor({ state: 'hidden' });
       await page.setViewportSize({ width, height });
       await trigger.click();
-      await menu.getByRole('option', { name: /Aira Fast/ }).click();
+      await menu.getByRole('option', { name: /Neyrin Fast/ }).click();
       await menu.waitFor({ state: 'hidden' });
-      assert.match(await trigger.innerText(), /Aira Fast/);
+      assert.match(await trigger.innerText(), /Neyrin Fast/);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false);
       assert.deepEqual(errors, []);
       console.log(`PASS welcome/history, compact chat, model menu themes/keyboard/resize ${width}x${height}`);

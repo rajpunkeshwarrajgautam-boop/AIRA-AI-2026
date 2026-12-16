@@ -114,7 +114,7 @@ export class RufloOrchestrationAdapter {
         coordinated: false,
         fallbackToNative: true,
         status: 'DISABLED',
-        reason: 'Ruflo orchestration is feature-flagged OFF. Native AIRA runtime handles task.',
+        reason: 'Ruflo orchestration is feature-flagged OFF. Native Neyrin runtime handles task.',
         durationMs: Date.now() - t0
       };
     }
@@ -150,7 +150,7 @@ export class RufloOrchestrationAdapter {
         coordinated: false,
         fallbackToNative: true,
         status: 'UNAVAILABLE',
-        reason: 'Ruflo daemon or transport is not connected. Seamlessly falling back to native AIRA execution.',
+        reason: 'Ruflo daemon or transport is not connected. Seamlessly falling back to native Neyrin execution.',
         durationMs: Date.now() - t0
       };
     }
@@ -198,7 +198,7 @@ export class RufloOrchestrationAdapter {
         coordinated: false,
         fallbackToNative: true,
         status: this.currentState,
-        reason: `Ruflo transport execution failed (${err?.message || 'Unknown error'}). Seamlessly falling back to native AIRA execution.`,
+        reason: `Ruflo transport execution failed (${err?.message || 'Unknown error'}). Seamlessly falling back to native Neyrin execution.`,
         durationMs: Date.now() - t0
       };
     } finally {

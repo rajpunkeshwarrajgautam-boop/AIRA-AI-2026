@@ -39,11 +39,11 @@ try{
   assert.equal(await page.getByRole('button',{name:'Start build',exact:true}).isEnabled(),false);
   ready=true;await page.getByRole('button',{name:'Check setup again'}).click();
   await page.getByText('Builder is disabled. Complete the sandbox setup.').waitFor({state:'hidden'});
-  await page.getByLabel('What should Aira build?').fill('Build a dashboard');
+  await page.getByLabel('What should Neyrin build?').fill('Build a dashboard');
   const checks=page.locator('[data-testid="builder-workspace"] input[type="checkbox"]');await checks.nth(0).check();await checks.nth(2).check();
   await page.getByRole('button',{name:'Start build',exact:true}).click();
   await page.getByText('MOCK TEST: website file and tool receipts.').waitFor();
-  assert.equal(await page.locator('iframe[title="Aira generated website preview"]').getAttribute('sandbox'),'allow-scripts');
+  assert.equal(await page.locator('iframe[title="Neyrin generated website preview"]').getAttribute('sandbox'),'allow-scripts');
   assert.equal(await page.getByRole('button',{name:'Continue building'}).isEnabled(),true);
   const downloadPromise=page.waitForEvent('download');await page.getByRole('button',{name:/Download website/}).click();const download=await downloadPromise;assert.equal(download.suggestedFilename(),'index.html');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);

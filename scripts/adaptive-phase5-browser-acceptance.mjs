@@ -74,7 +74,7 @@ try {
       await page.locator('[data-testid="artifact-card"]').first().click();
       await page.locator('[data-testid="artifact-studio"]').waitFor();
       assert.equal(await page.getByRole('button', { name: 'Diff', exact: true }).count(), 0);
-      assert.equal(await page.getByRole('button', { name: 'Repair with Aira Agent' }).count(), 0);
+      assert.equal(await page.getByRole('button', { name: 'Repair with Neyrin Agent' }).count(), 0);
       assert.deepEqual(errors, []);
       console.log('PASS 1600x1000: default-off legacy layout and artifact controls unchanged');
       break;
@@ -102,7 +102,7 @@ try {
     const frame = page.frameLocator('iframe[title="Orbit prototype"]');
     await frame.locator('#raise').click({ timeout: 12000 });
     await page.locator('[data-testid="artifact-runtime-error"]').waitFor();
-    await page.getByRole('button', { name: 'Repair with Aira Agent' }).click();
+    await page.getByRole('button', { name: 'Repair with Neyrin Agent' }).click();
     assert.match(await page.locator('main textarea').inputValue(), /Phase5 simulated rejection/);
     await page.locator('select[aria-label="Artifact revision"]').selectOption('1');
     await page.getByRole('button', { name: 'Restore', exact: true }).click();

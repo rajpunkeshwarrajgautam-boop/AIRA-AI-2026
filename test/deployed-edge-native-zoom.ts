@@ -49,7 +49,7 @@ try {
           dpr:0,screen,result:'PASS' as 'PASS'|'FAIL',screenshot:'',issue:''};
         try{
           await page.goto(url.toString(),{waitUntil:'domcontentloaded',timeout:18000});
-          await page.getByRole('textbox',{name:'Message Aira'}).waitFor({state:'visible',timeout:12000});
+          await page.getByRole('textbox',{name:'Message Neyrin'}).waitFor({state:'visible',timeout:12000});
           await page.evaluate('Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, 2500))])');
           await page.evaluate(t=>document.documentElement.classList.toggle('dark',t==='dark'),theme);
           const metrics=await page.evaluate(()=>({
@@ -94,7 +94,7 @@ try {
         });
         await record('Model Selector',async()=>{
           await page.getByTestId('model-selector-button').click();
-          await page.getByRole('listbox',{name:'Available Aira models'}).waitFor({state:'visible',timeout:4000});
+          await page.getByRole('listbox',{name:'Available Neyrin models'}).waitFor({state:'visible',timeout:4000});
         });
         await record('Artifact Studio',async()=>{
           await page.getByTestId('artifact-studio-launcher').click();
@@ -113,7 +113,7 @@ try {
           const open=page.getByRole('button',{name:'Open sidebar navigation'});
           if(await open.isVisible())await open.click();
           await page.getByRole('button',{name:/^Projects/}).first().click();
-          const dlg=page.getByRole('dialog',{name:'Aira Projects'});
+          const dlg=page.getByRole('dialog',{name:'Neyrin Projects'});
           await dlg.waitFor({state:'visible',timeout:4500});
           const front=await dlg.evaluate(el=>{
             const r=el.getBoundingClientRect(), hit=document.elementFromPoint(r.x+r.width/2,r.y+60);

@@ -437,9 +437,9 @@ export const AgentsView: React.FC = () => {
                       onChange={(e) => setFormModel(e.target.value)}
                       className="w-full px-3 py-2 rounded-xl text-xs bg-claude-surface2-light dark:bg-claude-surface2-dark border border-claude-border-light dark:border-claude-border-dark focus:outline-none focus:border-claude-terracotta"
                     >
-                      <option value="aira-fast">Aira Fast (NVIDIA Nemotron)</option>
-                      <option value="aira-pro">Aira Pro (High Precision)</option>
-                      <option value="aira-auto">Aira Auto (Dynamic Router)</option>
+                      <option value="aira-fast">Neyrin Fast (NVIDIA Nemotron)</option>
+                      <option value="aira-pro">Neyrin Pro (High Precision)</option>
+                      <option value="aira-auto">Neyrin Auto (Dynamic Router)</option>
                     </select>
                   </div>
 

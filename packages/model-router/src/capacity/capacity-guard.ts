@@ -301,7 +301,7 @@ export class PrivateBetaCapacityGuard {
           rejectionCode: 'AIRA_PRIVATE_BETA_CAPACITY',
           reason: 'GLOBAL_RPM_EXCEEDED',
           retryAfterSeconds: retryAfter,
-          userMessage: 'AIRA Private Beta is at capacity. Please retry shortly.',
+          userMessage: 'Neyrin Private Beta is at capacity. Please retry shortly.',
           telemetry: atomicRes.telemetry
         };
       }
@@ -358,7 +358,7 @@ export class PrivateBetaCapacityGuard {
           rejectionCode: 'AIRA_PRIVATE_BETA_CAPACITY',
           reason: 'GLOBAL_RPM_EXCEEDED',
           retryAfterSeconds: retryAfter,
-          userMessage: 'AIRA Private Beta is at capacity. Please retry shortly.'
+          userMessage: 'Neyrin Private Beta is at capacity. Please retry shortly.'
         };
       }
 
@@ -408,7 +408,7 @@ export class PrivateBetaCapacityGuard {
         rejectionCode: 'AIRA_PRIVATE_BETA_CAPACITY',
         reason: 'QUEUE_FULL',
         retryAfterSeconds: retryAfter,
-        userMessage: 'AIRA Private Beta is currently experiencing high demand. Please retry shortly.'
+        userMessage: 'Neyrin Private Beta is currently experiencing high demand. Please retry shortly.'
       };
     }
 

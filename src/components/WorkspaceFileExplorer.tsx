@@ -226,7 +226,7 @@ export const WorkspaceFileExplorer: React.FC<WorkspaceFileExplorerProps> = ({
               data-testid="sync-workspace-btn"
               onClick={onSyncWorkspace}
               disabled={isSyncing}
-              title="Sync bundle to AIRA workspace"
+              title="Sync bundle to Neyrin workspace"
               className="p-1 rounded text-stone-400 hover:text-stone-200 hover:bg-stone-800 disabled:opacity-50 transition-colors"
             >
               {syncSuccess ? (

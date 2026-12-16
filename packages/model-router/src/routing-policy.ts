@@ -251,7 +251,7 @@ export class LatencyAwareRoutingPolicy {
         fallback: null,
         hedgingRecommended: false,
         isDegraded: true,
-        selectionReason: 'DEGRADED: No low-latency Fast provider configured. NVIDIA Nemotron 120B is reserved exclusively for AIRA Deep and cannot be used for Fast chat.'
+        selectionReason: 'DEGRADED: No low-latency Fast provider configured. NVIDIA Nemotron 120B is reserved exclusively for Neyrin Deep and cannot be used for Fast chat.'
       };
     }
 

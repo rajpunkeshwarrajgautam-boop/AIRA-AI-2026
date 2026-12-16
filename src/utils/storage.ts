@@ -105,7 +105,7 @@ interface QuarantinedLegacySettingsArchive {
 
 export const INITIAL_CONVERSATION: Conversation = {
   id: 'welcome-to-aira',
-  title: 'New Aira workspace',
+  title: 'New Neyrin workspace',
   createdAt: Date.now(),
   updatedAt: Date.now(),
   messages: [],

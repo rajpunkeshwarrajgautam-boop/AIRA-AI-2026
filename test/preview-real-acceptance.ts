@@ -622,20 +622,20 @@ async function main() {
     // TEST E2: AIRA Auto Selection (Dynamic Routing with Preview Fallback)
     // -------------------------------------------------------------------------
     console.log('\n========================================================================');
-    console.log('  TEST E2: AIRA Auto Selection (Intent Routing & Preview Notice)        ');
+    console.log('  TEST E2: Neyrin Auto Selection (Intent Routing & Preview Notice)        ');
     console.log('========================================================================');
     await clickNewChat(page);
 
     // Switch model back to Aira Auto
     await modelSelectorTrigger.click();
     await page.waitForSelector('[data-testid="model-menu"]', { state: 'visible', timeout: 5000 });
-    const autoOption = page.locator('[data-testid="model-menu"] [role="option"]:has-text("Aira Auto")').first();
+    const autoOption = page.locator('[data-testid="model-menu"] [role="option"]:has-text("Neyrin Auto")').first();
     await autoOption.click();
     await page.waitForTimeout(500);
 
     const triggerTextAfterAuto = (await modelSelectorTrigger.innerText()).trim();
-    console.log('Trigger after Aira Auto selection:', triggerTextAfterAuto);
-    assert.match(triggerTextAfterAuto, /Aira Auto/i, 'Trigger button must show Aira Auto');
+    console.log('Trigger after Neyrin Auto selection:', triggerTextAfterAuto);
+    assert.match(triggerTextAfterAuto, /Neyrin Auto/i, 'Trigger button must show Neyrin Auto');
 
     const promptE2 = 'HOW CAPABLE ARE YOU';
     const startE2 = Date.now();
@@ -652,11 +652,11 @@ async function main() {
     const badgeTextE2 = (await badgeE2.innerText()).trim();
     console.log('Test E2 Provenance Badge Text:', badgeTextE2);
     assert.match(badgeTextE2, /NVIDIA/i, 'Badge must indicate routed NVIDIA execution');
-    assert.match(badgeTextE2, /Fallback/i, 'Aira Auto on Preview must show fallback notice because Anthropic key is absent');
+    assert.match(badgeTextE2, /Fallback/i, 'Neyrin Auto on Preview must show fallback notice because Anthropic key is absent');
     assert.doesNotMatch(badgeTextE2, /failed/i, 'Successful response must NOT be labeled as failed');
-    assert.doesNotMatch(badgeTextE2, /unconfirmed/i, 'Aira Auto fallback with verified upstream model must NOT be labeled as unconfirmed');
+    assert.doesNotMatch(badgeTextE2, /unconfirmed/i, 'Neyrin Auto fallback with verified upstream model must NOT be labeled as unconfirmed');
     const verifiedAttrE2 = await badgeE2.getAttribute('data-verified');
-    assert.strictEqual(verifiedAttrE2, 'true', 'Aira Auto fallback response must have verified model identity');
+    assert.strictEqual(verifiedAttrE2, 'true', 'Neyrin Auto fallback response must have verified model identity');
 
     results.push({
       testId: 'TEST_E2_AIRA_AUTO_ROUTING',

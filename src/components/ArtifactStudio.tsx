@@ -629,7 +629,7 @@ export const ArtifactStudio: React.FC<ArtifactStudioProps> = ({
                   onClick={() => onRepairArtifact(runtimeError, artifact.title)}
                   className="shrink-0 rounded-md border border-rose-500/30 px-2 py-1 font-medium hover:bg-rose-500/10"
                 >
-                  Repair with Aira Agent
+                  Repair with Neyrin Agent
                 </button>
               )}
             </div>

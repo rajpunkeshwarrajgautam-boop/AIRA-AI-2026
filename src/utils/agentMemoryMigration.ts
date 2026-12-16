@@ -135,7 +135,7 @@ export function migrateAgentMemoryVault(rawItems: unknown): {
     if (id === 'seed-sem-dec-1') {
       const content = String(item.content || '');
       if (content.includes('Claude 3.7') || (Array.isArray(item.tags) && item.tags.includes('claude'))) {
-        const cleanedContent = content.replace(/Claude\s+3\.7\s+hybrid\s+deep\s+reasoning/gi, 'Aira hybrid reasoning architecture');
+        const cleanedContent = content.replace(/Claude\s+3\.7\s+hybrid\s+deep\s+reasoning/gi, 'Neyrin hybrid reasoning architecture');
         const cleanedTags = Array.isArray(item.tags) ? item.tags.filter((t: string) => t !== 'claude') : [];
 
         const updatedItem: MemoryItem = {

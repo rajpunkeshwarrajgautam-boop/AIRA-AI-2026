@@ -377,7 +377,7 @@ export const VisionStudioModal: React.FC<VisionStudioModalProps> = ({
                             href={img.url}
                             target="_blank"
                             rel="noreferrer"
-                            download={`aira-vision-${idx + 1}.png`}
+                            download={`neyrin-vision-${idx + 1}.png`}
                             className="p-2.5 rounded-xl bg-white/20 hover:bg-white/30 text-white backdrop-blur-sm transition-colors duration-150"
                             title="Download Image"
                           >

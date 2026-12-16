@@ -16,9 +16,9 @@ test('sidebar conversation selection is a native keyboard-accessible button, not
 
 test('chat composer exposes accessible names while preserving its focus surface', () => {
   const sourceText = source('src/components/ChatInput.tsx');
-  assert.match(sourceText, /aria-label="Message Aira"/);
+  assert.match(sourceText, /aria-label="Message Neyrin"/);
   assert.match(sourceText, /aria-label="Attach documents or images"/);
-  assert.match(sourceText, /aria-label=\{isLoading \? 'Aira is responding' : 'Send message'\}/);
+  assert.match(sourceText, /aria-label=\{isLoading \? 'Neyrin is responding' : 'Send message'\}/);
   assert.match(sourceText, /className="aira-composer-card/);
 });
 

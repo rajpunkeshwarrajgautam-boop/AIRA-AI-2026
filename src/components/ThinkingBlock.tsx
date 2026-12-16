@@ -46,7 +46,7 @@ export const ThinkingBlock: React.FC<ThinkingBlockProps> = ({ thinking }) => {
           <span className="min-w-0">
             <span className="flex items-center gap-2">
               <span className="text-[12px] font-semibold text-claude-text-light dark:text-white">
-                {thinking.isStreaming ? 'Aira is reasoning' : 'Reasoning details'}
+                {thinking.isStreaming ? 'Neyrin is reasoning' : 'Reasoning details'}
               </span>
               {thinking.durationSeconds !== undefined && !thinking.isStreaming && (
                 <span className="rounded-md bg-claude-surface2-light px-1.5 py-0.5 text-[9px] font-medium tabular-nums text-claude-muted-light dark:bg-claude-surface2-dark dark:text-claude-muted-dark">

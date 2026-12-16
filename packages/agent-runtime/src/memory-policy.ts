@@ -42,7 +42,7 @@ INSTRUCTIONS FOR EXPLICIT MEMORY RECALL:
 ${durablePastHistory}
 
 INSTRUCTIONS FOR CONTINUITY:
-- Treat this history as optional background context, not as the boundary of Aira's knowledge.
+- Treat this history as optional background context, not as the boundary of Neyrin's knowledge.
 - For ordinary factual, explanatory, creative, coding, research, or tool requests, answer the user's actual request normally.
 - Never say a fact or topic is unavailable merely because it does not appear in this retrieved conversation history.
 - Do not emit the memory-recall fallback phrase unless the user explicitly asks whether something was previously discussed or remembered.

@@ -101,7 +101,7 @@ test('COMMERCIAL_PLANS: authoritative Guest contract guarantees 5 chats, 0 credi
 
   const free = COMMERCIAL_PLANS.free;
   assert.equal(free.id, 'free');
-  assert.equal(free.name, 'AIRA Free');
+  assert.equal(free.name, 'Neyrin Free');
   assert.equal(free.dailyStandardChatLimit, 15);
   assert.equal(free.monthlyStandardChatUnits, 150);
   assert.equal(free.monthlyPremiumCredits, 100);

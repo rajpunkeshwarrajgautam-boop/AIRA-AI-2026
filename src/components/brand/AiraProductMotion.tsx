@@ -15,7 +15,7 @@ export interface AiraProductMotionProps {
 const sizeClassMap: Record<string, string> = {
   xs: 'w-4 h-4',       // 16px
   sm: 'w-5 h-5',       // 20px
-  md: 'w-7 h-7',       // 28px (AIRA standard medium mark)
+  md: 'w-7 h-7',       // 28px (Neyrin standard medium mark)
   lg: 'w-10 h-10',     // 40px
   xl: 'w-16 h-16',     // 64px
 };
@@ -34,7 +34,7 @@ export const AiraProductMotion: React.FC<AiraProductMotionProps> = ({
   className = '',
   forceReducedMotion = false,
   onComplete,
-  'aria-label': ariaLabel = 'AIRA Product Identity',
+  'aria-label': ariaLabel = 'Neyrin Product Identity',
 }) => {
   const [prevReplayKey, setPrevReplayKey] = useState(replayKey);
   const [animating, setAnimating] = useState<boolean>(() => {

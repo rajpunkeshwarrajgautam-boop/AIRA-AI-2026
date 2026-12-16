@@ -16,22 +16,22 @@ import type {
 } from './provider-types.js';
 
 const PYTHON_SECURITY_GUARD = `
-# AIRA Local Subprocess Sandbox Containment Harness
+# Neyrin Local Subprocess Sandbox Containment Harness
 import sys, os
 
 # 1. Block Socket / Network
 import socket
 class BlockedSocket:
     def __init__(self, *args, **kwargs):
-        raise PermissionError("AIRA_SANDBOX_POLICY_VIOLATION: Network access is blocked by AIRA Sandbox Policy.")
+        raise PermissionError("AIRA_SANDBOX_POLICY_VIOLATION: Network access is blocked by Neyrin Sandbox Policy.")
     def connect(self, *args, **kwargs):
-        raise PermissionError("AIRA_SANDBOX_POLICY_VIOLATION: Network access is blocked by AIRA Sandbox Policy.")
+        raise PermissionError("AIRA_SANDBOX_POLICY_VIOLATION: Network access is blocked by Neyrin Sandbox Policy.")
 socket.socket = BlockedSocket
 
 # 2. Block Subprocesses & Shell Execution
 import subprocess
 def blocked_exec(*args, **kwargs):
-    raise PermissionError("AIRA_SANDBOX_POLICY_VIOLATION: Subprocess execution is blocked by AIRA Sandbox Policy.")
+    raise PermissionError("AIRA_SANDBOX_POLICY_VIOLATION: Subprocess execution is blocked by Neyrin Sandbox Policy.")
 subprocess.Popen = blocked_exec
 subprocess.run = blocked_exec
 subprocess.call = blocked_exec

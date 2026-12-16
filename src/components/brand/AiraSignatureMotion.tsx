@@ -15,7 +15,7 @@ export interface AiraSignatureMotionProps {
 const sizeClassMap: Record<string, string> = {
   lg: 'w-10 h-10',     // 40px
   xl: 'w-16 h-16',     // 64px
-  hero: 'w-28 h-28 sm:w-32 sm:h-32 md:w-36 md:h-36', // AIRA responsive hero contract
+  hero: 'w-28 h-28 sm:w-32 sm:h-32 md:w-36 md:h-36', // Neyrin responsive hero contract
 };
 
 /**
@@ -32,7 +32,7 @@ export const AiraSignatureMotion: React.FC<AiraSignatureMotionProps> = ({
   className = '',
   forceReducedMotion = false,
   onComplete,
-  'aria-label': ariaLabel = 'AIRA Signature Identity',
+  'aria-label': ariaLabel = 'Neyrin Signature Identity',
 }) => {
   const [prevReplayKey, setPrevReplayKey] = useState(replayKey);
   const [animating, setAnimating] = useState<boolean>(() => {

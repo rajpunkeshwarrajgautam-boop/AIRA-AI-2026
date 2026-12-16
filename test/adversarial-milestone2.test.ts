@@ -156,7 +156,7 @@ describe('Adversarial Edge-Case & Bypass Stress Tests (Milestone 2)', () => {
 
       assert.strictEqual(result.isError, true);
       assert.strictEqual(result.errorCode, 'PLAN_TOOL_RESTRICTED');
-      assert.match(result.error, /Browser execution tools require AIRA Pro/);
+      assert.match(result.error, /Browser execution tools require Neyrin Pro/);
     });
 
     test('2B: ToolGateway rejects browser_* tools for Free caller', async () => {
@@ -199,7 +199,7 @@ describe('Adversarial Edge-Case & Bypass Stress Tests (Milestone 2)', () => {
 
       assert.strictEqual(result.isError, true);
       assert.strictEqual(result.errorCode, 'PLAN_TOOL_RESTRICTED');
-      assert.match(result.error, /Python Sandbox execution requires AIRA Pro/);
+      assert.match(result.error, /Python Sandbox execution requires Neyrin Pro/);
     });
 
     test('2E: ToolGateway rejects python_sandbox for Plus caller', async () => {

@@ -10,7 +10,7 @@ test('guest account panel never renders example balances or obsolete provider br
     onClose: () => {},
     onOpenPricing: () => {}
   }));
-  assert.match(html, /AIRA Account/);
+  assert.match(html, /Neyrin Account/);
   assert.match(html, /Billing information unavailable/);
   assert.doesNotMatch(html, /Neon Auth Protected/);
   assert.doesNotMatch(html, /Available Premium Credits/);

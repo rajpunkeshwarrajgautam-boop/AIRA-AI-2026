@@ -167,10 +167,10 @@ async function verifyLiveProduction() {
   await saveScreenshot(authedPage, 'prod_03_agent_mode_upgrade_modal_plus.png');
 
   const modalText = await authedPage.locator('body').innerText();
-  assert(modalText.includes('Unlock Autonomous Agent Missions with Plus') || modalText.includes('Target: AIRA Plus'),
-    'Upgrade modal must recommend AIRA Plus for Agent mode on Free tier');
+  assert(modalText.includes('Unlock Autonomous Agent Missions with Plus') || modalText.includes('Target: Neyrin Plus'),
+    'Upgrade modal must recommend Neyrin Plus for Agent mode on Free tier');
   assert(modalText.includes('Upgrade to Plus'), 'CTA must be Upgrade to Plus');
-  console.log('✔ Authenticated Free Tier: Agent mode accurately recommends AIRA Plus');
+  console.log('✔ Authenticated Free Tier: Agent mode accurately recommends Neyrin Plus');
 
   await browser.close();
   console.log('=== ALL LIVE PRODUCTION VERIFICATION COMPLETED SUCCESSFULLY ===');

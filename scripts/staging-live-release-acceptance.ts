@@ -60,7 +60,7 @@ interface AcceptanceReport {
 }
 
 async function runAcceptance(): Promise<AcceptanceReport> {
-  console.log(`\n=== AIRA AI 2026 — PERMANENT STAGING LIVE ACCEPTANCE ===`);
+  console.log(`\n=== Neyrin — PERMANENT STAGING LIVE ACCEPTANCE ===`);
   console.log(`Target: ${STAGING_URL}\n`);
 
   // 1. Subsystems Health & Benchmark Probe
@@ -134,7 +134,7 @@ async function runAcceptance(): Promise<AcceptanceReport> {
     const page = await desktopContext.newPage();
     await page.goto(STAGING_URL, { waitUntil: 'domcontentloaded', timeout: 35000 });
     desktopTitle = await page.title();
-    assert.ok(desktopTitle.includes('Aira'), `Desktop title should contain 'Aira', got: ${desktopTitle}`);
+    assert.ok(desktopTitle.includes('Neyrin'), `Desktop title should contain 'Neyrin', got: ${desktopTitle}`);
     desktopVerified.push('Page Title: ' + desktopTitle);
 
     const textarea = page.locator('main textarea').first();
@@ -142,7 +142,7 @@ async function runAcceptance(): Promise<AcceptanceReport> {
     desktopVerified.push('Main Chat Textarea Composer');
 
     // Type a message in composer
-    await textarea.fill('Hello Aira Staging Release Acceptance');
+    await textarea.fill('Hello Neyrin Staging Release Acceptance');
     desktopVerified.push('Composer Input Interaction');
 
     // Check sidebar / navigation elements
@@ -167,7 +167,7 @@ async function runAcceptance(): Promise<AcceptanceReport> {
     const page = await mobileContext.newPage();
     await page.goto(STAGING_URL, { waitUntil: 'domcontentloaded', timeout: 35000 });
     mobileTitle = await page.title();
-    assert.ok(mobileTitle.includes('Aira'), `Mobile title should contain 'Aira', got: ${mobileTitle}`);
+    assert.ok(mobileTitle.includes('Neyrin'), `Mobile title should contain 'Neyrin', got: ${mobileTitle}`);
     mobileVerified.push('Mobile Title: ' + mobileTitle);
 
     const textarea = page.locator('main textarea').first();
