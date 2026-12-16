@@ -105,7 +105,7 @@ export const COMMERCIAL_PLANS: Record<PlanTier, PlanDefinition> = {
   free: {
     id: 'free',
     planTier: 'free',
-    name: 'AIRA Free',
+    name: 'Neyrin Free',
     description: 'Essential intelligence for everyday exploration',
     pricing: { INR: 0, USD: 0 },
     billingInterval: 'monthly',
@@ -149,7 +149,7 @@ export const COMMERCIAL_PLANS: Record<PlanTier, PlanDefinition> = {
   plus: {
     id: 'plus',
     planTier: 'plus',
-    name: 'AIRA Plus',
+    name: 'Neyrin Plus',
     description: 'Power-user productivity with everyday value',
     pricing: { INR: 399, USD: 7.99 },
     billingInterval: 'monthly',
@@ -193,7 +193,7 @@ export const COMMERCIAL_PLANS: Record<PlanTier, PlanDefinition> = {
   pro: {
     id: 'pro',
     planTier: 'pro',
-    name: 'AIRA Pro',
+    name: 'Neyrin Pro',
     description: 'Higher limits, deep research, vision, builder and agent workflows',
     pricing: { INR: 999, USD: 19.99 },
     billingInterval: 'monthly',

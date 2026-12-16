@@ -71,7 +71,7 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
       summary: 'Introduction of the Claude-inspired Artifact Studio for live code and graphic execution, along with 8 architectural aesthetic presets.',
       highlights: [
         'Artifact Studio: live multi-runtime streaming sandbox for React, HTML5, SVG, Markdown, and Mermaid diagrams.',
-        'Eight bespoke aesthetic presets: Aira Atelier, Warm Parchment, Liquid Glass, Industrial Brutalist, Nordic Earth, Solaris Gold, Tokyo Cyber, and Vanguard Monolith.',
+        'Eight bespoke aesthetic presets: Neyrin Atelier, Warm Parchment, Liquid Glass, Industrial Brutalist, Nordic Earth, Solaris Gold, Tokyo Cyber, and Vanguard Monolith.',
         'Persistent Memory Vault with automated privacy scrubbing and semantic tagging.'
       ],
       features: [
@@ -85,7 +85,7 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
       codename: 'Commercial Platform Foundation',
       date: 'September 2026',
       tag: 'Major',
-      summary: 'Initial commercial foundation of AIRA AI 2026 with enterprise authentication and multi-tier subscription quotas.',
+      summary: 'Initial commercial foundation of Neyrin with enterprise authentication and multi-tier subscription quotas.',
       highlights: [
         'NeonAuth multi-tenant authentication with OAuth, social providers, and durable session validation.',
         'Commercial tier entitlements for Guest, Free, Plus, and Pro accounts with INR/USD currency support.',
@@ -136,7 +136,7 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
             </div>
             <div>
               <h2 id="release-notes-title" className="text-base font-bold text-claude-text-light dark:text-white tracking-tight">
-                AIRA Release Notes & Changelog
+                Neyrin Release Notes & Changelog
               </h2>
               <p className="text-xs text-claude-muted-light dark:text-claude-muted-dark">
                 Verified chronological records of architecture, features, and brand enhancements

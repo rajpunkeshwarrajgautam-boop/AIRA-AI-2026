@@ -947,8 +947,8 @@ async function seedDefaultAgent() {
     await agentRepo.saveAgent({
       id: 'agent-default',
       name: 'Default Agent',
-      description: 'Aira default agent for verified reasoning.',
-      instructions: 'You are Aira AI, an autonomous intelligence operating workspace. Maintain precise, verified reasoning.',
+      description: 'Neyrin default agent for verified reasoning.',
+      instructions: 'You are Neyrin, an autonomous intelligence operating workspace. Maintain precise, verified reasoning.',
       modelPolicy: ModelPolicySchema.parse({ model: 'mock-deterministic' }),
       tools: [] as string[],
       memoryScopes: ['workspace'],
@@ -1217,7 +1217,7 @@ app.post('/api/browser/action', async (req: Request, res: Response) => {
     return res.status(403).json({
       error: 'PLAN_TOOL_RESTRICTED',
       tool: 'browser',
-      message: 'Browser execution tools require AIRA Pro plan.',
+      message: 'Browser execution tools require Neyrin Pro plan.',
       requiredTier: 'pro'
     });
   }
@@ -1256,7 +1256,7 @@ app.post('/api/agent/autonomous/tasks', async (req: Request, res: Response) => {
     return res.status(403).json({
       error: 'PLAN_CAPABILITY_RESTRICTED',
       capability: 'autonomous_agents',
-      message: 'Autonomous multi-step agent execution requires AIRA Plus or higher.',
+      message: 'Autonomous multi-step agent execution requires Neyrin Plus or higher.',
       callerTier: tier,
       requiredTier
     });
@@ -1351,7 +1351,7 @@ app.post('/api/agent/autonomous/tasks/:id/resume', async (req: Request, res: Res
       return res.status(403).json({
         error: 'PLAN_CAPABILITY_RESTRICTED',
         capability: 'autonomous_agents',
-        message: 'Current subscription does not allow autonomous execution. Requires AIRA Plus or higher.',
+        message: 'Current subscription does not allow autonomous execution. Requires Neyrin Plus or higher.',
         callerTier: tier,
         requiredTier
       });
@@ -2475,11 +2475,11 @@ app.post('/api/chat/stream', async (req: Request, res: Response) => {
         }
         if (res.writableEnded) return;
         await finalizeAndEmitMetrics();
-        const failure = evt.data?.error || 'Aira runtime failed before producing a response';
+        const failure = evt.data?.error || 'Neyrin runtime failed before producing a response';
         console.error(`[CHAT_STREAM_RUN_FAILED] run_id=${run.id} model=${executedModel}:`, failure);
         const storageFailure = isTemporaryDatabaseError(new Error(String(failure)));
         res.write(`event: error\ndata: ${JSON.stringify({
-          error: storageFailure ? 'Temporary database connectivity problem. Please retry your request.' : 'Aira could not complete this request.',
+          error: storageFailure ? 'Temporary database connectivity problem. Please retry your request.' : 'Neyrin could not complete this request.',
           code: storageFailure ? 'DATABASE_TEMPORARILY_UNAVAILABLE' : 'RUN_FAILED',
           details: String(failure),
         })}\n\n`);
@@ -2499,7 +2499,7 @@ app.post('/api/chat/stream', async (req: Request, res: Response) => {
         if (res.writableEnded) return;
         await finalizeAndEmitMetrics();
         res.write(`event: error\ndata: ${JSON.stringify({
-          error: evt.data?.error || 'Aira run was cancelled',
+          error: evt.data?.error || 'Neyrin run was cancelled',
           code: 'RUN_CANCELLED',
           status: 'LOCAL_CANCELLED_UPSTREAM_UNVERIFIED'
         })}\n\n`);
@@ -2513,7 +2513,7 @@ app.post('/api/chat/stream', async (req: Request, res: Response) => {
           if (res.writableEnded) return;
           await finalizeAndEmitMetrics();
           res.write(`event: error\ndata: ${JSON.stringify({
-            error: 'Aira completed without producing a response.',
+            error: 'Neyrin completed without producing a response.',
             code: 'EMPTY_PROVIDER_RESPONSE',
           })}\n\n`);
           stream.off('event', handler);
@@ -2581,7 +2581,7 @@ app.post('/api/chat/stream', async (req: Request, res: Response) => {
     const code = entitlementUnavailable ? 'ENTITLEMENT_SERVICE_UNAVAILABLE' : databaseUnavailable ? 'DATABASE_TEMPORARILY_UNAVAILABLE' : 'CHAT_STREAM_FAILED';
     const message = databaseUnavailable
       ? 'Temporary database connectivity problem. Please retry your request.'
-      : 'Aira could not complete this request.';
+      : 'Neyrin could not complete this request.';
     if (!res.headersSent) {
       res.status(databaseUnavailable ? 503 : 500).json({ error: message, code });
     } else if (!res.writableEnded) {
@@ -2614,7 +2614,7 @@ app.post('/api/tools/execute', async (req: Request, res: Response) => {
       return res.status(403).json({
         error: 'PLAN_TOOL_RESTRICTED',
         tool: name,
-        message: 'Browser execution tools require AIRA Pro plan.',
+        message: 'Browser execution tools require Neyrin Pro plan.',
         requiredTier: 'pro'
       });
     }
@@ -2623,7 +2623,7 @@ app.post('/api/tools/execute', async (req: Request, res: Response) => {
       return res.status(403).json({
         error: 'PLAN_TOOL_RESTRICTED',
         tool: name,
-        message: 'Python Sandbox execution requires AIRA Pro plan.',
+        message: 'Python Sandbox execution requires Neyrin Pro plan.',
         requiredTier: 'pro'
       });
     }
@@ -2826,7 +2826,7 @@ app.get('/api/knowledge/memories/export', async (req: Request, res: Response) =>
     isSystem: false
   };
   const memories = await knowledgeEngine.getMemories(scope);
-  res.setHeader('Content-Disposition', 'attachment; filename="aira-memory-export.json"');
+  res.setHeader('Content-Disposition', 'attachment; filename="neyrin-memory-export.json"');
   res.setHeader('Content-Type', 'application/json');
   res.send(JSON.stringify({ exportedAt: Date.now(), principalId: req.principal?.userId, memories }, null, 2));
 });
@@ -3405,7 +3405,7 @@ app.post('/api/agents', async (req: Request, res: Response) => {
     return res.status(403).json({
       error: 'PLAN_CAPABILITY_RESTRICTED',
       capability: 'saved_agents',
-      message: 'Creating custom agents requires AIRA Plus or Pro plan.',
+      message: 'Creating custom agents requires Neyrin Plus or Pro plan.',
       callerTier,
       requiredTier: 'plus'
     });

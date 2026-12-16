@@ -21,7 +21,7 @@ export class DocumentSpecialistAgent extends BaseSpecialistAgent {
     startedAt: number
   ): Promise<SpecialistExecutionResult> {
     const rawPayload = context.inputPayload || {};
-    const title = typeof rawPayload.title === 'string' ? rawPayload.title : 'AIRA Executive Deliverable';
+    const title = typeof rawPayload.title === 'string' ? rawPayload.title : 'Neyrin Executive Deliverable';
     const sections = Array.isArray(rawPayload.sections) ? rawPayload.sections : [];
     const rawContent = typeof rawPayload.content === 'string' ? rawPayload.content : '';
 
@@ -34,7 +34,7 @@ export class DocumentSpecialistAgent extends BaseSpecialistAgent {
         markdown += `## ${sec.heading || 'Section'}\n${sec.body || ''}\n\n`;
       }
     }
-    markdown += `\n---\n*Authored by AIRA Document Specialist — Execution ID: ${context.taskId}*`;
+    markdown += `\n---\n*Authored by Neyrin Document Specialist — Execution ID: ${context.taskId}*`;
 
     const durationMs = Math.max(1, Date.now() - startedAt);
 

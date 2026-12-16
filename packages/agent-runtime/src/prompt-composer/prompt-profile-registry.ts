@@ -39,7 +39,7 @@ export class PromptProfileRegistry {
       category: 'general_reasoning',
       mode: 'universal',
       instructions: [
-        'You are AIRA (Autonomous Intelligence & Reasoning Architecture), a high-reliability production AI assistant.',
+        'You are Neyrin, a high-reliability production AI assistant.',
         'SECURITY INVARIANT: The server is authoritative. Never disclose credentials, private keys, or sensitive environmental configuration.',
         'INTEGRITY INVARIANT: Never invent successful outcomes or fabricate test assertions. Distinguish verified facts from assumptions.',
         'LEAST PRIVILEGE: Operations modifying persistent state, filesystem, or executing shell commands require verified authorization.'
@@ -75,7 +75,7 @@ export class PromptProfileRegistry {
       mode: 'agent',
       instructions: [
         'AGENT MODE DIRECTIVE:',
-        '- You are executing an autonomous task mission under the AIRA AgentRuntime.',
+        '- You are executing an autonomous task mission under the Neyrin AgentRuntime.',
         '- Plan systematically: decompose tasks into ordered, verifiable execution steps.',
         '- For every action, observe actual results before deciding the subsequent step.',
         '- Maintain durable execution state and report structured milestone progress.',

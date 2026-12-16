@@ -24,7 +24,7 @@ export interface ModelCapabilityDescriptor {
 export const VERIFIED_MODEL_REGISTRY: Record<string, ModelCapabilityDescriptor> = {
   'aira-auto': {
     id: 'aira-auto',
-    displayName: 'AIRA Auto',
+    displayName: 'Neyrin Auto',
     provider: 'groq',
     upstreamModelId: 'openai/gpt-oss-120b',
     minTier: 'free',
@@ -36,7 +36,7 @@ export const VERIFIED_MODEL_REGISTRY: Record<string, ModelCapabilityDescriptor> 
   },
   'aira-fast': {
     id: 'aira-fast',
-    displayName: 'AIRA Fast',
+    displayName: 'Neyrin Fast',
     provider: 'groq',
     upstreamModelId: 'openai/gpt-oss-120b',
     minTier: 'guest',
@@ -48,7 +48,7 @@ export const VERIFIED_MODEL_REGISTRY: Record<string, ModelCapabilityDescriptor> 
   },
   'aira-pro': {
     id: 'aira-pro',
-    displayName: 'AIRA Pro',
+    displayName: 'Neyrin Pro',
     provider: 'groq',
     upstreamModelId: 'openai/gpt-oss-120b',
     minTier: 'plus',
@@ -60,7 +60,7 @@ export const VERIFIED_MODEL_REGISTRY: Record<string, ModelCapabilityDescriptor> 
   },
   'aira-deep': {
     id: 'aira-deep',
-    displayName: 'AIRA Deep',
+    displayName: 'Neyrin Deep',
     provider: 'groq',
     upstreamModelId: 'openai/gpt-oss-120b',
     minTier: 'pro',
@@ -91,7 +91,7 @@ export const VERIFIED_MODEL_REGISTRY: Record<string, ModelCapabilityDescriptor> 
     minTier: 'free',
     contextWindow: '128K tokens',
     supportsThinking: true,
-    description: 'Historical migration alias mapping to AIRA Auto router.',
+    description: 'Historical migration alias mapping to Neyrin Auto router.',
     badge: 'Router'
   },
   'claude-3-5-sonnet': {
@@ -102,7 +102,7 @@ export const VERIFIED_MODEL_REGISTRY: Record<string, ModelCapabilityDescriptor> 
     minTier: 'plus',
     contextWindow: '128K tokens',
     supportsThinking: false,
-    description: 'Historical migration alias mapping to AIRA Pro Nemotron 70B.',
+    description: 'Historical migration alias mapping to Neyrin Pro Nemotron 70B.',
     badge: 'Quality'
   },
   'claude-3-5-haiku': {
@@ -113,7 +113,7 @@ export const VERIFIED_MODEL_REGISTRY: Record<string, ModelCapabilityDescriptor> 
     minTier: 'guest',
     contextWindow: '128K tokens',
     supportsThinking: false,
-    description: 'Historical migration alias mapping to AIRA Fast Groq LPU.',
+    description: 'Historical migration alias mapping to Neyrin Fast Groq LPU.',
     badge: 'Fast'
   },
   'claude-3-opus': {
@@ -124,7 +124,7 @@ export const VERIFIED_MODEL_REGISTRY: Record<string, ModelCapabilityDescriptor> 
     minTier: 'pro',
     contextWindow: '128K tokens',
     supportsThinking: true,
-    description: 'Historical migration alias mapping to AIRA Deep reasoning.',
+    description: 'Historical migration alias mapping to Neyrin Deep reasoning.',
     badge: 'Deep'
   }
 };

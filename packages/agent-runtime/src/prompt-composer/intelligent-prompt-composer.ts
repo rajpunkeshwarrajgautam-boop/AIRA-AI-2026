@@ -122,7 +122,7 @@ export class IntelligentPromptComposer {
 
     // 1. TIER 100: TRUSTED SYSTEM POLICY (Permanent AIRA Invariants - Mandatory)
     const coreProfile = this.profileRegistry.get('core_aira_invariants');
-    const tier100Text = coreProfile ? coreProfile.instructions : 'AIRA core safety, isolation, and integrity invariants.';
+    const tier100Text = coreProfile ? coreProfile.instructions : 'Neyrin core safety, isolation, and integrity invariants.';
     appliedProfiles.push('core_aira_invariants');
     precedenceOrder.push('TRUSTED_SYSTEM_POLICY (Level 100)');
 

@@ -61,7 +61,7 @@ async function setupPageWithHistory(page: Page, count: number = 25, options: { a
       body: JSON.stringify({
         principalId: 'usr_test_alex',
         planId: 'pro',
-        planName: 'AIRA Pro Workspace',
+        planName: 'Neyrin Pro Workspace',
         subscriptionStatus: 'active',
         availableCredits: 500,
         lifetimeGranted: 1000,

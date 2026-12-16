@@ -123,7 +123,7 @@ export const MemoryVaultModal: React.FC<MemoryVaultModalProps> = ({ isOpen, onCl
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `aira-agentmemory-vault-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `neyrin-agentmemory-vault-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     showToast('Vault exported to JSON.');
@@ -423,7 +423,7 @@ export const MemoryVaultModal: React.FC<MemoryVaultModalProps> = ({ isOpen, onCl
                 <p className="text-xs mt-1 max-w-sm mx-auto">
                   {searchQuery
                     ? `No memories matched "${searchQuery}". Try different keywords.`
-                    : 'Teach Aira conventions using the Add Memory button, or chat naturally to allow auto-consolidation.'}
+                    : 'Teach Neyrin conventions using the Add Memory button, or chat naturally to allow auto-consolidation.'}
                 </p>
               </div>
             ) : (

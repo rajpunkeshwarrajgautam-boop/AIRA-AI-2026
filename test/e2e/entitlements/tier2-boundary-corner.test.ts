@@ -658,7 +658,7 @@ export function registerTier2Tests() {
       const client = new E2ETestClient(server.url, { userId: 'u_t2_f9_plusmsg', tier: 'plus' });
       const { body } = await client.createAutonomousTask('Autonomous job');
       assert.strictEqual(body.requiredTier, 'pro');
-      assert.ok(body.message.includes('AIRA Pro'));
+      assert.ok(body.message.includes('Neyrin Pro'));
     }
   });
 
@@ -1164,9 +1164,9 @@ export function registerTier2Tests() {
     fn: async () => {
       const getModalConfig = (trigger: string) => {
         if (trigger === 'guest_limit') return { title: 'Sign In to Chat' };
-        return { title: 'Upgrade Your AIRA Plan' }; // Fallback
+        return { title: 'Upgrade Your Neyrin Plan' }; // Fallback
       };
-      assert.strictEqual(getModalConfig('unknown_trigger').title, 'Upgrade Your AIRA Plan');
+      assert.strictEqual(getModalConfig('unknown_trigger').title, 'Upgrade Your Neyrin Plan');
     }
   });
 
@@ -1917,12 +1917,12 @@ export function registerTier2Tests() {
     fn: async () => {
       const getLockTooltip = (model: string) => {
         if (PLAN_MODEL_ALLOWLIST.pro.includes(model) && !PLAN_MODEL_ALLOWLIST.plus.includes(model)) {
-          return 'Requires AIRA Pro';
+          return 'Requires Neyrin Pro';
         }
-        return 'Requires AIRA Plus or Pro';
+        return 'Requires Neyrin Plus or Pro';
       };
-      assert.strictEqual(getLockTooltip('claude-3-opus'), 'Requires AIRA Pro');
-      assert.strictEqual(getLockTooltip('claude-3-5-sonnet'), 'Requires AIRA Plus or Pro');
+      assert.strictEqual(getLockTooltip('claude-3-opus'), 'Requires Neyrin Pro');
+      assert.strictEqual(getLockTooltip('claude-3-5-sonnet'), 'Requires Neyrin Plus or Pro');
     }
   });
 

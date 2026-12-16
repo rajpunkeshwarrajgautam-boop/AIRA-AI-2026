@@ -58,7 +58,7 @@ export const LegalViewerModal: React.FC<LegalViewerModalProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h2 id="legal-viewer-title" className="text-base font-bold text-claude-text-light dark:text-white tracking-tight">
-                  AIRA Operational Legal & Governance Policies
+                  Neyrin Operational Legal & Governance Policies
                 </h2>
                 <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
                   Draft
@@ -122,7 +122,7 @@ export const LegalViewerModal: React.FC<LegalViewerModalProps> = ({
               <strong className="text-amber-600 dark:text-amber-400 block font-semibold mb-0.5">
                 Draft Operational Policy: Ratification Status
               </strong>
-              This document reflects AIRA&apos;s active operational architecture and data governance practices. Formal external legal counsel review and approval are pending prior to public general release; external review is not currently underway.
+              This document reflects Neyrin&apos;s active operational architecture and data governance practices. Formal external legal counsel review and approval are pending prior to public general release; external review is not currently underway.
             </div>
           </div>
 
@@ -133,7 +133,7 @@ export const LegalViewerModal: React.FC<LegalViewerModalProps> = ({
                   1. Acceptance of Terms
                 </h3>
                 <p>
-                  By accessing or using AIRA AI 2026 (&quot;the Service&quot;), you agree to be bound by these Terms of Service. If you do not agree to these terms, do not access or use the application.
+                  By accessing or using Neyrin (&quot;the Service&quot;), you agree to be bound by these Terms of Service. If you do not agree to these terms, do not access or use the application.
                 </p>
               </div>
 
@@ -142,7 +142,7 @@ export const LegalViewerModal: React.FC<LegalViewerModalProps> = ({
                   2. Architectural & AI Disclaimer
                 </h3>
                 <p>
-                  AIRA integrates advanced artificial intelligence models (including Groq-accelerated models, Google Gemini, and NVIDIA Nemotron). While engineered for high accuracy, large language models may occasionally generate inaccurate, incomplete, or unexpected outputs. You remain responsible for verifying and validating generated software code, architectural recommendations, and critical data before deployment to production environments.
+                  Neyrin integrates advanced artificial intelligence models (including Groq-accelerated models, Google Gemini, and NVIDIA Nemotron). While engineered for high accuracy, large language models may occasionally generate inaccurate, incomplete, or unexpected outputs. You remain responsible for verifying and validating generated software code, architectural recommendations, and critical data before deployment to production environments.
                 </p>
               </div>
 
@@ -164,7 +164,7 @@ export const LegalViewerModal: React.FC<LegalViewerModalProps> = ({
                   4. Intellectual Property & Code Ownership
                 </h3>
                 <p>
-                  You retain complete intellectual property ownership of your input prompts, uploaded files, and output artifacts generated through your authenticated workspace. AIRA does not claim ownership of user-generated code or creative works.
+                  You retain complete intellectual property ownership of your input prompts, uploaded files, and output artifacts generated through your authenticated workspace. Neyrin does not claim ownership of user-generated code or creative works.
                 </p>
               </div>
 
@@ -184,7 +184,7 @@ export const LegalViewerModal: React.FC<LegalViewerModalProps> = ({
                   1. Zero Third-Party Model Training
                 </h3>
                 <p>
-                  AIRA enforces a strict zero-retention policy for model training. User prompts, project documents, and code artifacts are never sold, rented, or contributed to public model training datasets.
+                  Neyrin enforces a strict zero-retention policy for model training. User prompts, project documents, and code artifacts are never sold, rented, or contributed to public model training datasets.
                 </p>
               </div>
 
@@ -205,7 +205,7 @@ export const LegalViewerModal: React.FC<LegalViewerModalProps> = ({
                   3. Bring Your Own Key (BYOK) Security
                 </h3>
                 <p>
-                  When you provide your own API keys (Anthropic, OpenRouter), they are held exclusively within client-side sandboxed browser storage. Keys are never transmitted to AIRA&apos;s central backend databases and are sent strictly in authorization headers to the chosen inference endpoint.
+                  When you provide your own API keys (Anthropic, OpenRouter), they are held exclusively within client-side sandboxed browser storage. Keys are never transmitted to Neyrin&apos;s central backend databases and are sent strictly in authorization headers to the chosen inference endpoint.
                 </p>
               </div>
 
@@ -214,7 +214,7 @@ export const LegalViewerModal: React.FC<LegalViewerModalProps> = ({
                   4. Data Portability & Erasure Rights
                 </h3>
                 <p>
-                  AIRA provides self-service data portability and local erasure tools. You may export a complete machine-readable JSON package of your stored conversations, projects, and settings, or purge local browser storage at any time via the Privacy Center. Server-side account closure can be initiated through Account & Billing.
+                  Neyrin provides self-service data portability and local erasure tools. You may export a complete machine-readable JSON package of your stored conversations, projects, and settings, or purge local browser storage at any time via the Privacy Center. Server-side account closure can be initiated through Account & Billing.
                 </p>
               </div>
             </div>

@@ -79,7 +79,7 @@ test('COMMERCIAL_PLANS.free: satisfies exact Free tier specifications', () => {
   const free = COMMERCIAL_PLANS.free;
   assert.equal(free.id, 'free');
   assert.equal(free.planTier, 'free');
-  assert.equal(free.name, 'AIRA Free');
+  assert.equal(free.name, 'Neyrin Free');
   assert.deepEqual(free.pricing, { INR: 0, USD: 0 });
   assert.equal(free.dailyStandardChatLimit, 15);
   assert.equal(free.monthlyStandardChatUnits, 150);
@@ -98,7 +98,7 @@ test('COMMERCIAL_PLANS.plus: satisfies exact Plus tier specifications', () => {
   const plus = COMMERCIAL_PLANS.plus;
   assert.equal(plus.id, 'plus');
   assert.equal(plus.planTier, 'plus');
-  assert.equal(plus.name, 'AIRA Plus');
+  assert.equal(plus.name, 'Neyrin Plus');
   assert.deepEqual(plus.pricing, { INR: 399, USD: 7.99 });
   assert.equal(plus.prices.length, 2);
   const plusInr = plus.prices.find(p => p.currency === 'INR');
@@ -129,7 +129,7 @@ test('COMMERCIAL_PLANS.pro: satisfies exact Pro tier specifications', () => {
   const pro = COMMERCIAL_PLANS.pro;
   assert.equal(pro.id, 'pro');
   assert.equal(pro.planTier, 'pro');
-  assert.equal(pro.name, 'AIRA Pro');
+  assert.equal(pro.name, 'Neyrin Pro');
   assert.deepEqual(pro.pricing, { INR: 999, USD: 19.99 });
   assert.equal(pro.prices.length, 2);
   const proInr = pro.prices.find(p => p.currency === 'INR');

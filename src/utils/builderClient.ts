@@ -22,7 +22,7 @@ export interface BuilderStatus {
 async function session() {
   if (!neonAuth.isAuthenticated()) {
     const response = await fetch('/api/auth/session', { method: 'POST', credentials: 'same-origin' });
-    if (!response.ok) throw new Error('Could not establish a signed Aira session. Refresh and try again.');
+    if (!response.ok) throw new Error('Could not establish a signed Neyrin session. Refresh and try again.');
   }
 }
 export async function builderStatus(): Promise<BuilderStatus> {

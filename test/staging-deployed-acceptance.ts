@@ -98,7 +98,7 @@ try {
         fullPage: true
       });
       // Impeccable accessibility acceptance on the real deployed UI.
-      const messageBox = page.getByRole('textbox', { name: 'Message Aira' });
+      const messageBox = page.getByRole('textbox', { name: 'Message Neyrin' });
       await messageBox.waitFor({ state: 'visible', timeout: 15000 });
       assert.ok(await page.getByRole('button', { name: 'Attach documents or images' }).isVisible(),
         'Composer attachment control needs a visible, named action');

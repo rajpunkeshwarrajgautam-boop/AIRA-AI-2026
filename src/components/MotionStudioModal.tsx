@@ -100,7 +100,7 @@ export const MotionStudioModal: React.FC<MotionStudioModalProps> = ({
   }, []);
 
   const handleCopyRemotionCode = useCallback(() => {
-    const code = `// Remotion Composition for AIRA AI 2026 Showcase
+    const code = `// Remotion Composition for Neyrin Showcase
 // Target: https://aira-ai-2026.vercel.app
 import { Composition, Sequence, Img, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 
@@ -177,7 +177,7 @@ const MainSequence = () => {
               <span>Motion Studio</span>
             </span>
             <h1 id="motion-studio-title" className="text-sm font-semibold tracking-tight text-[var(--color-studio-ink)] whitespace-nowrap truncate">
-              AIRA AI 2026 Feature Showcase
+              Neyrin Feature Showcase
             </h1>
             <span className="hidden sm:inline-block px-2 py-0.5 text-[11px] font-mono bg-[var(--color-studio-paper)] border border-[var(--color-studio-rule)] text-[var(--color-studio-muted)] shrink-0">
               {timecodeString}
@@ -430,7 +430,7 @@ const MainSequence = () => {
                 </div>
 
                 <div className="p-4 border border-[var(--color-studio-rule)] bg-[var(--color-studio-paper-2)] font-mono text-xs overflow-x-auto text-[var(--color-studio-ink-2)] leading-relaxed">
-                  <pre>{`// Remotion Composition for AIRA AI 2026 Feature Trailer
+                  <pre>{`// Remotion Composition for Neyrin Feature Trailer
 // Frame Rate: 30 fps · Total Duration: 900 frames (30.0s)
 // Production URL: https://aira-ai-2026.vercel.app
 
@@ -462,12 +462,12 @@ const AiraTrailerTimeline = () => {
     <div style={{ backgroundColor: '#0e121a', width: '100%', height: '100%', fontFamily: 'Mona Sans, sans-serif' }}>
       {/* Scene 1: Intelligent Router & Truthful Architecture (0-5s) */}
       <Sequence from={0} durationInFrames={150}>
-        <SceneCard title="AIRA AI 2026" headline="Cognitive Architecture" badge="Router" />
+        <SceneCard title="Neyrin" headline="Cognitive Architecture" badge="Router" />
       </Sequence>
 
       {/* Scene 2: Ultra-Fast Groq LPU with Gemini Failover (5-10s) */}
       <Sequence from={150} durationInFrames={150}>
-        <SceneCard title="AIRA Fast" headline="Groq LPU & Gemini Failover" badge="Groq LPU" />
+        <SceneCard title="Neyrin Fast" headline="Groq LPU & Gemini Failover" badge="Groq LPU" />
       </Sequence>
 
       {/* Scene 3: Deep Reasoning with Calibrated Bounds (10-15s) */}

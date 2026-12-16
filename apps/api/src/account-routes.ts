@@ -266,7 +266,7 @@ export function createAccountRoutes(): Router {
       res.json({
         id: principal.userId,
         email: customer.email || user?.email || '',
-        name: user?.name || 'AIRA User',
+        name: user?.name || 'Neyrin User',
         currency: customer.defaultCurrency,
         plan: entitlements.plan,
         subscriptionStatus: entitlements.subscriptionStatus,

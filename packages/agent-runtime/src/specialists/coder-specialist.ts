@@ -81,7 +81,7 @@ export class CoderSpecialistAgent extends BaseSpecialistAgent {
       {
         action,
         filePath: targetFile,
-        code: codeContent || rawPayload.code || 'export default function App() { return <div>AIRA Component</div>; }',
+        code: codeContent || rawPayload.code || 'export default function App() { return <div>Neyrin Component</div>; }',
         toolOutput,
         status: 'SUCCESS'
       },

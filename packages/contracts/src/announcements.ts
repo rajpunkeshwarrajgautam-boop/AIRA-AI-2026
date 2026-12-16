@@ -34,7 +34,7 @@ export const ANNOUNCEMENT_REGISTRY: readonly Announcement[] = [
     id: 'ann_entitlements_v2',
     version: '2026.11.1',
     title: 'Introducing 4-Tier Entitlements & Pro Subscriptions',
-    summary: 'AIRA now features four distinct tiers: Guest trial, Free everyday exploration, Plus productivity, and Pro with full agent autonomy and Python execution.',
+    summary: 'Neyrin now features four distinct tiers: Guest trial, Free everyday exploration, Plus productivity, and Pro with full agent autonomy and Python execution.',
     features: [
       '4-tier plan architecture with transparent daily and monthly limits',
       'Pro Python Sandbox and real-time Browser tools',
@@ -51,9 +51,9 @@ export const ANNOUNCEMENT_REGISTRY: readonly Announcement[] = [
     id: 'ann_onboarding_walkthrough',
     version: '2026.11.2',
     title: 'Interactive 5-Stage Onboarding Tour',
-    summary: 'New to AIRA? Explore our interactive walkthrough covering Chat, Reasoning Boosts, Agent Mode, Artifact Studio, and Personalization.',
+    summary: 'New to Neyrin? Explore our interactive walkthrough covering Chat, Reasoning Boosts, Agent Mode, Artifact Studio, and Personalization.',
     features: [
-      'Guided step-by-step introduction to core AIRA workflows',
+      'Guided step-by-step introduction to core Neyrin workflows',
       'Full navigation controls: Back, Next, Skip, and Resume',
       'Restart tutorial anytime from Account Settings',
       'Account-persisted progress across sessions'

@@ -156,7 +156,7 @@ export class AdaptiveSynthesizer {
    */
   public buildSystemDirective(profile: AdaptiveWritingProfile): string {
     const directives: string[] = [
-      'You are AIRA AI — an intelligent, natural, context-aware AI partner.'
+      'You are Neyrin — an intelligent, natural, context-aware AI partner.'
     ];
 
     switch (profile.mode) {

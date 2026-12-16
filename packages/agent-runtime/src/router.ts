@@ -313,7 +313,7 @@ export class ServerIntentRouter {
   ): Promise<Partial<RoutingDecision> | null> {
     if (!this.modelRouter) return null;
 
-    const classificationPrompt = `You are the server-authoritative intent classifier for Aira AI.
+    const classificationPrompt = `You are the server-authoritative intent classifier for Neyrin.
 Classify the user prompt into exactly ONE intent:
 - ANSWER: Normal conversational query, explanation, general question.
 - RESEARCH: In-depth research, finding and citing sources, comprehensive synthesis.

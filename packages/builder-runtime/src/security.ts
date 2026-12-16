@@ -181,7 +181,7 @@ export function builderAccess(principal: ExecutionPrincipal, callerTier?: PlanTi
   if (!enabled) {
     reason = 'Builder is disabled. Ask the owner to complete the sandbox setup.';
   } else if (callerTier && !tierEntitled) {
-    reason = 'Builder requires an AIRA Plus or Pro subscription in addition to owner authorization.';
+    reason = 'Builder requires a Neyrin Plus or Pro subscription in addition to owner authorization.';
   } else if (!allowedByUser) {
     reason = 'Builder is limited to owner-approved users. Ask the owner to allow your user ID.';
   } else if (!configured) {

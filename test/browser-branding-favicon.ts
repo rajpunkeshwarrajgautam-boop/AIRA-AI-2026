@@ -21,7 +21,7 @@ async function testBrandingAndFavicon() {
         title: 'Project Branding Discussion',
         createdAt: now,
         updatedAt: now,
-        messages: [{ id: 'msg-1', role: 'assistant', timestamp: now, content: 'Welcome to Aira.' }],
+        messages: [{ id: 'msg-1', role: 'assistant', timestamp: now, content: 'Welcome to Neyrin.' }],
       };
       localStorage.setItem('aira_conversations_v1', JSON.stringify([conversation]));
     });
@@ -35,20 +35,20 @@ async function testBrandingAndFavicon() {
 
     const initialTitle = await page.title();
     console.log(`[TDD] Initial Title: "${initialTitle}"`);
-    assert.strictEqual(initialTitle, 'Aira AI', `Title must be exactly 'Aira AI', got: "${initialTitle}"`);
-    assert.strictEqual(await page.evaluate(() => document.title), 'Aira AI');
+    assert.strictEqual(initialTitle, 'Neyrin', `Title must be exactly 'Neyrin', got: "${initialTitle}"`);
+    assert.strictEqual(await page.evaluate(() => document.title), 'Neyrin');
 
     // Reload test
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(300);
-    assert.strictEqual(await page.title(), 'Aira AI', 'Title must remain "Aira AI" after page reload');
+    assert.strictEqual(await page.title(), 'Neyrin', 'Title must remain "Neyrin" after page reload');
 
     // Navigation / conversation switch test
     const convoButton = page.getByText('Project Branding Discussion');
     if (await convoButton.count() > 0) {
       await convoButton.first().click();
       await page.waitForTimeout(300);
-      assert.strictEqual(await page.title(), 'Aira AI', 'Title must remain "Aira AI" when opening a saved conversation');
+      assert.strictEqual(await page.title(), 'Neyrin', 'Title must remain "Neyrin" when opening a saved conversation');
     }
 
     // New conversation test
@@ -56,7 +56,7 @@ async function testBrandingAndFavicon() {
     if (await newChatBtn.count() > 0) {
       await newChatBtn.first().click();
       await page.waitForTimeout(300);
-      assert.strictEqual(await page.title(), 'Aira AI', 'Title must remain "Aira AI" when starting a new chat');
+      assert.strictEqual(await page.title(), 'Neyrin', 'Title must remain "Neyrin" when starting a new chat');
     }
 
     // Settings modal open test
@@ -64,12 +64,12 @@ async function testBrandingAndFavicon() {
     if (await settingsBtn.count() > 0) {
       await settingsBtn.first().click();
       await page.waitForTimeout(300);
-      assert.strictEqual(await page.title(), 'Aira AI', 'Title must remain "Aira AI" when opening settings');
+      assert.strictEqual(await page.title(), 'Neyrin', 'Title must remain "Neyrin" when opening settings');
       await page.keyboard.press('Escape');
       await page.waitForTimeout(200);
     }
 
-    console.log('PASS: Browser tab title is strictly "Aira AI" across all states.');
+    console.log('PASS: Browser tab title is strictly "Neyrin" across all states.');
 
     // -------------------------------------------------------------
     // Test Case 2: Static Favicon Fallback & Asset Integrity
@@ -114,15 +114,15 @@ async function testBrandingAndFavicon() {
         const decoded = decodeURIComponent(frame);
         assert(
           decoded.includes('viewBox="0 0 64 64"') || decoded.includes('viewBox=\'0 0 64 64\''),
-          'Favicon frame must contain AIRA 64x64 viewBox'
+          'Favicon frame must contain Neyrin 64x64 viewBox'
         );
         assert(
           decoded.includes('D97757') || decoded.includes('terracotta') || decoded.includes('circle'),
-          'Favicon frame must preserve AIRA terracotta/orbital branding'
+          'Favicon frame must preserve Neyrin terracotta/orbital branding'
         );
       }
     }
-    console.log('PASS: Favicon animates smoothly with valid AIRA neural knot frames.');
+    console.log('PASS: Favicon animates smoothly with valid Neyrin neural knot frames.');
 
     // -------------------------------------------------------------
     // Test Case 4: Reduced-Motion Accessibility

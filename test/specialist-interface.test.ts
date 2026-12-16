@@ -433,7 +433,7 @@ test('TEST 23: PromptProfileRegistry accepts future specialist profiles without 
   });
 
   // Verify that the system invariants at Level 100 remain immutable
-  assert.ok(promptResult.systemPrompt.includes('You are AIRA'));
+  assert.ok(promptResult.systemPrompt.includes('You are Neyrin'));
   assert.ok(promptResult.systemPrompt.includes('SECURITY INVARIANT'));
   // Verify that Agent Mode instructions at Level 90 remain present
   assert.ok(promptResult.systemPrompt.includes('AGENT MODE DIRECTIVE'));

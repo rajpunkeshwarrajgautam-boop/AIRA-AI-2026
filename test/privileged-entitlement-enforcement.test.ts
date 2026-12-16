@@ -97,12 +97,12 @@ describe('P0 — Server-Authoritative Entitlement and Privileged API Enforcement
       // Free tier caller
       const freeAccess = builderAccess(principal, 'free');
       assert.equal(freeAccess.allowed, false);
-      assert.match(freeAccess.reason, /Builder requires an AIRA Plus or Pro subscription/i);
+      assert.match(freeAccess.reason, /Builder requires a Neyrin Plus or Pro subscription/i);
 
       // Guest tier caller
       const guestAccess = builderAccess(principal, 'guest');
       assert.equal(guestAccess.allowed, false);
-      assert.match(guestAccess.reason, /Builder requires an AIRA Plus or Pro subscription/i);
+      assert.match(guestAccess.reason, /Builder requires a Neyrin Plus or Pro subscription/i);
     });
 
     it('blocks Builder access for Plus/Pro tier if user is NOT on operator allowlist', () => {

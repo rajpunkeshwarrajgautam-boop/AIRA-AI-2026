@@ -57,7 +57,7 @@ export const GreetingScreen: React.FC<GreetingScreenProps> = ({
       baseGreeting = 'Good afternoon';
       situationDescription = isFriday 
         ? 'Friday afternoon wrap-up. Ready to finish strong or plan next steps?' 
-        : 'Deep in the flow. How can Aira assist with execution and technical design?';
+        : 'Deep in the flow. How can Neyrin assist with execution and technical design?';
     } else if (hour >= 17 && hour < 22) {
       period = 'evening';
       baseGreeting = 'Good evening';
@@ -108,7 +108,7 @@ export const GreetingScreen: React.FC<GreetingScreenProps> = ({
       origin: { y: 0.45, x: 0.5 },
       colors: ['#D97757', '#C15335', '#F5E3DC', '#F0EFEA'],
     });
-    setToastMessage('Aira intelligence synchronized.');
+    setToastMessage('Neyrin intelligence synchronized.');
     setTimeout(() => setToastMessage(null), 3000);
   }, []);
 
@@ -149,11 +149,11 @@ export const GreetingScreen: React.FC<GreetingScreenProps> = ({
         </div>
       )}
 
-      {/* Aira Neural Cognition Knot with Ambient Aura Glow */}
+      {/* Neyrin Neural Cognition Knot with Ambient Aura Glow */}
       <div 
         onClick={handleEmblemClick}
         className="claude-fade-up relative cursor-pointer mb-7 flex items-center justify-center active:scale-95 transition-transform duration-200"
-        title="Aira Intelligence"
+        title="Neyrin Intelligence"
       >
         <div className="aura-ambient-glow" />
         <div className="relative z-10">

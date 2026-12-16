@@ -92,7 +92,7 @@ export const PrivacyCenterModal: React.FC<PrivacyCenterModalProps> = ({
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `aira-privacy-data-export-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `neyrin-privacy-data-export-${new Date().toISOString().slice(0, 10)}.json`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -129,7 +129,7 @@ export const PrivacyCenterModal: React.FC<PrivacyCenterModalProps> = ({
             </div>
             <div>
               <h2 id="privacy-center-title" className="text-base font-bold text-claude-text-light dark:text-white tracking-tight">
-                AIRA Privacy Center & Data Ownership
+                Neyrin Privacy Center & Data Ownership
               </h2>
               <p className="text-xs text-claude-muted-light dark:text-claude-muted-dark">
                 Inspect, control, and export your personal data and privacy protections
@@ -306,7 +306,7 @@ export const PrivacyCenterModal: React.FC<PrivacyCenterModalProps> = ({
           {/* Privacy Guarantees */}
           <div className="p-4 rounded-xl border border-claude-border-light dark:border-white/10 bg-claude-surface2-light/20 dark:bg-white/[0.01] space-y-3">
             <h4 className="text-xs font-semibold text-claude-muted-light dark:text-claude-muted-dark">
-              AIRA Operational Privacy Guarantees
+              Neyrin Operational Privacy Guarantees
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <div className="flex items-start gap-2">

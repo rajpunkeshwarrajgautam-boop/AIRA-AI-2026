@@ -17,7 +17,7 @@ fs.mkdirSync(OUT_DIR, { recursive: true });
 
 async function runAuthenticatedFreeAcceptance() {
   console.log('\n========================================================================');
-  console.log('  AIRA AI 2026 — AUTHENTICATED FREE-PLAN STAGING ACCEPTANCE CERTIFICATION');
+  console.log('  Neyrin — AUTHENTICATED FREE-PLAN STAGING ACCEPTANCE CERTIFICATION');
   console.log('========================================================================\n');
 
   // Step 0: Version and environment check
@@ -107,7 +107,7 @@ async function runAuthenticatedFreeAcceptance() {
   console.log('PASS: Billing responses correspond to the same authenticated principal (sanitized check passed)');
 
   // Steps 8-11: Authenticated Aira Auto Streaming Test
-  console.log('\n--- Steps 8-11: Authenticated Aira Auto Streaming Test ---');
+  console.log('\n--- Steps 8-11: Authenticated Neyrin Auto Streaming Test ---');
   const streamRes = await fetch(`${STAGING_URL}/api/chat/stream`, {
     method: 'POST',
     headers: {
@@ -126,7 +126,7 @@ async function runAuthenticatedFreeAcceptance() {
 
   console.log('Stream response status:', streamRes.status);
   console.log('Stream Content-Type:', streamRes.headers.get('content-type'));
-  assert.equal(streamRes.status, 200, `Aira Auto on authenticated Free account must return 200. Got ${streamRes.status}`);
+  assert.equal(streamRes.status, 200, `Neyrin Auto on authenticated Free account must return 200. Got ${streamRes.status}`);
   assert.match(streamRes.headers.get('content-type') || '', /text\/event-stream/);
 
   const streamText = await streamRes.text();
@@ -135,7 +135,7 @@ async function runAuthenticatedFreeAcceptance() {
 
   assert.ok(streamText.includes('event: run_started'), 'Stream must contain run_started');
   assert.ok(streamText.includes('event: routing_decision') || streamText.includes('event: model_provenance'), 'Stream must contain inference routing metadata');
-  console.log('PASS: POST /api/chat/stream succeeded for Aira Auto on Free account with full SSE lifecycle');
+  console.log('PASS: POST /api/chat/stream succeeded for Neyrin Auto on Free account with full SSE lifecycle');
 
   // Step 12: Quotas and model access remain enforced (Free cannot access Plus/Pro-only models)
   console.log('\n--- Step 12: Verify Higher Model Restriction on Free Tier ---');
@@ -156,7 +156,7 @@ async function runAuthenticatedFreeAcceptance() {
   });
 
   console.log('Pro model on Free tier status:', proModelRes.status);
-  assert.equal(proModelRes.status, 403, 'Aira Pro must be restricted on Free tier');
+  assert.equal(proModelRes.status, 403, 'Neyrin Pro must be restricted on Free tier');
   const proErr = await proModelRes.json();
   console.log('Pro restriction payload:', JSON.stringify(proErr));
   assert.equal(proErr.error, 'PLAN_MODEL_RESTRICTED');
@@ -226,8 +226,8 @@ async function runAuthenticatedFreeAcceptance() {
       const modalText = await modalLocator.innerText();
       console.log('Modal text sample:', modalText.slice(0, 300).replace(/\n+/g, ' '));
       assert.ok(!modalText.includes('Plan and usage are unavailable'), 'Settings must not show unavailable error');
-      assert.ok(modalText.includes('Free') || modalText.includes('AIRA Free') || modalText.includes('15 daily') || modalText.includes('Standard Chat'), 'Must display Free plan tier');
-      console.log('PASS: Settings Modal rendered AIRA Free plan accurately without error');
+      assert.ok(modalText.includes('Free') || modalText.includes('Neyrin Free') || modalText.includes('15 daily') || modalText.includes('Standard Chat'), 'Must display Free plan tier');
+      console.log('PASS: Settings Modal rendered Neyrin Free plan accurately without error');
     }
 
     // Close settings modal
@@ -238,15 +238,15 @@ async function runAuthenticatedFreeAcceptance() {
 
   // Check Model Selector in UI: Select Aira Auto
   console.log('Checking Model Selector in UI...');
-  const modelBtn = page.locator('button:has-text("Aira"), button:has-text("Auto"), [data-testid="model-selector"]').first();
+  const modelBtn = page.locator('button:has-text("Neyrin"), button:has-text("Auto"), [data-testid="model-selector"]').first();
   if (await modelBtn.isVisible()) {
     await modelBtn.click();
     await page.waitForTimeout(1000);
-    const autoOption = page.locator('button:has-text("Aira Auto")').first();
+    const autoOption = page.locator('button:has-text("Neyrin Auto")').first();
     if (await autoOption.isVisible()) {
       await autoOption.click();
       await page.waitForTimeout(1000);
-      console.log('PASS: Aira Auto selected cleanly without lock prompt for authenticated Free user');
+      console.log('PASS: Neyrin Auto selected cleanly without lock prompt for authenticated Free user');
     }
   }
 

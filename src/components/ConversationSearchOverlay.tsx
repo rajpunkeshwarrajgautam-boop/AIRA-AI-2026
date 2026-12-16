@@ -208,7 +208,7 @@ export const ConversationSearchOverlay: React.FC<ConversationSearchOverlayProps>
           <motion.div
             role="dialog"
             aria-modal="true"
-            aria-label="Search Aira conversations"
+            aria-label="Search Neyrin conversations"
             initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -12, scale: 0.985 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.99 }}
@@ -273,7 +273,7 @@ export const ConversationSearchOverlay: React.FC<ConversationSearchOverlayProps>
                     Search your conversation history
                   </div>
                   <div className="mt-1 text-[11px] text-claude-muted-light dark:text-claude-muted-dark">
-                    Search titles, your prompts and Aira responses.
+                    Search titles, your prompts and Neyrin responses.
                   </div>
                 </div>
               ) : results.length ? (
@@ -313,7 +313,7 @@ export const ConversationSearchOverlay: React.FC<ConversationSearchOverlayProps>
                             <HighlightedText text={result.snippet} query={query} />
                           </span>
                           <span className="mt-1.5 flex items-center gap-2 text-xs text-claude-muted-light/80 dark:text-claude-muted-dark/80">
-                            <span>{result.role === 'user' ? 'You' : 'Aira'}</span>
+                            <span>{result.role === 'user' ? 'You' : 'Neyrin'}</span>
                             <span>·</span>
                             <span>{new Date(result.messageCreatedAt).toLocaleDateString()}</span>
                             {project && (

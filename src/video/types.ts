@@ -27,14 +27,14 @@ export const SHOWCASE_SCENES: ShowcaseScene[] = [
     durationInFrames: 150, // 5 seconds at 30fps
     timecode: '00:00:00',
     category: 'identity',
-    headline: 'AIRA AI 2026',
+    headline: 'Neyrin',
     statement: 'Intelligent multi-model architecture built on verified runtime execution.',
     metrics: [
       { label: 'context window', value: '128K tokens' },
       { label: 'inference engines', value: 'Groq LPU · Gemini Failover' },
     ],
     screenshotUrl: '/previews/01_model_selector_truthful.png',
-    caption: 'Verified model selector featuring AIRA Auto dynamic routing.',
+    caption: 'Verified model selector featuring Neyrin Auto dynamic routing.',
     badge: 'Foundation',
   },
   {
@@ -52,7 +52,7 @@ export const SHOWCASE_SCENES: ShowcaseScene[] = [
       { label: 'routing mode', value: 'latency-aware' },
     ],
     screenshotUrl: '/previews/01_model_selector_truthful.png',
-    caption: 'AIRA Fast powered by Groq LPU inference with automatic Gemini backup.',
+    caption: 'Neyrin Fast powered by Groq LPU inference with automatic Gemini backup.',
     badge: 'Fast LPU',
   },
   {
@@ -115,7 +115,7 @@ export const SHOWCASE_SCENES: ShowcaseScene[] = [
     timecode: '00:00:25',
     category: 'workspace',
     headline: 'Start building now',
-    statement: 'Experience AIRA live at aira-ai-2026.vercel.app with transparent quotas.',
+    statement: 'Experience Neyrin live at aira-ai-2026.vercel.app with transparent quotas.',
     metrics: [
       { label: 'free daily chats', value: '15/day · 150/mo' },
       { label: 'pro limit', value: '150/day · 2,000/mo' },

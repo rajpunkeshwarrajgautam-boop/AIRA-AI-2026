@@ -12,11 +12,11 @@ Primary users are software engineers, researchers, technical founders, and knowl
 
 ## Product Purpose
 
-AIRA AI provides a unified, production-grade intelligence workspace ("One workspace. Every intelligence.") that bridges everyday conversational reasoning and autonomous agent execution. It replaces cluttered, fragmented AI tools with a calm, tactile editorial environment engineered for deep focus, deterministic verification, and reliable task completion.
+Neyrin provides a unified, production-grade intelligence workspace ("One workspace. Every intelligence.") that bridges everyday conversational reasoning and autonomous agent execution. It replaces cluttered, fragmented AI tools with a calm, tactile editorial environment engineered for deep focus, deterministic verification, and reliable task completion.
 
 ## Positioning
 
-Unlike generic AI interfaces built on cold blue-slate corporate templates with simulated metrics, AIRA AI is built around a warm editorial aesthetic (Copernicus serif headlines and warm terracotta accents) paired with strict server-authoritative entitlements, transparent credit settlement, zero fake mocks, and verified database isolation.
+Unlike generic AI interfaces built on cold blue-slate corporate templates with simulated metrics, Neyrin is built around a warm editorial aesthetic (Copernicus serif headlines and warm terracotta accents) paired with strict server-authoritative entitlements, transparent credit settlement, zero fake mocks, and verified database isolation.
 
 ## Operating Context
 
@@ -37,11 +37,11 @@ Unlike generic AI interfaces built on cold blue-slate corporate templates with s
 
 ## Brand Commitments
 
-- **Name:** AIRA AI 2026
+- **Name:** Neyrin
 - **Voice:** Calm, articulate, precise, and intellectually rigorous. Factual and objective; never sycophantic or verbose.
 - **Palette:** Warm terracotta primary (`#cc785c`, `#a9583e`), tinted cream light canvas (`#faf9f5`), rich charcoal dark surface (`#141413`, `#181715`).
 - **Typography:** Display headlines in Copernicus / Tiempos Headline serif (400 weight, negative letter-spacing); body in StyreneB / Inter humanist sans-serif; code in JetBrains Mono.
-- **Emblem:** The Aira Neural Cognition Knot emblem featuring ambient radial aura breathing.
+- **Emblem:** The Neyrin Neural Cognition Knot emblem featuring ambient radial aura breathing.
 - **Composer Card:** Signature 16px rounded composer card with warm terracotta focus indicator.
 
 ## Evidence on Hand

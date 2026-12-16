@@ -8,7 +8,7 @@ import { ModelInfo, AppSettings } from '../types';
 export const AVAILABLE_MODELS: ModelInfo[] = [
   {
     id: 'aira-auto',
-    name: 'Aira Auto',
+    name: 'Neyrin Auto',
     badge: 'Router',
     description: 'Intelligent router directing tasks to Fast (Groq) or Deep Reasoning (Groq effort-mapped / Gemini 1M).',
     supportsThinking: true,
@@ -16,7 +16,7 @@ export const AVAILABLE_MODELS: ModelInfo[] = [
   },
   {
     id: 'aira-fast',
-    name: 'Aira Fast',
+    name: 'Neyrin Fast',
     badge: 'Fast',
     description: 'Ultra-low latency intelligence via Groq LPU with Gemini failover.',
     supportsThinking: false,
@@ -32,7 +32,7 @@ export const AVAILABLE_MODELS: ModelInfo[] = [
   },
   {
     id: 'aira-deep',
-    name: 'Aira Deep',
+    name: 'Neyrin Deep',
     badge: 'Deep',
     description: 'Deep architectural synthesis and multi-step reasoning powered by Groq reasoning_effort with Gemini failover.',
     supportsThinking: true,
@@ -40,7 +40,7 @@ export const AVAILABLE_MODELS: ModelInfo[] = [
   },
   {
     id: 'aira-pro',
-    name: 'Aira Pro',
+    name: 'Neyrin Pro',
     badge: 'Quality',
     description: 'High-throughput advanced synthesis and engineering powered by Groq with automatic Gemini 1M failover.',
     supportsThinking: false,

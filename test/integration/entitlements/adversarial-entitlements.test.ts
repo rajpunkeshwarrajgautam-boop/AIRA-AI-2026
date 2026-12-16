@@ -306,7 +306,7 @@ test('Scenario 3: Plus user Pro browser/python execution attempt (403 PLAN_TOOL_
   const browserBody = await browserRes.json();
   assert.equal(browserBody.error, 'PLAN_TOOL_RESTRICTED');
   assert.equal(browserBody.requiredTier, 'pro');
-  assert.match(browserBody.message, /Browser execution tools require AIRA Pro plan/);
+  assert.match(browserBody.message, /Browser execution tools require Neyrin Pro plan/);
 
   // 3B. Plus user attempts python sandbox execution (requires Pro)
   const pythonRes = await fetch(`${baseUrl}/api/tools/execute`, {
@@ -322,7 +322,7 @@ test('Scenario 3: Plus user Pro browser/python execution attempt (403 PLAN_TOOL_
   const pythonBody = await pythonRes.json();
   assert.equal(pythonBody.error, 'PLAN_TOOL_RESTRICTED');
   assert.equal(pythonBody.requiredTier, 'pro');
-  assert.match(pythonBody.message, /Python Sandbox execution requires AIRA Pro plan/);
+  assert.match(pythonBody.message, /Python Sandbox execution requires Neyrin Pro plan/);
 });
 
 test('Scenario 4: Authenticated caller forges subscription claims in body/headers (derives tier strictly from PostgreSQL subscriptions)', async () => {

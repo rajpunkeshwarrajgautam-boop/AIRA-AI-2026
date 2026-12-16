@@ -10,7 +10,7 @@ import { resolveCallerTier } from './middleware/entitlement-guard.js';
 
 export function createBuilderRoutes(modelRouter: ModelRouter, service = new BuilderService(modelRouter)) {
   const router=Router();
-  router.use((req,res,next)=>{res.setHeader('Cache-Control','no-store');if(!req.principal?.userId||!req.principal.sessionId){res.status(401).json({error:'A signed Aira session is required.'});return;}next();});
+  router.use((req,res,next)=>{res.setHeader('Cache-Control','no-store');if(!req.principal?.userId||!req.principal.sessionId){res.status(401).json({error:'A signed Neyrin session is required.'});return;}next();});
   // Existing signed session + principal middleware MUST run before this router.
   router.get('/status',async(req,res)=>{
     const callerTier: PlanTier = await resolveCallerTier(req).catch((): PlanTier => 'guest');

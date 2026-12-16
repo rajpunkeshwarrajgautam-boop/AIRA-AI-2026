@@ -298,7 +298,7 @@ export const MultiModalAssetViewer: React.FC<MultiModalAssetViewerProps> = ({
                 transition: 'transform 0.15s ease',
               }}
             >
-              {/* Untrusted SVG must never become executable DOM in AIRA's origin. */}
+              {/* Untrusted SVG must never become executable DOM in Neyrin's origin. */}
               <img
                 src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(sanitizedSvg)}`}
                 alt={file.name}

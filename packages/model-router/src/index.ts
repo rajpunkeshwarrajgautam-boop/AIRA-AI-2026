@@ -145,22 +145,22 @@ export class DeterministicMockAdapter implements ModelAdapter {
     } else if (lastUserMessage.toLowerCase().includes('search') || lastUserMessage.toLowerCase().includes('find')) {
       text = `Search query analyzed: "${lastUserMessage}". Findings indicate relevant data across index nodes.`;
     } else if (lastUserMessage.toLowerCase().includes('help') || lastUserMessage.toLowerCase().includes('hello')) {
-      text = `Hello. I am Aira AI, your autonomous operating workspace. How can I assist your objectives today?`;
+      text = `Hello. I am Neyrin, your autonomous operating workspace. How can I assist your objectives today?`;
     } else if (lastUserMessage.toLowerCase().includes('how capable are you')) {
-      text = `I am AIRA AI, an autonomous intelligence workspace. This response is powered by ${policy.model}. I support web research, multi-step workflows, agent missions, and persistent memory.`;
+      text = `I am Neyrin, an autonomous intelligence workspace. This response is powered by ${policy.model}. I support web research, multi-step workflows, agent missions, and persistent memory.`;
     } else if (lastUserMessage.toLowerCase().includes('which model') || lastUserMessage.toLowerCase().includes('which ai model')) {
-      text = `This response is powered by ${policy.model} in the AIRA AI workspace.`;
+      text = `This response is powered by ${policy.model} in the Neyrin workspace.`;
     } else if (lastUserMessage.toLowerCase().includes('are you claude')) {
       if (policy.model.includes('claude')) {
-        text = `Yes, this response is generated using Anthropic's Claude model (${policy.model}) within AIRA AI.`;
+        text = `Yes, this response is generated using Anthropic's Claude model (${policy.model}) within Neyrin.`;
       } else {
-        text = `No, I am not Claude. This response is powered by ${policy.model} within AIRA AI.`;
+        text = `No, I am not Claude. This response is powered by ${policy.model} within Neyrin.`;
       }
     } else if (lastUserMessage.toLowerCase().includes('are you powered by nvidia')) {
       if (policy.model.includes('nvidia') || policy.model.includes('nemotron')) {
-        text = `Yes, this response is powered by NVIDIA NIM using ${policy.model} within AIRA AI.`;
+        text = `Yes, this response is powered by NVIDIA NIM using ${policy.model} within Neyrin.`;
       } else {
-        text = `No, this response is powered by ${policy.model} within AIRA AI.`;
+        text = `No, this response is powered by ${policy.model} within Neyrin.`;
       }
     } else {
       text = `Execution complete. Objective: "${lastUserMessage.slice(0, 100)}". Policy: ${policy.model} (maxTokens: ${policy.maxTokens}).`;
@@ -571,7 +571,7 @@ export class OpenAIAdapter implements ModelAdapter {
             const err404: any = new Error(
               `NVIDIA NIM returned 404 for model "${policy.model}". ` +
               'The model may be unavailable or inaccessible with this API key. ' +
-              'Select a supported model in Aira.'
+              'Select a supported model in Neyrin.'
             );
             err404.status = 404;
             err404.statusCode = 404;
@@ -1243,7 +1243,7 @@ export class ModelRouter {
         // 3. If no provider is available
         if (plan.isDegraded) {
           throw new ProviderUnavailableError(
-            `No paid inference provider is configured for Aira mode "${model}" in this deployment.`
+            `No paid inference provider is configured for Neyrin mode "${model}" in this deployment.`
           );
         }
 
@@ -1348,7 +1348,7 @@ export class ModelRouter {
 
       if (!selectedAdapter || !selectedProvider) {
         throw new ProviderUnavailableError(
-          `No paid inference provider is configured for Aira mode "${model}" in this deployment.`
+          `No paid inference provider is configured for Neyrin mode "${model}" in this deployment.`
         );
       }
 

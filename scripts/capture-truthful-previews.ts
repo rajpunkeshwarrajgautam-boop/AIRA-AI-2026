@@ -98,7 +98,7 @@ async function createBrowserSession(
           status: 'AUTHENTICATED',
           user: {
             id: `usr_${userTier}_test`,
-            name: `Aira ${userTier.toUpperCase()} User`,
+            name: `Neyrin ${userTier.toUpperCase()} User`,
             email: `${userTier}.user@aira.ai`,
             role: 'user',
             emailVerified: true
@@ -148,7 +148,7 @@ async function createBrowserSession(
       body: JSON.stringify({
         principalId: `usr_${userTier}_test`,
         planId: userTier,
-        planName: userTier === 'pro' ? 'AIRA Pro' : userTier === 'plus' ? 'AIRA Plus' : 'AIRA Free',
+        planName: userTier === 'pro' ? 'Neyrin Pro' : userTier === 'plus' ? 'Neyrin Plus' : 'Neyrin Free',
         subscriptionStatus: 'active',
         availableCredits: 100,
         lifetimeGranted: 100,
@@ -186,7 +186,7 @@ async function createBrowserSession(
       localStorage.setItem('aira_neon_auth_session_v1', JSON.stringify({
         user: {
           id: `usr_${tier}_test`,
-          name: `Aira ${tier.toUpperCase()} User`,
+          name: `Neyrin ${tier.toUpperCase()} User`,
           email: `${tier}.user@aira.ai`,
           role: 'user',
           emailVerified: true

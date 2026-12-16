@@ -20,7 +20,7 @@ if (!EXPECTED_COMMIT_SHA) {
 
 async function runPreviewAcceptance() {
   console.log('================================================================');
-  console.log('  AIRA ONE — STRICT PLAYWRIGHT ACCEPTANCE & SAFETY AUDIT');
+  console.log('  Neyrin ONE — STRICT PLAYWRIGHT ACCEPTANCE & SAFETY AUDIT');
   console.log(`  Preview Target:  ${PREVIEW_URL}`);
   console.log(`  Expected Commit: ${EXPECTED_COMMIT_SHA}`);
   console.log('================================================================\n');
@@ -56,7 +56,7 @@ async function runPreviewAcceptance() {
     assert.strictEqual(response.status(), 200, `Expected HTTP 200 from preview, got ${response.status()}`);
 
     const title = await page.title();
-    assert.ok(title.toLowerCase().includes('aira'), `Page title does not include aira: "${title}"`);
+    assert.ok(title.toLowerCase().includes('neyrin'), `Page title does not include Neyrin: "${title}"`);
     console.log(`  PASS: Preview loaded successfully (HTTP 200, Title: "${title}")`);
 
     // Verify Authoritative Deployment Identity (Mandatory Gate)
@@ -187,13 +187,13 @@ async function runPreviewAcceptance() {
     // GATE 3.3: Conversation Persistence
     // -------------------------------------------------------------
     console.log('[4/11] Verifying Conversation Transcript Persistence...');
-    await composer.fill('Hello AIRA, confirm system health check');
+    await composer.fill('Hello Neyrin, confirm system health check');
     await composer.press('Enter');
     await page.waitForTimeout(1500);
 
     const transcriptText = await page.locator('main').innerText();
     assert.ok(
-      transcriptText.includes('confirm system health check') || transcriptText.includes('AIRA'),
+      transcriptText.includes('confirm system health check') || transcriptText.includes('Neyrin'),
       'User message did not persist in the conversation transcript.'
     );
     console.log('  PASS: Conversation message persisted in transcript.');

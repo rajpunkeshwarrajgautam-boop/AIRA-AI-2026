@@ -95,7 +95,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-500/10 border border-orange-500/20 text-orange-400 text-xs font-semibold mb-2">
               <Shield className="w-3.5 h-3.5" />
-              AIRA AI 2026 Commercial Plans
+              Neyrin Commercial Plans
             </div>
             <h2 id="aira-pricing-title" className="text-2xl md:text-3xl font-serif font-medium text-white">Choose the plan that fits your ambition</h2>
             <p className="text-sm text-stone-400 mt-1">Transparent compute allowances, dedicated credit wallets, and zero hidden cutoffs.</p>
@@ -145,7 +145,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
           <div className={`rounded-2xl p-6 border flex flex-col justify-between ${currentPlan === 'free' ? 'bg-stone-900/60 border-orange-500/40' : 'bg-stone-900/30 border-white/10'}`}>
             <div>
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-bold text-white">AIRA Free</h3>
+                <h3 className="text-lg font-bold text-white">Neyrin Free</h3>
                 {currentPlan === 'free' && (
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-stone-800 text-stone-300 border border-white/10">Current Plan</span>
                 )}
@@ -182,7 +182,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
 
             <div>
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-bold text-white">AIRA Plus</h3>
+                <h3 className="text-lg font-bold text-white">Neyrin Plus</h3>
                 {currentPlan === 'plus' && (
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-orange-500/20 text-orange-300 border border-orange-500/30">Active</span>
                 )}
@@ -200,7 +200,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                 <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-400 shrink-0" /><span><strong>700</strong> monthly standard chat units</span></div>
                 <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-400 shrink-0" /><span><strong>3,000</strong> monthly premium credits ($3 value)</span></div>
                 <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-400 shrink-0" /><span><strong>50</strong> complimentary Auto reasoning boosts</span></div>
-                <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-400 shrink-0" /><span>AIRA Vision (Understand, Generate, Edit)</span></div>
+                <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-400 shrink-0" /><span>Neyrin Vision (Understand, Generate, Edit)</span></div>
                 <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-400 shrink-0" /><span><strong>3</strong> saved autonomous agents</span></div>
                 <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-400 shrink-0" /><span>Builder sandbox limited trial</span></div>
               </div>
@@ -241,7 +241,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
           <div className="rounded-2xl p-6 border border-white/10 bg-stone-900/30 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-bold text-white">AIRA Pro</h3>
+                <h3 className="text-lg font-bold text-white">Neyrin Pro</h3>
                 {currentPlan === 'pro' && (
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-stone-800 text-stone-300 border border-white/10">Active</span>
                 )}
@@ -261,7 +261,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                 <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-400 shrink-0" /><span><strong>200</strong> complimentary Auto reasoning boosts</span></div>
                 <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-400 shrink-0" /><span>Vision Studio & Deep Research priority</span></div>
                 <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-400 shrink-0" /><span><strong>20</strong> saved autonomous agents</span></div>
-                <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-400 shrink-0" /><span>AIRA Builder metered access</span></div>
+                <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-400 shrink-0" /><span>Neyrin Builder metered access</span></div>
                 <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-400 shrink-0" /><span><strong>2</strong> concurrent inferences</span></div>
               </div>
             </div>

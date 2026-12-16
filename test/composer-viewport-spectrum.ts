@@ -72,7 +72,7 @@ try {
       assert.equal(version.commitSha, expectedSha, 'Live deploy SHA must match exact Git SHA');
     }
     await page.goto(url.toString(), { waitUntil: 'domcontentloaded', timeout: 60000 });
-    const textarea = page.getByRole('textbox', { name: 'Message Aira' });
+    const textarea = page.getByRole('textbox', { name: 'Message Neyrin' });
     await textarea.waitFor({ state: 'visible', timeout: 30000 });
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     const composerCard = page.locator('.aira-composer-card');

@@ -140,7 +140,7 @@ async function createBrowserSession(
           status: 'AUTHENTICATED',
           user: {
             id: `usr_${userTier}_test`,
-            name: `Aira ${userTier.toUpperCase()} User`,
+            name: `Neyrin ${userTier.toUpperCase()} User`,
             email: `${userTier}.user@aira.ai`,
             role: 'user',
             emailVerified: true
@@ -227,7 +227,7 @@ async function createBrowserSession(
         body: JSON.stringify({
           principalId: `usr_${userTier}_test`,
           planId: userTier,
-          planName: userTier === 'pro' ? 'AIRA Pro' : userTier === 'plus' ? 'AIRA Plus' : 'AIRA Free',
+          planName: userTier === 'pro' ? 'Neyrin Pro' : userTier === 'plus' ? 'Neyrin Plus' : 'Neyrin Free',
           subscriptionStatus: 'active',
           availableCredits: userTier === 'pro' ? 7500 : userTier === 'plus' ? 3000 : 100,
           lifetimeGranted: 10000,
@@ -247,7 +247,7 @@ async function createBrowserSession(
         body: JSON.stringify({
           principalId: 'guest_session',
           planId: 'guest',
-          planName: 'AIRA Guest',
+          planName: 'Neyrin Guest',
           subscriptionStatus: 'trial',
           dailyChatsUsed: 0,
           dailyChatLimit: 5
@@ -290,7 +290,7 @@ async function createBrowserSession(
       localStorage.setItem('aira_neon_auth_session_v1', JSON.stringify({
         user: {
           id: `usr_${tier}_test`,
-          name: `Aira ${tier.toUpperCase()} User`,
+          name: `Neyrin ${tier.toUpperCase()} User`,
           email: `${tier}.user@aira.ai`,
           role: 'user',
           emailVerified: true
@@ -354,7 +354,7 @@ async function openHelpAndResourcesMenu(page: Page): Promise<void> {
 
 async function runTestSuite() {
   console.log('\n================================================================');
-  console.log(' AIRA AI 2026 — MICROSOFT EDGE BROWSER ACCEPTANCE SUITE (M5)  ');
+  console.log(' Neyrin — MICROSOFT EDGE BROWSER ACCEPTANCE SUITE (M5)  ');
   console.log('================================================================\n');
 
   fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
@@ -516,14 +516,14 @@ async function runTestSuite() {
         await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 20000 });
 
         // 2.1 Verify Stage 1: Intro
-        console.log('  [2.1] Verifying Stage 1: Welcome to AIRA (intro)...');
+        console.log('  [2.1] Verifying Stage 1: Welcome to Neyrin (intro)...');
         const tour = page.getByTestId('onboarding-walkthrough');
         await tour.waitFor({ state: 'visible', timeout: 10000 });
 
         const stageIntro = page.getByTestId('onboarding-stage-intro');
         await stageIntro.waitFor({ state: 'visible', timeout: 5000 });
         const introText = await stageIntro.textContent();
-        assert.ok(introText?.includes('Welcome to AIRA'), 'Intro stage must display Welcome to AIRA');
+        assert.ok(introText?.includes('Welcome to Neyrin'), 'Intro stage must display Welcome to Neyrin');
 
         // Back button must be disabled on stage 1
         const backBtn = page.getByTestId('onboarding-back-btn');
@@ -706,7 +706,7 @@ async function runTestSuite() {
       }
 
       // 3.2 Verify Free user clicking locked model opens upgrade modal
-      console.log('  [3.2] Testing Free user clicking locked model (AIRA Pro / NVIDIA Nemotron 70B)...');
+      console.log('  [3.2] Testing Free user clicking locked model (Neyrin Pro / NVIDIA Nemotron 70B)...');
       const freeSession = await createBrowserSession(browser, {
         userTier: 'free',
         onboardingState: { completed: true, currentStage: 'plans', skipped: false },
@@ -786,7 +786,7 @@ async function runTestSuite() {
         console.log('  [DEBUG 3.3] Dialog inner text:\n', (await settingsDialog.innerText()).slice(0, 500));
 
         // Wait for authoritative Plus entitlements to load in settings
-        const planCardHeader = settingsDialog.locator('h3:has-text("AIRA Plus")');
+        const planCardHeader = settingsDialog.locator('h3:has-text("Neyrin Plus")');
         await planCardHeader.waitFor({ state: 'visible', timeout: 10000 });
 
         // Click "Upgrade Tier" button in active plan overview card
@@ -800,7 +800,7 @@ async function runTestSuite() {
 
         const title = await upgradeModal.locator('#upgrade-modal-title').textContent();
         assert.ok(
-          title?.includes('AIRA Pro Tools'),
+          title?.includes('Neyrin Pro Tools'),
           `Plus upgrade title should mention Pro Tools, got: "${title}"`
         );
 
@@ -860,8 +860,8 @@ async function runTestSuite() {
         );
 
         // 4.2 Verify Active Plan Card
-        console.log('  [4.2] Verifying Active Plan Overview Card (AIRA Plus)...');
-        const planCardHeader = dialog.locator('h3:has-text("AIRA Plus")');
+        console.log('  [4.2] Verifying Active Plan Overview Card (Neyrin Plus)...');
+        const planCardHeader = dialog.locator('h3:has-text("Neyrin Plus")');
         await planCardHeader.waitFor({ state: 'visible', timeout: 5000 });
         const activeBadge = dialog.locator('span:has-text("Active Plan")');
         await activeBadge.waitFor({ state: 'visible', timeout: 5000 });
@@ -901,9 +901,9 @@ async function runTestSuite() {
 
         // Check columns for Guest, Free, Plus, Pro
         const guestCol = dialog.locator('span:has-text("Guest")').first();
-        const freeCol = dialog.locator('span:has-text("AIRA Free")').first();
-        const plusCol = dialog.locator('span:has-text("AIRA Plus")').first();
-        const proCol = dialog.locator('span:has-text("AIRA Pro")').first();
+        const freeCol = dialog.locator('span:has-text("Neyrin Free")').first();
+        const plusCol = dialog.locator('span:has-text("Neyrin Plus")').first();
+        const proCol = dialog.locator('span:has-text("Neyrin Pro")').first();
 
         await Promise.all([
           guestCol.waitFor({ state: 'visible', timeout: 5000 }),

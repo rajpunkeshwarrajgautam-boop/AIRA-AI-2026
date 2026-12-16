@@ -340,7 +340,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <div className="flex items-center space-x-2.5">
                 <AiraMark size="md" isAnimated={true} motionConcept="a" />
                 <div>
-                  <div className="font-serif font-normal text-[24px] tracking-tight text-claude-text-light dark:text-claude-text-dark leading-none">Aira</div>
+                  <div className="font-serif font-normal text-[24px] tracking-tight text-claude-text-light dark:text-claude-text-dark leading-none">Neyrin</div>
                 </div>
               </div>
               <button type="button" aria-label="Close sidebar navigation" onClick={handleClose} className="min-h-10 min-w-10 flex items-center justify-center p-2 rounded-lg text-claude-muted-light dark:text-claude-muted-dark hover:bg-claude-surface-light dark:hover:bg-claude-surface-dark hover:text-claude-text-light dark:hover:text-claude-text-dark transition-colors" title="Close sidebar">
@@ -478,11 +478,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       : entitlementState === 'unavailable'
                         ? 'Plan Unavailable'
                         : userTier === 'pro'
-                          ? 'AIRA Pro'
+                          ? 'Neyrin Pro'
                           : userTier === 'plus'
-                            ? 'AIRA Plus'
+                            ? 'Neyrin Plus'
                             : userTier === 'free'
-                              ? 'AIRA Free'
+                              ? 'Neyrin Free'
                               : 'Guest Workspace'}
                   </span>
                 </div>

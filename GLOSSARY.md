@@ -1,6 +1,6 @@
-# AIRA AI 2026 Commercial Domain Glossary
+# Neyrin Commercial Domain Glossary (formerly AIRA AI 2026)
 
-This document serves as the canonical domain vocabulary across all engineering skills, tests, database entities, and API contracts for the AIRA AI 2026 Commercial Platform.
+This document serves as the canonical domain vocabulary across all engineering skills, tests, database entities, and API contracts for the Neyrin Commercial Platform.
 
 ---
 

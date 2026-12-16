@@ -372,7 +372,7 @@ export const AgentContextualPanel: React.FC<AgentContextualPanelProps> = ({
               {preview && !expired ? (
                 <div className="flex-1 min-h-[360px] border border-claude-border-light dark:border-white/10 rounded-xl overflow-hidden bg-white shadow-inner">
                   <iframe
-                    title="Aira Sandbox Preview"
+                    title="Neyrin Sandbox Preview"
                     src={preview}
                     sandbox="allow-scripts allow-forms allow-modals"
                     referrerPolicy="no-referrer"

@@ -180,7 +180,7 @@ export function requireToolEntitlement(toolExtractor?: (req: Request) => string)
         res.status(403).json({
           error: 'PLAN_TOOL_RESTRICTED',
           tool: toolName,
-          message: 'Browser execution tools require AIRA Pro plan.',
+          message: 'Browser execution tools require Neyrin Pro plan.',
           requiredTier: 'pro'
         });
         return;
@@ -190,7 +190,7 @@ export function requireToolEntitlement(toolExtractor?: (req: Request) => string)
         res.status(403).json({
           error: 'PLAN_TOOL_RESTRICTED',
           tool: toolName,
-          message: 'Python Sandbox execution requires AIRA Pro plan.',
+          message: 'Python Sandbox execution requires Neyrin Pro plan.',
           requiredTier: 'pro'
         });
         return;
