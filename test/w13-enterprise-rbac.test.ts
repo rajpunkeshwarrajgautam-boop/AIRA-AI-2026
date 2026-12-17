@@ -10,6 +10,7 @@
  * 6. Audit log immutability and write-once semantics
  */
 
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { DEFAULT_ROLE_MATRIX, hasCapability, hasAllCapabilities, hasAnyCapability } from '../src/types/enterprise-admin.js';
 
@@ -75,40 +76,40 @@ test('Owner role has superset of ALL capabilities', () => {
 test('hasCapability returns true when principal has the required capability', () => {
   const ownerRole = makeRole('owner');
 
-  assert.ok(hasCapability(ownerRole, 'CAN_MANAGE_WORKSPACE'));
-  assert.ok(hasCapability(ownerRole, 'CAN_CONFIGURE_SSO'));
-  assert.ok(hasCapability(ownerRole, 'CAN_READ_AUDIT'));
+  assert.ok(hasCapability(ownerRole, 'workspace:settings'));
+  assert.ok(hasCapability(ownerRole, 'sso:disable'));
+  assert.ok(hasCapability(ownerRole, 'audit:read'));
 });
 
 test('hasCapability returns false when principal lacks the capability', () => {
   const viewerRole = makeRole('viewer');
 
-  assert.equal(hasCapability(viewerRole, 'CAN_MANAGE_WORKSPACE'), false);
-  assert.equal(hasCapability(viewerRole, 'CAN_CONFIGURE_SSO'), false);
+  assert.equal(hasCapability(viewerRole, 'workspace:settings'), false);
+  assert.equal(hasCapability(viewerRole, 'sso:disable'), false);
 });
 
 test('hasAllCapabilities returns true only when ALL capabilities are present', () => {
   const adminRole = makeRole('admin');
 
-  // Admin has CAN_MANAGE_WORKSPACE and CAN_READ_AUDIT
-  assert.ok(hasAllCapabilities([adminRole], ['CAN_MANAGE_WORKSPACE', 'CAN_READ_AUDIT']));
+  // Admin has workspace:settings and audit:read
+  assert.ok(hasAllCapabilities([adminRole], ['workspace:settings', 'audit:read']));
 
-  // But NOT CAN_CONFIGURE_SSO (only sso_admin has it)
-  assert.equal(hasAllCapabilities([adminRole], ['CAN_MANAGE_WORKSPACE', 'CAN_CONFIGURE_SSO']), false);
+  // But NOT sso:configure (only sso_admin has it)
+  assert.equal(hasAllCapabilities([adminRole], ['workspace:settings', 'sso:configure']), false);
 });
 
 test('hasAnyCapability returns true when ANY capability is present', () => {
   const editorRole = makeRole('editor');
 
-  // Editor has CAN_CREATE_CONTENT and CAN_INVITE_MEMBERS
-  assert.ok(hasAnyCapability([editorRole], ['CAN_MANAGE_BILLING', 'CAN_CREATE_CONTENT']));
+  // Editor has user:invite and billing:view
+  assert.ok(hasAnyCapability([editorRole], ['billing:manage', 'user:invite']));
 });
 
 test('hasAnyCapability returns false when NO capabilities are present', () => {
   const viewerRole = makeRole('viewer');
 
-  // Viewer only has CAN_READ_WORKSPACE and CAN_VIEW_AUDIT
-  assert.equal(hasAnyCapability([viewerRole], ['CAN_MANAGE_BILLING', 'CONFIGURE_SSO']), false);
+  // Viewer only has billing:view and audit:read
+  assert.equal(hasAnyCapability([viewerRole], ['billing:manage', 'sso:disable']), false);
 });
 
 // ── Test 3: Tenant Isolation Across Workspaces ────────────────────────────
@@ -126,8 +127,8 @@ test('Workspace memberships are isolated by workspace_id', () => {
   assert.equal(aliceInB.name, 'viewer');
 
   // But capabilities must NOT leak across workspaces
-  const aliceCapsA = hasCapability(aliceInA, 'CAN_MANAGE_BILLING');
-  const aliceCapsB = hasCapability(aliceInB, 'CAN_MANAGE_BILLING');
+  const aliceCapsA = hasCapability(aliceInA, 'billing:manage');
+  const aliceCapsB = hasCapability(aliceInB, 'billing:manage');
 
   // Alice can manage billing in workspace A (as owner) but NOT in workspace B (as viewer)
   assert.equal(aliceCapsA, true, 'Alice as owner CAN manage billing in workspace A');
@@ -139,7 +140,7 @@ test('Cross-workspace role promotion is blocked without explicit approval', () =
   // to workspace B's admin role via IDOR
 
   const attackerRole = makeRole('viewer');
-  const targetCapability = 'CAN_MANAGE_WORKSPACE';
+  const targetCapability = 'workspace:settings';
 
   // Without explicit promotion, capabilities don't transfer
   assert.equal(hasCapability(attackerRole, targetCapability), false);
@@ -167,8 +168,8 @@ test('Editor cannot escalate to admin via capability scope manipulation', () => 
 test('Admin cannot access billing without explicit billing capability', () => {
   const adminRole = makeRole('admin');
 
-  // Admin has CAN_MANAGE_WORKSPACE but NOT CAN_MANAGE_BILLING (by design)
-  assert.equal(hasCapability(adminRole, 'CAN_MANAGE_BILLING'), false);
+  // Admin has workspace:settings but NOT billing:manage (by design)
+  assert.equal(hasCapability(adminRole, 'billing:manage'), false);
 });
 
 // ── Test 5: SSO Provider Configuration Boundaries ────────────────────────
@@ -184,8 +185,8 @@ test('Only sso_admin role can configure SSO providers', () => {
 
   for (const { roles, expected } of testCases) {
     const role = makeRole(roles[0] as keyof typeof DEFAULT_ROLE_MATRIX);
-    const result = hasCapability(role, 'CAN_CONFIGURE_SSO');
-    assert.equal(result, expected, `Roles [${roles.join(', ')}] CAN_CONFIGURE_SSO should be ${expected}`);
+    const result = hasCapability(role, 'sso:configure');
+    assert.equal(result, expected, `Roles [${roles.join(', ')}] sso:configure should be ${expected}`);
   }
 });
 
@@ -228,8 +229,8 @@ test('Audit logs include workspace_id for tenant isolation', () => {
 test('Empty roles array grants no capabilities', () => {
   const emptyRoles = [];
 
-  assert.equal(hasAllCapabilities(emptyRoles, ['CAN_READ_WORKSPACE']), false);
-  assert.equal(hasAnyCapability(emptyRoles, ['CAN_READ_WORKSPACE']), false);
+  assert.equal(hasAllCapabilities(emptyRoles, ['audit:read']), false);
+  assert.equal(hasAnyCapability(emptyRoles, ['audit:read']), false);
 });
 
 test('Unknown role names are handled gracefully', () => {
@@ -248,5 +249,5 @@ test('Unknown role names are handled gracefully', () => {
   };
 
   // Should not throw — returns false for all capabilities (empty scopes)
-  assert.equal(hasCapability(unknownRole, 'CAN_MANAGE_WORKSPACE'), false);
+  assert.equal(hasCapability(unknownRole, 'workspace:settings'), false);
 });

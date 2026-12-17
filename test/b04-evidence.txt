@@ -1,8 +1,8 @@
 # B04 — Concurrent Operator Recovery Evidence
 
-Timestamp: 2026-12-14T11:44:32.378Z
-Database: postgres://127.0.0.1:5432/aira_test_db (user/password masked locally)
-Prefix: b04-op-1797248672375
+Timestamp: 2026-12-15T14:47:38.926Z
+Database: postgres://aira:***@127.0.0.1:5432/aira_test_db
+Prefix: b04-op-1797346058922
 Total: 0 | Passed: 0 | Failed: 0
 
 Results:

@@ -12,7 +12,7 @@ import {
   hasAllCapabilities,
   hasAnyCapability,
   DEFAULT_ROLE_MATRIX
-} from '../../types/enterprise-admin';
+} from '../../types/enterprise-admin.js';
 
 // ── Request Context ───────────────────────────────────────────────────────
 

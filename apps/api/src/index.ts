@@ -7,6 +7,7 @@ import {
 } from './billing-routes.js';
 import { createVisionRoutes } from './vision-routes.js';
 import { createAccountRoutes, createAnnouncementRoutes } from './account-routes.js';
+import { createEnterpriseAdminRoutes } from './enterprise-admin-routes.js';
 import { createWorkspaceExperienceRoutes } from './workspace-experience-routes.js';
 import { commercialBillingService, StandardQuotaExceededError, StandardChatReplayError, StandardChatPlanChangedError } from './billing/commercial-billing-service.js';
 import { paymentGatewayService, isTerminalError, extractRawWebhookBody, isInternationalUsdBillingEnabled } from './billing/payment-gateway-service.js';
@@ -661,6 +662,7 @@ app.use('/api/billing', createBillingRoutes());
 app.use('/api/vision', createVisionRoutes());
 app.use('/api/account', createAccountRoutes());
 app.use('/api/builder', createBuilderRoutes(modelRouter));
+app.use('/api/enterprise', createEnterpriseAdminRoutes());
 
 // Inference diagnostics are operator actions, not public readiness probes.
 const benchmarkSignal = Symbol('benchmarkSignal');

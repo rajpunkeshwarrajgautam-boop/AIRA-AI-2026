@@ -1,8 +1,8 @@
 # B07 — Rollback/Leases/Retries Evidence
 
-Timestamp: 2026-12-14T11:44:33.880Z
-Database: postgres://127.0.0.1:5432/aira_test_db (user/password masked locally)
-Prefix: b07-rlr-1797248673877
+Timestamp: 2026-12-15T14:47:39.089Z
+Database: postgres://aira:***@127.0.0.1:5432/aira_test_db
+Prefix: b07-rlr-1797346059084
 Total: 0 | Passed: 0 | Failed: 0
 
 Results:

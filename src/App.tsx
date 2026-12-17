@@ -61,6 +61,7 @@ import { ReportBugModal } from './components/ReportBugModal';
 import { UpgradeModal } from './components/UpgradeModal';
 import { MotionStudioModal } from './components/MotionStudioModal';
 import { GenUIModal } from './components/GenUIModal';
+import { AdminRBACModal } from './components/AdminRBACModal';
 import { DeepResearchPage } from './pages/DeepResearchPage';
 import { FeatureFlagProvider } from './lib/featureFlags';
 import { WhatsNewAnnouncementModal } from './components/WhatsNewAnnouncementModal';
@@ -250,6 +251,7 @@ function App() {
   const [isMotionStudioOpen, setIsMotionStudioOpen] = useState(false);
   const [isDeepResearchOpen, setIsDeepResearchOpen] = useState(false);
   const [isGenGUIModalOpen, setIsGenGUIModalOpen] = useState(false);
+  const [isAdminRBACModalOpen, setIsAdminRBACModalOpen] = useState(false);
   const [upgradeModalTrigger, setUpgradeModalTrigger] = useState<string | null>(null);
   const [entitlementState, setEntitlementState] = useState<EntitlementResolutionState>(() => neonAuth.getCurrentUser() ? 'pending' : 'guest');
   const [userTier, setUserTier] = useState<PlanTier>(() => neonAuth.getCurrentUser() ? 'free' : 'guest');
@@ -2360,6 +2362,13 @@ useEffect(() => {
           isOpen={isGenGUIModalOpen}
           onClose={() => setIsGenGUIModalOpen(false)}
         />
+
+        {isAdminRBACModalOpen && (
+          <AdminRBACModal
+            workspaceId={''}
+            onClose={() => setIsAdminRBACModalOpen(false)}
+          />
+        )}
       </React.Suspense>
     </div>
   </FeatureFlagProvider>
