@@ -109,7 +109,14 @@ export function registerBffRoutes(app: Express): void {
       res.status(500).json({ error: err.message || 'Password reset failed' });
     });
   });
-  app.get('/api/auth/session', handleBffSession);
+  app.get('/api/auth/session', (req, res) => {
+    handleBffSession(req, res).catch(() => {
+      // Session middleware may throw UNAUTHORIZED_SESSION for stale cookies;
+      // treat as anonymous rather than leaking a server error to the browser.
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(200).json({ status: 'ANONYMOUS', user: null });
+    });
+  });
   app.post('/api/auth/sign-out', (req: Request, res: Response) => {
     handleBffSignOut(req, res).catch((err) => {
       res.status(500).json({ error: err.message || 'BFF sign out failed' });

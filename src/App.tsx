@@ -253,6 +253,25 @@ function App() {
   const [isGenGUIModalOpen, setIsGenGUIModalOpen] = useState(false);
   const [isAdminRBACModalOpen, setIsAdminRBACModalOpen] = useState(false);
   const [upgradeModalTrigger, setUpgradeModalTrigger] = useState<string | null>(null);
+
+  // Persist GenGUI modal dismissal to prevent re-opening within 24 hours
+  useEffect(() => {
+    if (!isGenGUIModalOpen) return;
+    const timer = setTimeout(() => {
+      try { localStorage.setItem('aira_genguimodal_dismissed_at', String(Date.now())); } catch {}
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [isGenGUIModalOpen]);
+
+  // Check GenGUI dismissal before URL-param auto-open
+  const shouldAutoOpenGenGUI = (() => {
+    try {
+      const dismissedAt = localStorage.getItem('aira_genguimodal_dismissed_at');
+      if (dismissedAt && Date.now() - Number(dismissedAt) < 24 * 60 * 60 * 1000) return false;
+    } catch {}
+    return true;
+  })();
+
   const [entitlementState, setEntitlementState] = useState<EntitlementResolutionState>(() => neonAuth.getCurrentUser() ? 'pending' : 'guest');
   const [userTier, setUserTier] = useState<PlanTier>(() => neonAuth.getCurrentUser() ? 'free' : 'guest');
 
@@ -294,7 +313,9 @@ function App() {
         setIsDeepResearchOpen(true);
       }
       if (viewParam === 'gen-gui' || hash === '#gen-gui') {
-        setIsGenGUIModalOpen(true);
+        if (shouldAutoOpenGenGUI) {
+          setIsGenGUIModalOpen(true);
+        }
       }
       const isSettingsPath = url.pathname.includes('/settings');
       if (isSettingsPath || tabParam) {

@@ -1,3 +1,18 @@
+import type { Knex } from 'knex';
+
+// Runtime globals available in Node.js migration environment
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const process = globalThis as any;
+// Dynamic import for child_process (ESM-compatible)
+let execFileSync: ((mod: string, args: string[], opts?: any) => void) | null = null;
+
+async function initExecFileSync(): Promise<void> {
+  if (!execFileSync) {
+    const cp = await import('child_process');
+    execFileSync = (cp as any).execFileSync || null;
+  }
+}
+
 /** Migration 038 — Enterprise RBAC tables for W13.
 
 Creates:
@@ -10,15 +25,6 @@ Creates:
 
 All tables include workspace_id for tenant isolation.
 */
-
-import type { Knex } from 'knex';
-
-// Runtime globals available in Node.js migration environment
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const process = globalThis as any;
-// eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports
-// @ts-ignore — migrations run in Node; this project's tsconfig omits @types/node
-const execFileSync: (mod: string, args: string[], opts?: any) => void = require('child_process').execFileSync;
 
 export async function up(knex: Knex): Promise<void> {
   // ── enterprise_roles ────────────────────────────────────────────────
@@ -72,7 +78,7 @@ export async function up(knex: Knex): Promise<void> {
       table.uuid('parent_id').nullable();
       table.string('name', 128).notNullable();
       table.string('level', 32).notNullable();
-      table.specificType('path', 'text[]').notNullable().defaultTo([]);
+      table.specificType('path', 'text[]').notNullable().defaultTo(knex.raw("'{}'::text[]"));
       table.integer('member_count').notNullable().defaultTo(0);
       table.bigInteger('created_at').notNullable();
       table.bigInteger('updated_at').notNullable();
@@ -129,7 +135,7 @@ export async function up(knex: Knex): Promise<void> {
       table.text('token_endpoint').nullable();
       table.text('jwks_uri').nullable();
       // Common fields
-      table.specificType('domains', 'text[]').notNullable().defaultTo([]);
+      table.specificType('domains', 'text[]').notNullable().defaultTo(knex.raw("'{}'::text[]"));
       table.boolean('auto_provision_users').notNullable().defaultTo(false);
       table.boolean('sync_groups').notNullable().defaultTo(false);
       table.bigInteger('created_at').notNullable();
