@@ -38,13 +38,25 @@ const STORAGE_KEYS = {
   SESSION: 'aira_neon_auth_session_v1'
 };
 
-// Staging Neon Auth service URL as configured on branch pr92-commercial-platform-isolated
+// Never silently fall back to a different Neon project — require explicit config in all environments.
 const nodeProcess = (globalThis as any)?.process;
-const DEFAULT_AUTH_URL = nodeProcess?.env?.NEON_AUTH_BASE_URL
-  ? nodeProcess.env.NEON_AUTH_BASE_URL
-  : (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_NEON_AUTH_URL
-    ? (import.meta as any).env.VITE_NEON_AUTH_URL
-    : 'https://ep-ancient-sound-b3drtnp5.neonauth.c-4.ap-southeast-1.aws.neon.tech/neondb/auth');
+let resolvedAuthUrl: string | null = null;
+
+if (nodeProcess?.env?.NEON_AUTH_BASE_URL) {
+  resolvedAuthUrl = nodeProcess.env.NEON_AUTH_BASE_URL;
+} else if (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_NEON_AUTH_URL) {
+  resolvedAuthUrl = (import.meta as any).env.VITE_NEON_AUTH_URL;
+}
+
+if (!resolvedAuthUrl) {
+  throw new Error(
+    nodeProcess?.env?.NODE_ENV === 'production'
+      ? 'VITE_NEON_AUTH_URL must be configured in production environment.'
+      : 'NEON_AUTH_BASE_URL or VITE_NEON_AUTH_URL must be configured for non-production environments (staging/dev).'
+  );
+}
+
+const DEFAULT_AUTH_URL = resolvedAuthUrl;
 
 export class NeonAuthClient {
   private baseUrl: string;

@@ -1,0 +1,82 @@
+- generic [ref=e3]:
+  - dialog "Workspace navigation" [ref=e112]:
+    - generic [ref=e113]:
+      - generic [ref=e114]:
+        - img "AIRA Identity" [ref=e115]
+        - generic [ref=e126]: Aira
+      - button "Close sidebar navigation" [active] [ref=e128] [cursor=pointer]
+    - button "Start new chat Ctrl N" [ref=e133] [cursor=pointer]:
+      - generic [ref=e134]: Start new chat
+      - generic [ref=e137]: Ctrl N
+    - generic [ref=e138]:
+      - button "Projects 0" [ref=e140] [cursor=pointer]:
+        - generic [ref=e141]: Projects
+        - generic [ref=e148]: "0"
+      - button "Open agent workspace" [ref=e150] [cursor=pointer]:
+        - generic [ref=e151]: Agent workspace
+      - generic [ref=e158]:
+        - generic [ref=e159]:
+          - button "Search all conversation content" [ref=e160] [cursor=pointer]
+          - textbox "Search workspace conversations" [ref=e164]:
+            - /placeholder: Search workspace...
+        - paragraph [ref=e165]: Search chats and messages · Enter
+      - generic [ref=e168]:
+        - generic [ref=e169]: Today
+        - generic [ref=e172]:
+          - 'button "Open conversation: New Aira workspace" [ref=e173] [cursor=pointer]':
+            - generic [ref=e176]: New Aira workspace
+          - button "Open conversation actions" [ref=e178] [cursor=pointer]
+    - generic [ref=e185]:
+      - button "Guest Workspace Usage" [ref=e186] [cursor=pointer]:
+        - generic [ref=e187]: Guest Workspace
+        - generic [ref=e190]: Usage
+      - generic [ref=e194]:
+        - button "Sign in to account and workspace menu" [ref=e196] [cursor=pointer]:
+          - generic [ref=e201]:
+            - generic [ref=e202]: Guest Workspace
+            - generic [ref=e203]: Sign in · Persistent sync
+        - button "Open settings" [ref=e205] [cursor=pointer]
+      - generic [ref=e209]:
+        - generic [ref=e210]: Theme
+        - generic [ref=e211]:
+          - button "Use light theme" [pressed] [ref=e212] [cursor=pointer]
+          - button "Use system theme" [ref=e220] [cursor=pointer]
+          - button "Use dark theme" [ref=e223] [cursor=pointer]
+  - link "Skip to chat" [ref=e4] [cursor=pointer]:
+    - /url: "#aira-chat-input"
+  - main [ref=e5]:
+    - generic [ref=e24]:
+      - button "Bookmark conversation" [ref=e25] [cursor=pointer]
+      - button "Share conversation" [ref=e28] [cursor=pointer]
+    - region "Welcome to AIRA" [ref=e36]:
+      - img "AIRA Identity" [ref=e38]
+      - heading "What are we working on?" [level=1] [ref=e52]
+      - paragraph [ref=e53]: Ask a question, write code, or start an agent.
+      - group "Start with AIRA" [ref=e54]:
+        - button "Research" [ref=e55] [cursor=pointer]
+        - button "Code" [ref=e56] [cursor=pointer]
+        - button "Automate" [ref=e57] [cursor=pointer]
+      - button "Start with a blank chat" [ref=e58] [cursor=pointer]
+      - group [ref=e59]:
+        - 'generic "Welcome style: Minimal" [ref=e60] [cursor=pointer]'
+    - generic [ref=e62]:
+      - generic [ref=e63]:
+        - status [ref=e64]: "Chat mode. Natural language reasoning and capability dispatch. Selected model: Aira Auto."
+        - textbox "Message Aira" [ref=e65]:
+          - /placeholder: Ask anything, conduct research, or request visual creations...
+        - generic [ref=e66]:
+          - generic [ref=e67]:
+            - button "Attach documents or images" [ref=e68] [cursor=pointer]
+            - group "Execution Mode" [ref=e71]:
+              - button "Chat" [pressed] [ref=e72] [cursor=pointer]
+              - button "Agent PLUS" [ref=e76] [cursor=pointer]:
+                - generic [ref=e80]: Agent
+                - generic [ref=e81]: PLUS
+            - button "Normal" [ref=e87] [cursor=pointer]
+          - generic [ref=e92]:
+            - button "Aira Auto Router · 128K tokens" [ref=e95] [cursor=pointer]:
+              - generic [ref=e100]:
+                - generic [ref=e101]: Aira Auto
+                - generic [ref=e103]: Router · 128K tokens
+            - button "Send message" [disabled] [ref=e107]
+      - generic [ref=e110]: Aira can make mistakes. Verify important information.

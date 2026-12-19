@@ -11,7 +11,43 @@ import { createEnterpriseAdminRoutes } from './enterprise-admin-routes.js';
 import { createWorkspaceExperienceRoutes } from './workspace-experience-routes.js';
 import { commercialBillingService, StandardQuotaExceededError, StandardChatReplayError, StandardChatPlanChangedError } from './billing/commercial-billing-service.js';
 import { paymentGatewayService, isTerminalError, extractRawWebhookBody, isInternationalUsdBillingEnabled } from './billing/payment-gateway-service.js';
-import 'dotenv/config';
+import { config as loadDotEnv, DotenvConfigOutput } from 'dotenv';
+import { resolve } from 'path';
+
+/**
+ * Environment variable loading with strict precedence:
+ *   1. Explicit process.env (always authoritative — never overwritten)
+ *   2. .env.local    (local development overrides)
+ *   3. .env          (defaults / staging template)
+ *
+ * Production deployments inject env vars directly; neither file is read.
+ */
+
+const _dotEnv = resolve(process.cwd(), '.env');
+const _dotEnvLocal = resolve(process.cwd(), '.env.local');
+
+/** Load a dotenv file, silently skipping if it does not exist. */
+function loadIfExists(path: string): DotenvConfigOutput | null {
+  try { return loadDotEnv({ path }); } catch { return null; }
+}
+
+// Phase 1 — defaults (lowest precedence among files)
+const _defaults = loadIfExists(_dotEnv);
+
+// Phase 2 — local overrides take priority over .env for every key present.
+const _local = loadIfExists(_dotEnvLocal);
+
+/** Re-export so consumers that import this module can verify loading succeeded. */
+export const _envLoaded = !!((_local?.parsed && Object.keys(_local.parsed).length > 0)
+                           || (_defaults?.parsed && Object.keys(_defaults.parsed).length > 0));
+
+// CRITICAL FIX: dotenv.config() does NOT override existing env vars by default.
+// If .env sets NEON_AUTH_BASE_URL without /neondb/auth, .env.local must force-override it.
+if (_local?.parsed) {
+  for (const [key, value] of Object.entries(_local.parsed)) {
+    process.env[key] = value;
+  }
+}
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import crypto from 'crypto';

@@ -1,0 +1,63 @@
+- generic [ref=f6e3]:
+  - link "Skip to chat" [ref=f6e4] [cursor=pointer]:
+    - /url: "#aira-chat-input"
+  - main [ref=f6e5]:
+    - generic [ref=f6e6]:
+      - generic [ref=f6e8]:
+        - button "Open sidebar navigation" [ref=f6e9] [cursor=pointer]
+        - img "AIRA Identity" [ref=f6e13]
+      - generic [ref=f6e24]:
+        - button "Bookmark conversation" [ref=f6e25] [cursor=pointer]
+        - button "Share conversation" [ref=f6e28] [cursor=pointer]
+    - generic [ref=f6e35]: Loading workspace…
+    - generic [ref=f6e38]:
+      - generic [ref=f6e39]:
+        - status [ref=f6e40]: "Chat mode. Natural language reasoning and capability dispatch. Selected model: Aira Auto."
+        - textbox "Message Aira" [ref=f6e41]:
+          - /placeholder: Ask anything, conduct research, or request visual creations...
+        - generic [ref=f6e42]:
+          - generic [ref=f6e43]:
+            - button "Attach documents or images" [ref=f6e44] [cursor=pointer]
+            - group "Execution Mode" [ref=f6e47]:
+              - button "Chat" [pressed] [ref=f6e48] [cursor=pointer]
+              - button "Agent PLUS" [ref=f6e52] [cursor=pointer]:
+                - generic [ref=f6e56]: Agent
+                - generic [ref=f6e57]: PLUS
+            - button "Normal" [ref=f6e63] [cursor=pointer]
+          - generic [ref=f6e68]:
+            - button "Aira Auto Router · 128K tokens" [ref=f6e71] [cursor=pointer]:
+              - generic [ref=f6e76]:
+                - generic [ref=f6e77]: Aira Auto
+                - generic [ref=f6e79]: Router · 128K tokens
+            - button "Send message" [disabled] [ref=f6e83]
+      - generic [ref=f6e86]: Aira can make mistakes. Verify important information.
+  - dialog [ref=f6e87]:
+    - generic [ref=f6e88]:
+      - generic [ref=f6e89]:
+        - generic [ref=f6e95]:
+          - text: AIRA Tour
+          - generic [ref=f6e96]: Step 1 of 5
+        - generic [ref=f6e97]:
+          - button "Skip Tour" [ref=f6e98] [cursor=pointer]
+          - button "Close Tour" [ref=f6e99] [cursor=pointer]
+      - generic [ref=f6e104]:
+        - generic [ref=f6e109]:
+          - heading "Welcome to AIRA" [level=3] [ref=f6e110]
+          - paragraph [ref=f6e111]: Autonomous Agent Workspace and Multi-Model Intelligence
+        - paragraph [ref=f6e112]: AIRA combines multi-model conversational intelligence with autonomous agent execution, persistent memory, and live interactive artifact rendering. Let’s take a quick 1-minute walkthrough to help you get the most out of your workspace.
+        - generic [ref=f6e113]:
+          - generic [ref=f6e114]:
+            - generic [ref=f6e115]: Conversational Chat
+            - generic [ref=f6e118]: Direct answers, deep reasoning, and collaborative writing.
+          - generic [ref=f6e119]:
+            - generic [ref=f6e120]: Autonomous Agent
+            - generic [ref=f6e124]: Multi-step plans, tool executions, and file sandboxes.
+      - generic [ref=f6e125]:
+        - button "Back" [disabled] [ref=f6e126]
+        - generic [ref=f6e130]:
+          - button "Jump to stage 1" [ref=f6e131] [cursor=pointer]
+          - button "Jump to stage 2" [ref=f6e132] [cursor=pointer]
+          - button "Jump to stage 3" [ref=f6e133] [cursor=pointer]
+          - button "Jump to stage 4" [ref=f6e134] [cursor=pointer]
+          - button "Jump to stage 5" [ref=f6e135] [cursor=pointer]
+        - button "Next" [ref=f6e136] [cursor=pointer]

@@ -84,7 +84,11 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
       const topEdge = (viewport?.offsetTop || 0) + 12;
       const rightEdge = leftEdge + (viewport?.width || window.innerWidth) - 24;
       const bottomEdge = topEdge + (viewport?.height || window.innerHeight) - 24;
-      const width = Math.max(0, Math.min(380, rightEdge - leftEdge));
+      // Responsive width cap: shrink below 380px when viewport is narrow.
+        const availableWidth = rightEdge - leftEdge;
+        // Subtract border (2px) + padding (16px) to prevent content overflow.
+        const cssBoxOverhead = 18;
+        const width = Math.max(0, Math.min(380, Math.max(260, availableWidth - cssBoxOverhead)));
       const spaceBelow = Math.max(0, bottomEdge - anchor.bottom - 8);
       const spaceAbove = Math.max(0, anchor.top - topEdge - 8);
       // The selector lives in the bottom composer. Prefer opening upward
@@ -93,7 +97,9 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
       // A resize can temporarily leave the composer trigger outside the visual
       // viewport. Never size the portaled menu beyond the viewport itself.
       const viewportHeight = Math.max(0, bottomEdge - topEdge);
-      const maxHeight = Math.min(420, viewportHeight, openAbove ? spaceAbove : spaceBelow);
+      // Ensure a minimum height so the deep-reasoning switch stays visible even in tight space.
+      const minHeight = 280;
+      const maxHeight = Math.min(420, Math.max(minHeight, viewportHeight), openAbove ? spaceAbove : spaceBelow);
       const desiredTop = openAbove ? anchor.top - 8 - maxHeight : anchor.bottom + 8;
       const top = Math.max(topEdge, Math.min(desiredTop, bottomEdge - maxHeight));
       setMenuBounds({
@@ -198,7 +204,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
           <motion.div
             ref={menuRef}
             data-testid="model-menu"
-            style={{ ...menuBounds, backgroundColor: 'var(--bg-main)' }}
+            style={{ ...menuBounds, backgroundColor: 'var(--bg-main)', transformOrigin: 'top left' }}
             initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 5, scale: 0.985 }}

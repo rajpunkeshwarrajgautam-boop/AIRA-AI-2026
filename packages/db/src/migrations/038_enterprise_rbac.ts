@@ -168,6 +168,8 @@ export async function up(knex: Knex): Promise<void> {
 }
 
 export async function down(knex: Knex): Promise<void> {
+  await initExecFileSync();
+
   if (
     process.env.NODE_ENV !== 'test' ||
     process.env.CI_DISPOSABLE_DATABASE !== 'true' ||
@@ -177,6 +179,10 @@ export async function down(knex: Knex): Promise<void> {
     throw new Error(
       'Refusing to drop enterprise RBAC tables: verified disposable PostgreSQL certification is required.'
     );
+  }
+
+  if (!execFileSync) {
+    throw new Error('child_process.execFileSync unavailable in migration environment');
   }
 
   execFileSync(process.execPath, ['scripts/ci/assert-disposable-postgres.mjs'], { stdio: 'inherit' });

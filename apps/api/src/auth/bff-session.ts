@@ -299,7 +299,11 @@ function getAuthBaseUrl(): string {
     throw new Error('NEON_AUTH_BASE_URL is unconfigured in production environment. Refusing to fallback to staging URL.');
   }
 
-  return 'https://ep-ancient-sound-b3drtnp5.neonauth.c-4.ap-southeast-1.aws.neon.tech/neondb/auth';
+  // Non-production: require explicit NEON_AUTH_BASE_URL — never silently fall back to a different Neon project.
+  throw new Error(
+    'NEON_AUTH_BASE_URL must be configured for non-production environments (staging/dev). ' +
+    'Do not rely on legacy fallback URLs.'
+  );
 }
 
 export function generateSessionId(): string {
@@ -682,22 +686,28 @@ export function verifyCsrfAndOrigin(req: Request, session?: BffServerSession | n
 }
 
 /**
- * Fetch a fresh EdDSA JWT token directly from Neon Auth using server-held session token.
+ * Fetch a fresh EdDSA JWT token directly from Neon Auth using server-held session cookie.
+ *
+ * Neon Auth managed instance requires the HttpOnly session cookie for authentication at
+ * the /token endpoint — it does not accept an opaque session token as an Authorization
+ * Bearer credential (that pattern works only when the Better Auth bearer plugin is enabled,
+ * which is not provisioned on Neon-managed instances).
  */
 async function fetchNeonJwtFromServer(
-  sessionToken: string,
+  _sessionToken: string,
   upstreamCookie?: string,
   origin = 'http://localhost:5173'
 ): Promise<{ token: string; expiresAt: number }> {
   const baseUrl = getAuthBaseUrl();
+  if (!upstreamCookie) {
+    throw new Error('Upstream session cookie is required to obtain a JWT from Neon Auth');
+  }
+
   const headers: Record<string, string> = {
-    'Authorization': `Bearer ${sessionToken}`,
-    'Content-Type': 'application/json',
+    'Cookie': upstreamCookie,
     'Origin': origin
   };
-  if (upstreamCookie) {
-    headers['Cookie'] = upstreamCookie;
-  }
+
   const res = await fetch(`${baseUrl}/token`, {
     method: 'GET',
     headers
@@ -1053,12 +1063,11 @@ export async function handleBffOAuthExchange(req: Request, res: Response): Promi
   const baseUrl = getAuthBaseUrl();
   const clientOrigin = (req.headers.origin as string) || (req.headers.referer as string) || 'http://localhost:5173';
 
-  // 1. Verify session token with Neon Auth /get-session
+  // 1. Verify session with Neon Auth /get-session (uses session cookie, not Bearer)
   const upstreamCookie = `__Secure-neon-auth.session_token=${sessionToken}; neon-auth.session_token=${sessionToken}`;
   const verifyRes = await fetch(`${baseUrl}/get-session`, {
     method: 'GET',
     headers: {
-      'Authorization': `Bearer ${sessionToken}`,
       'Cookie': upstreamCookie,
       'Origin': clientOrigin
     }

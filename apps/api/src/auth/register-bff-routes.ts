@@ -117,6 +117,13 @@ export function registerBffRoutes(app: Express): void {
       res.status(200).json({ status: 'ANONYMOUS', user: null });
     });
   });
+  app.post('/api/auth/session', (req, res) => {
+    // Guest session bootstrap: same behaviour as GET — return ANONYMOUS when no BFF cookie exists.
+    handleBffSession(req, res).catch(() => {
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(200).json({ status: 'ANONYMOUS', user: null });
+    });
+  });
   app.post('/api/auth/sign-out', (req: Request, res: Response) => {
     handleBffSignOut(req, res).catch((err) => {
       res.status(500).json({ error: err.message || 'BFF sign out failed' });

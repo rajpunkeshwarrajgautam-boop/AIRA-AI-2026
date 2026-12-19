@@ -1,0 +1,77 @@
+- generic [ref=f10e3]:
+  - dialog "Workspace navigation" [ref=f10e161]:
+    - generic [ref=f10e162]:
+      - generic [ref=f10e163]:
+        - img "AIRA Identity" [ref=f10e164]
+        - generic [ref=f10e175]: Aira
+      - button "Close sidebar navigation" [active] [ref=f10e177] [cursor=pointer]
+    - button "Start new chat Ctrl N" [ref=f10e182] [cursor=pointer]:
+      - generic [ref=f10e183]: Start new chat
+      - generic [ref=f10e186]: Ctrl N
+    - generic [ref=f10e187]:
+      - button "Projects 0" [ref=f10e189] [cursor=pointer]:
+        - generic [ref=f10e190]: Projects
+        - generic [ref=f10e197]: "0"
+      - button "Open agent workspace" [ref=f10e199] [cursor=pointer]:
+        - generic [ref=f10e200]: Agent workspace
+      - generic [ref=f10e207]:
+        - generic [ref=f10e208]:
+          - button "Search all conversation content" [ref=f10e209] [cursor=pointer]
+          - textbox "Search workspace conversations" [ref=f10e213]:
+            - /placeholder: Search workspace...
+        - paragraph [ref=f10e214]: Search chats and messages · Enter
+      - generic [ref=f10e217]:
+        - generic [ref=f10e218]: Today
+        - generic [ref=f10e221]:
+          - 'button "Open conversation: New Aira workspace" [ref=f10e222] [cursor=pointer]':
+            - generic [ref=f10e225]: New Aira workspace
+          - button "Open conversation actions" [ref=f10e227] [cursor=pointer]
+    - generic [ref=f10e234]:
+      - button "AIRA Free Usage" [ref=f10e235] [cursor=pointer]:
+        - generic [ref=f10e236]: AIRA Free
+        - generic [ref=f10e239]: Usage
+      - generic [ref=f10e243]:
+        - button "Open user account and help menu" [ref=f10e245] [cursor=pointer]:
+          - generic [ref=f10e246]: RE
+          - generic [ref=f10e247]:
+            - generic [ref=f10e248]: Registration Test User
+            - generic [ref=f10e249]: Account & Billing
+        - button "Open settings" [ref=f10e252] [cursor=pointer]
+      - generic [ref=f10e256]:
+        - generic [ref=f10e257]: Theme
+        - generic [ref=f10e258]:
+          - button "Use light theme" [pressed] [ref=f10e259] [cursor=pointer]
+          - button "Use system theme" [ref=f10e267] [cursor=pointer]
+          - button "Use dark theme" [ref=f10e270] [cursor=pointer]
+  - link "Skip to chat" [ref=f10e4] [cursor=pointer]:
+    - /url: "#aira-chat-input"
+  - main [ref=f10e5]:
+    - generic [ref=f10e24]:
+      - button "Bookmark conversation" [ref=f10e25] [cursor=pointer]
+      - button "Share conversation" [ref=f10e28] [cursor=pointer]
+    - generic [ref=f10e141]:
+      - generic "Aira Intelligence" [ref=f10e142] [cursor=pointer]:
+        - img "AIRA Identity" [ref=f10e144]
+      - heading "Good afternoon, Registration Test User." [level=1] [ref=f10e158]
+      - paragraph [ref=f10e159]: Friday afternoon wrap-up. Ready to finish strong or plan next steps?
+    - generic [ref=f10e38]:
+      - generic [ref=f10e39]:
+        - status [ref=f10e40]: "Chat mode. Natural language reasoning and capability dispatch. Selected model: Aira Auto."
+        - textbox "Message Aira" [ref=f10e41]:
+          - /placeholder: Ask anything, conduct research, or request visual creations...
+        - generic [ref=f10e42]:
+          - generic [ref=f10e43]:
+            - button "Attach documents or images" [ref=f10e44] [cursor=pointer]
+            - group "Execution Mode" [ref=f10e47]:
+              - button "Chat" [pressed] [ref=f10e48] [cursor=pointer]
+              - button "Agent PLUS" [ref=f10e52] [cursor=pointer]:
+                - generic [ref=f10e56]: Agent
+                - generic [ref=f10e57]: PLUS
+            - button "Normal" [ref=f10e63] [cursor=pointer]
+          - generic [ref=f10e68]:
+            - button "Aira Auto Router · 128K tokens" [ref=f10e71] [cursor=pointer]:
+              - generic [ref=f10e76]:
+                - generic [ref=f10e77]: Aira Auto
+                - generic [ref=f10e79]: Router · 128K tokens
+            - button "Send message" [disabled] [ref=f10e83]
+      - generic [ref=f10e86]: Aira can make mistakes. Verify important information.

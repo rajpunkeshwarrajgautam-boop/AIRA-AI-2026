@@ -36,8 +36,6 @@ export const GenUIModal: React.FC<GenUIModalProps> = ({ isOpen, onClose }) => {
   useFocusTrap({ isActive: isOpen, onEscape: onClose });
   const { announce } = useAnnounce();
 
-  if (!isOpen) return null;
-
   const handleGenerate = useCallback(async () => {
     if (!prompt.trim()) return;
 
@@ -96,6 +94,8 @@ export const GenUIModal: React.FC<GenUIModalProps> = ({ isOpen, onClose }) => {
     handleReset();
     onClose();
   }, [handleReset, onClose]);
+
+  if (!isOpen) return null;
 
   return (
     <div onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }} className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" role="dialog" aria-modal="true" aria-label="GenGUI Designer">
@@ -210,7 +210,7 @@ export const GenUIModal: React.FC<GenUIModalProps> = ({ isOpen, onClose }) => {
                   {generatedComponent?.warnings.length ? (
                     <div className="space-y-2">
                       {generatedComponent.warnings.map((w, i) => (
-                        <div key={i} className="flex items-start gap-2 rounded-lg border border-amber-700/50 bg-amber-900/10 p-3 text-sm text-amber-300">
+                        <div key={`warn-${i}`} className="flex items-start gap-2 rounded-lg border border-amber-700/50 bg-amber-900/10 p-3 text-sm text-amber-300">
                           <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
                           {w}
                         </div>
@@ -228,7 +228,7 @@ export const GenUIModal: React.FC<GenUIModalProps> = ({ isOpen, onClose }) => {
                     <span className="text-sm font-medium">Validation failed</span>
                   </div>
                   {validationErrors.map((err, i) => (
-                    <div key={i} className="flex items-start gap-2 rounded-lg border border-red-700/50 bg-red-900/10 p-3 text-sm text-red-300">
+                    <div key={`err-${i}`} className="flex items-start gap-2 rounded-lg border border-red-700/50 bg-red-900/10 p-3 text-sm text-red-300">
                       <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
                       <span>{err.message}</span>
                     </div>

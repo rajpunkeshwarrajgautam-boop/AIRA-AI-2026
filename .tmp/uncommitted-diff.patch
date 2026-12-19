@@ -1,0 +1,139 @@
+warning: in the working copy of 'test/b01-entitlement-evidence.txt', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'test/b04-evidence.txt', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'test/b06-evidence.txt', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'test/b07-evidence.txt', LF will be replaced by CRLF the next time Git touches it
+diff --git a/apps/api/src/auth/bff-session.ts b/apps/api/src/auth/bff-session.ts
+index 6c1c6c1..60c0876 100644
+--- a/apps/api/src/auth/bff-session.ts
++++ b/apps/api/src/auth/bff-session.ts
+@@ -299,7 +299,11 @@ function getAuthBaseUrl(): string {
+     throw new Error('NEON_AUTH_BASE_URL is unconfigured in production environment. Refusing to fallback to staging URL.');
+   }
+ 
+-  return 'https://ep-ancient-sound-b3drtnp5.neonauth.c-4.ap-southeast-1.aws.neon.tech/neondb/auth';
++  // Non-production: require explicit NEON_AUTH_BASE_URL — never silently fall back to a different Neon project.
++  throw new Error(
++    'NEON_AUTH_BASE_URL must be configured for non-production environments (staging/dev). ' +
++    'Do not rely on legacy fallback URLs.'
++  );
+ }
+ 
+ export function generateSessionId(): string {
+diff --git a/apps/api/src/auth/neon-auth-principal.ts b/apps/api/src/auth/neon-auth-principal.ts
+index cda1831..dc1a38c 100644
+--- a/apps/api/src/auth/neon-auth-principal.ts
++++ b/apps/api/src/auth/neon-auth-principal.ts
+@@ -29,11 +29,16 @@ function authConfig() {
+     process.env.VERCEL_ENV === 'production' ||
+     process.env.VERCEL_GIT_COMMIT_REF === 'prod-release';
+ 
+-  const defaultBase = isActualProduction
+-    ? undefined
+-    : 'https://ep-ancient-sound-b3drtnp5.neonauth.c-4.ap-southeast-1.aws.neon.tech/neondb/auth';
++  // Never silently fall back to a different Neon project — require explicit config in all environments.
++  if (!process.env.NEON_AUTH_BASE_URL) {
++    throw new Error(
++      isActualProduction
++        ? 'NEON_AUTH_BASE_URL must be configured in production environment.'
++        : 'NEON_AUTH_BASE_URL must be configured for non-production environments (staging/dev).'
++    );
++  }
+ 
+-  const base = process.env.NEON_AUTH_BASE_URL || defaultBase;
++  const base = process.env.NEON_AUTH_BASE_URL;
+   const jwks = process.env.NEON_AUTH_JWKS_URL || (base ? `${base}/.well-known/jwks.json` : undefined);
+   if (!base || !jwks) throw new Error('NEON_AUTH_NOT_CONFIGURED');
+   const authUrl = new URL(base);
+diff --git a/src/lib/neonAuth.ts b/src/lib/neonAuth.ts
+index e285e7d..1055bdd 100644
+--- a/src/lib/neonAuth.ts
++++ b/src/lib/neonAuth.ts
+@@ -38,13 +38,25 @@ const STORAGE_KEYS = {
+   SESSION: 'aira_neon_auth_session_v1'
+ };
+ 
+-// Staging Neon Auth service URL as configured on branch pr92-commercial-platform-isolated
++// Never silently fall back to a different Neon project — require explicit config in all environments.
+ const nodeProcess = (globalThis as any)?.process;
+-const DEFAULT_AUTH_URL = nodeProcess?.env?.NEON_AUTH_BASE_URL
+-  ? nodeProcess.env.NEON_AUTH_BASE_URL
+-  : (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_NEON_AUTH_URL
+-    ? (import.meta as any).env.VITE_NEON_AUTH_URL
+-    : 'https://ep-ancient-sound-b3drtnp5.neonauth.c-4.ap-southeast-1.aws.neon.tech/neondb/auth');
++let resolvedAuthUrl: string | null = null;
++
++if (nodeProcess?.env?.NEON_AUTH_BASE_URL) {
++  resolvedAuthUrl = nodeProcess.env.NEON_AUTH_BASE_URL;
++} else if (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_NEON_AUTH_URL) {
++  resolvedAuthUrl = (import.meta as any).env.VITE_NEON_AUTH_URL;
++}
++
++if (!resolvedAuthUrl) {
++  throw new Error(
++    nodeProcess?.env?.NODE_ENV === 'production'
++      ? 'VITE_NEON_AUTH_URL must be configured in production environment.'
++      : 'NEON_AUTH_BASE_URL or VITE_NEON_AUTH_URL must be configured for non-production environments (staging/dev).'
++  );
++}
++
++const DEFAULT_AUTH_URL = resolvedAuthUrl;
+ 
+ export class NeonAuthClient {
+   private baseUrl: string;
+diff --git a/test/b01-entitlement-evidence.txt b/test/b01-entitlement-evidence.txt
+index f2338f3..88c329a 100644
+--- a/test/b01-entitlement-evidence.txt
++++ b/test/b01-entitlement-evidence.txt
+@@ -1,6 +1,6 @@
+ ========================================================================
+ B01 Entitlement Regression Test Evidence Report
+-Generated: 2026-12-15T14:47:37.440Z
++Generated: 2026-12-18T05:35:24.728Z
+ Platform: win32 | Node: v24.22.3
+ ========================================================================
+ 
+diff --git a/test/b04-evidence.txt b/test/b04-evidence.txt
+index f7307b5..7ad2a3a 100644
+--- a/test/b04-evidence.txt
++++ b/test/b04-evidence.txt
+@@ -1,8 +1,8 @@
+ # B04 — Concurrent Operator Recovery Evidence
+ 
+-Timestamp: 2026-12-15T14:47:38.926Z
++Timestamp: 2026-12-18T05:35:25.987Z
+ Database: postgres://aira:***@127.0.0.1:5432/aira_test_db
+-Prefix: b04-op-1797346058922
++Prefix: b04-op-1797572125984
+ Total: 0 | Passed: 0 | Failed: 0
+ 
+ Results:
+diff --git a/test/b06-evidence.txt b/test/b06-evidence.txt
+index de69041..81bb809 100644
+--- a/test/b06-evidence.txt
++++ b/test/b06-evidence.txt
+@@ -1,8 +1,8 @@
+ # B06 — Financial Side-Effect Prevention Evidence
+ 
+-Timestamp: 2026-12-15T14:47:39.067Z
++Timestamp: 2026-12-18T05:35:26.218Z
+ Database: postgres://aira:***@127.0.0.1:5432/aira_test_db
+-Prefix: b06-fse-1797346059063
++Prefix: b06-fse-1797572126215
+ Total: 0 | Passed: 0 | Failed: 0
+ 
+ Results:
+diff --git a/test/b07-evidence.txt b/test/b07-evidence.txt
+index 30489ac..3dc75f9 100644
+--- a/test/b07-evidence.txt
++++ b/test/b07-evidence.txt
+@@ -1,8 +1,8 @@
+ # B07 — Rollback/Leases/Retries Evidence
+ 
+-Timestamp: 2026-12-15T14:47:39.089Z
++Timestamp: 2026-12-18T05:35:26.453Z
+ Database: postgres://aira:***@127.0.0.1:5432/aira_test_db
+-Prefix: b07-rlr-1797346059084
++Prefix: b07-rlr-1797572126450
+ Total: 0 | Passed: 0 | Failed: 0
+ 
+ Results:

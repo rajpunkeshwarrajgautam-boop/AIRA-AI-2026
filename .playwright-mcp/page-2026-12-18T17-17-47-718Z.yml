@@ -1,0 +1,104 @@
+- generic [ref=f6e1]:
+  - generic [ref=f6e3]:
+    - dialog "Workspace navigation" [ref=f6e112]:
+      - generic [ref=f6e113]:
+        - generic [ref=f6e114]:
+          - img "AIRA Identity" [ref=f6e115]
+          - generic [ref=f6e126]: Aira
+        - button "Close sidebar navigation" [ref=f6e128] [cursor=pointer]
+      - button "Start new chat Ctrl N" [ref=f6e133] [cursor=pointer]:
+        - generic [ref=f6e134]: Start new chat
+        - generic [ref=f6e137]: Ctrl N
+      - generic [ref=f6e138]:
+        - button "Projects 0" [ref=f6e140] [cursor=pointer]:
+          - generic [ref=f6e141]: Projects
+          - generic [ref=f6e148]: "0"
+        - button "Open agent workspace" [ref=f6e150] [cursor=pointer]:
+          - generic [ref=f6e151]: Agent workspace
+        - generic [ref=f6e158]:
+          - generic [ref=f6e159]:
+            - button "Search all conversation content" [ref=f6e160] [cursor=pointer]
+            - textbox "Search workspace conversations" [ref=f6e164]:
+              - /placeholder: Search workspace...
+          - paragraph [ref=f6e165]: Search chats and messages · Enter
+        - generic [ref=f6e168]:
+          - generic [ref=f6e169]: Today
+          - generic [ref=f6e172]:
+            - 'button "Open conversation: New Aira workspace" [ref=f6e173] [cursor=pointer]':
+              - generic [ref=f6e176]: New Aira workspace
+            - button "Open conversation actions" [ref=f6e178] [cursor=pointer]
+      - generic [ref=f6e185]:
+        - button "Guest Workspace Usage" [ref=f6e186] [cursor=pointer]:
+          - generic [ref=f6e187]: Guest Workspace
+          - generic [ref=f6e190]: Usage
+        - generic [ref=f6e194]:
+          - button "Sign in to account and workspace menu" [expanded] [ref=f6e196] [cursor=pointer]:
+            - generic [ref=f6e201]:
+              - generic [ref=f6e202]: Guest Workspace
+              - generic [ref=f6e203]: Sign in · Persistent sync
+          - button "Open settings" [ref=f6e205] [cursor=pointer]
+        - generic [ref=f6e209]:
+          - generic [ref=f6e210]: Theme
+          - generic [ref=f6e211]:
+            - button "Use light theme" [pressed] [ref=f6e212] [cursor=pointer]
+            - button "Use system theme" [ref=f6e220] [cursor=pointer]
+            - button "Use dark theme" [ref=f6e223] [cursor=pointer]
+    - link "Skip to chat" [ref=f6e4] [cursor=pointer]:
+      - /url: "#aira-chat-input"
+    - main [ref=f6e5]:
+      - generic [ref=f6e24]:
+        - button "Bookmark conversation" [ref=f6e25] [cursor=pointer]
+        - button "Share conversation" [ref=f6e28] [cursor=pointer]
+      - region "Welcome to AIRA" [ref=f6e36]:
+        - img "AIRA Identity" [ref=f6e38]
+        - heading "What are we working on?" [level=1] [ref=f6e52]
+        - paragraph [ref=f6e53]: Ask a question, write code, or start an agent.
+        - group "Start with AIRA" [ref=f6e54]:
+          - button "Research" [ref=f6e55] [cursor=pointer]
+          - button "Code" [ref=f6e56] [cursor=pointer]
+          - button "Automate" [ref=f6e57] [cursor=pointer]
+        - button "Start with a blank chat" [ref=f6e58] [cursor=pointer]
+        - group [ref=f6e59]:
+          - 'generic "Welcome style: Minimal" [ref=f6e60] [cursor=pointer]'
+      - generic [ref=f6e62]:
+        - generic [ref=f6e63]:
+          - status [ref=f6e64]: "Chat mode. Natural language reasoning and capability dispatch. Selected model: Aira Auto."
+          - textbox "Message Aira" [ref=f6e65]:
+            - /placeholder: Ask anything, conduct research, or request visual creations...
+          - generic [ref=f6e66]:
+            - generic [ref=f6e67]:
+              - button "Attach documents or images" [ref=f6e68] [cursor=pointer]
+              - group "Execution Mode" [ref=f6e71]:
+                - button "Chat" [pressed] [ref=f6e72] [cursor=pointer]
+                - button "Agent PLUS" [ref=f6e76] [cursor=pointer]:
+                  - generic [ref=f6e80]: Agent
+                  - generic [ref=f6e81]: PLUS
+              - button "Normal" [ref=f6e87] [cursor=pointer]
+            - generic [ref=f6e92]:
+              - button "Aira Auto Router · 128K tokens" [ref=f6e95] [cursor=pointer]:
+                - generic [ref=f6e100]:
+                  - generic [ref=f6e101]: Aira Auto
+                  - generic [ref=f6e103]: Router · 128K tokens
+              - button "Send message" [disabled] [ref=f6e107]
+        - generic [ref=f6e110]: Aira can make mistakes. Verify important information.
+  - menu "Account and user settings menu" [ref=f6e226]:
+    - generic [ref=f6e227]:
+      - generic [ref=f6e228]:
+        - generic [ref=f6e234]:
+          - generic [ref=f6e235]: Guest Workspace
+          - generic [ref=f6e236]: Local sandbox session
+        - generic [ref=f6e237]:
+          - button "Sign in or Create Account" [active] [ref=f6e238] [cursor=pointer]
+          - button "View Plan & Limits" [ref=f6e243] [cursor=pointer]
+      - generic [ref=f6e248]:
+        - menuitem "My Plan & Usage Meters" [ref=f6e249] [cursor=pointer]:
+          - generic [ref=f6e252]: My Plan & Usage
+          - generic [ref=f6e253]: Meters
+        - menuitem "Personalization Directives" [ref=f6e254] [cursor=pointer]:
+          - generic [ref=f6e256]: Personalization
+          - generic [ref=f6e257]: Directives
+        - menuitem "Settings ⌘," [ref=f6e258] [cursor=pointer]:
+          - generic [ref=f6e262]: Settings
+          - generic [ref=f6e263]: ⌘,
+        - menuitem "Help & Resources" [ref=f6e264] [cursor=pointer]
+        - menuitem "View Subscription Plans" [ref=f6e272] [cursor=pointer]

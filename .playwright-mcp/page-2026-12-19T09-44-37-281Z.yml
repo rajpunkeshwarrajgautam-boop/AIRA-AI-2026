@@ -1,0 +1,37 @@
+- generic [ref=f4e3]:
+  - generic [ref=f4e4]:
+    - generic [aria-hidden] [ref=f4e6]:
+      - generic [ref=f4e7]: Loading
+      - progressbar [aria-hidden] [ref=f4e8]
+    - main [ref=f4e15]:
+      - generic [ref=f4e16]:
+        - generic [ref=f4e17]: Sign in with Google
+        - 'heading "Access blocked: This app''s request is invalid" [level=1] [ref=f4e23]'
+      - generic [ref=f4e31]:
+        - generic [ref=f4e32]:
+          - text: You can't sign in because this app sent an invalid request. You can try again later, or contact the developer about this issue.
+          - link "Learn more about this error (external, opens in a new window)" [ref=f4e33] [cursor=pointer]:
+            - /url: https://developers.google.com/identity/protocols/oauth2/web-server#authorization-errors-redirect-uri-mismatch
+            - text: Learn more about this error
+        - generic [ref=f4e34]:
+          - text: If you are a developer of this app, see
+          - button "error details" [ref=f4e35] [cursor=pointer]
+          - text: .
+        - generic [ref=f4e36]: "Error 400: redirect_uri_mismatch"
+  - contentinfo [ref=f4e41]:
+    - combobox "Change language English (United States)" [ref=f4e45] [cursor=pointer]:
+      - generic [aria-hidden]:
+        - generic: English (United States)
+    - list [ref=f4e47]:
+      - listitem [ref=f4e48]:
+        - link "Open Google Account Help Center (external, opens in a new window)" [ref=f4e49] [cursor=pointer]:
+          - /url: https://support.google.com/accounts?hl=en-US&p=account_iph
+          - text: Help
+      - listitem [ref=f4e50]:
+        - link "Privacy Policy (external, opens in a new window)" [ref=f4e51] [cursor=pointer]:
+          - /url: https://accounts.google.com/TOS?loc=IN&hl=en-US&privacy=true
+          - text: Privacy
+      - listitem [ref=f4e52]:
+        - link "Google Terms of Service (external, opens in a new window)" [ref=f4e53] [cursor=pointer]:
+          - /url: https://accounts.google.com/TOS?loc=IN&hl=en-US
+          - text: Terms

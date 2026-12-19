@@ -263,14 +263,6 @@ function App() {
     return () => clearTimeout(timer);
   }, [isGenGUIModalOpen]);
 
-  // Check GenGUI dismissal before URL-param auto-open
-  const shouldAutoOpenGenGUI = (() => {
-    try {
-      const dismissedAt = localStorage.getItem('aira_genguimodal_dismissed_at');
-      if (dismissedAt && Date.now() - Number(dismissedAt) < 24 * 60 * 60 * 1000) return false;
-    } catch {}
-    return true;
-  })();
 
   const [entitlementState, setEntitlementState] = useState<EntitlementResolutionState>(() => neonAuth.getCurrentUser() ? 'pending' : 'guest');
   const [userTier, setUserTier] = useState<PlanTier>(() => neonAuth.getCurrentUser() ? 'free' : 'guest');
@@ -313,9 +305,15 @@ function App() {
         setIsDeepResearchOpen(true);
       }
       if (viewParam === 'gen-gui' || hash === '#gen-gui') {
-        if (shouldAutoOpenGenGUI) {
-          setIsGenGUIModalOpen(true);
-        }
+        // Explicit URL/hash navigation always opens GenGUI — no dismissal cooldown.
+        setIsGenGUIModalOpen(true);
+        // Sync URL so the modal state is shareable/bookmarkable.
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.set('view', 'gen-gui');
+          url.hash = '';
+          window.history.replaceState(null, '', url.toString());
+        } catch {}
       }
       const isSettingsPath = url.pathname.includes('/settings');
       if (isSettingsPath || tabParam) {
