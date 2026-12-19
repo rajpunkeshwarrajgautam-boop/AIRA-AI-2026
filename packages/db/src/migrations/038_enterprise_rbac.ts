@@ -36,6 +36,8 @@ export async function up(knex: Knex): Promise<void> {
       table.string('display_name', 128).notNullable();
       table.text('description').nullable();
       table.boolean('is_system_role').notNullable().defaultTo(false);
+      table.specificType('capability_scopes', 'jsonb').notNullable().defaultTo('{}');
+      table.integer('max_members').notNullable().defaultTo(0);
       table.bigInteger('created_at').notNullable();
       table.bigInteger('updated_at').notNullable();
 
@@ -164,6 +166,85 @@ export async function up(knex: Knex): Promise<void> {
       table.index(['workspace_id', 'created_at'], 'idx_audit_workspace_time');
       table.index(['actor_id', 'created_at'], 'idx_audit_actor_time');
     });
+  }
+
+  // ── Seed default enterprise roles and capability mappings ─────────────
+  const now = Date.now();
+  const DEFAULT_ROLE_MATRIX: Record<string, { displayName: string; description: string; scopes: string[] }> = {
+    owner: {
+      displayName: 'Owner',
+      description: 'Full workspace control with all capabilities.',
+      scopes: [
+        'workspace:create','workspace:delete','workspace:settings',
+        'user:invite','user:remove','user:role-change',
+        'sso:configure','sso:disable',
+        'billing:view','billing:manage',
+        'audit:read','audit:export','admin:override',
+        'plan:upgrade','plan:downgrade'
+      ]
+    },
+    admin: {
+      displayName: 'Admin',
+      description: 'Manage users, billing and audit access.',
+      scopes: [
+        'workspace:settings','user:invite','user:remove','user:role-change',
+        'billing:view','audit:read','audit:export'
+      ]
+    },
+    editor: {
+      displayName: 'Editor',
+      description: 'Edit workspace settings and invite users.',
+      scopes: [
+        'workspace:settings','user:invite','billing:view'
+      ]
+    },
+    viewer: {
+      displayName: 'Viewer',
+      description: 'Read-only access to billing and audit data.',
+      scopes: ['billing:view','audit:read']
+    },
+    billing: {
+      displayName: 'Billing Manager',
+      description: 'Manage billing and view invoices.',
+      scopes: ['billing:view','billing:manage']
+    },
+    sso_admin: {
+      displayName: 'SSO Administrator',
+      description: 'Configure and manage SSO/SAML providers.',
+      scopes: [
+        'sso:configure','sso:disable','user:role-change','audit:read'
+      ]
+    },
+    auditor: {
+      displayName: 'Auditor',
+      description: 'Read-only access to audit logs.',
+      scopes: ['audit:read','audit:export']
+    }
+  };
+
+  for (const [name, role] of Object.entries(DEFAULT_ROLE_MATRIX)) {
+    const roleId = knex.raw('gen_random_uuid()');
+    await knex('enterprise_roles').insert({
+      id: roleId,
+      workspace_id: '*',
+      name,
+      display_name: role.displayName,
+      description: role.description,
+      is_system_role: true,
+      capability_scopes: JSON.stringify(role.scopes),
+      max_members: 0,
+      created_at: now,
+      updated_at: now
+    });
+
+    for (const cap of role.scopes) {
+      await knex('role_capabilities').insert({
+        role_id: roleId,
+        workspace_id: '*',
+        capability: cap,
+        created_at: now
+      });
+    }
   }
 }
 
