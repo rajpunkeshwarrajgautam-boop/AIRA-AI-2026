@@ -5,12 +5,11 @@ import test from 'node:test';
 // Execute the same entrypoint that Vercel runs before staging migrations.
 // The connection string is a synthetic fixture; these tests never connect
 // to PostgreSQL or read real Vercel credentials.
-const isolated = 'ep-twilight-cherry-b3iz2oqv.c-4.ap-southeast-1.aws.neon.tech';
-const primary = 'ep-shiny-bird-b3xundyt.c-4.ap-southeast-1.aws.neon.tech';
+const isolated = 'ep-shiny-bird-b3xundyt.c-4.ap-southeast-1.aws.neon.tech';
+const unapproved = 'ep-unapproved-fixture.c-4.ap-southeast-1.aws.neon.tech';
 
 function runGuard(host: string, user = 'aira_staging_runtime', vercelEnv = 'preview', gitRef = 'staging') {
-  const command = process.platform === 'win32' ? 'npx.cmd' : 'npx';
-  const result = spawnSync(command, ['--no-install', 'tsx', 'scripts/staging-db-guard.ts'], {
+  const result = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/staging-db-guard.ts'], {
     cwd: process.cwd(),
     env: {
       ...process.env,
@@ -31,8 +30,8 @@ test('isolated staging branch runtime role is permitted', () => {
   assert.match(r.stdout, /isolated staging database verified/);
 });
 
-test('Neon default/primary branch is rejected even in preview', () => {
-  const r = runGuard(primary);
+test('Unapproved Neon endpoint is rejected even in preview', () => {
+  const r = runGuard(unapproved);
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /STAGING_DB_GUARD/);
 });

@@ -265,16 +265,20 @@ async function testBffSignInZeroTokenResponseContract() {
   const originalFetch = globalThis.fetch;
   try {
     const validJwt = makeMockEdDsaJwt('usr_bff_test_sub');
+    const upstreamCookie = 'neon_session=mock_disposable_session; Path=/; HttpOnly; Secure';
 
-    (globalThis as any).fetch = async (url: any) => {
+    (globalThis as any).fetch = async (url: any, init: any) => {
       const urlStr = String(url);
       if (urlStr.includes('/sign-in/email')) {
         return new Response(JSON.stringify({
           token: 'neon_secret_session_token_xyz',
           user: { id: 'usr_bff_test_sub', email: 'bff-user@example.com', name: 'BFF User' }
-        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }), { status: 200, headers: { 'Content-Type': 'application/json', 'Set-Cookie': upstreamCookie } });
       }
       if (urlStr.includes('/token')) {
+        const requestHeaders = new Headers(init?.headers);
+        assert.equal(requestHeaders.get('Cookie'), upstreamCookie, 'JWT exchange must use upstream cookie');
+        assert.equal(requestHeaders.has('Authorization'), false, 'Opaque bearer authentication must not be used for JWT exchange');
         return new Response(JSON.stringify({
           token: validJwt
         }), { status: 200, headers: { 'Content-Type': 'application/json' } });

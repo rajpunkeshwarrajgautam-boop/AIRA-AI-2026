@@ -134,7 +134,6 @@ jobs:
               rm -f -- "$TEST_ENV_FILE"
             fi
             docker rmi -f "aira-pg-cert-runner:${RUN_SUFFIX}" >/dev/null 2>&1 || true
-            rm -rf "${RUNNER_TEMP}/pg-data-${{ github.run_id }}" >/dev/null 2>&1 || true
             exit "$status"
           }
           trap cleanup EXIT
@@ -163,6 +162,7 @@ jobs:
             printf 'NODE_ENV=test\n'
             printf 'CI=true\n'
             printf 'CI_DISPOSABLE_DATABASE=true\n'
+            printf 'CI_EXPECTED_POSTGRES_MAJOR=18\n'
             printf 'CI_EXPECTED_DATABASE_USER=%s\n' "$PG_USER"
             printf 'CI_EXPECTED_DATABASE_NAME=%s\n' "$PG_DATABASE"
             printf 'DATABASE_URL=%s\n' "$DATABASE_URL"
@@ -178,6 +178,8 @@ jobs:
             "$NETWORK" >/dev/null
           mark_stage 'start disposable PostgreSQL container'
           PG_CREATE_ATTEMPTED=true
+
+          # AIRA_PG18_EPHEMERAL_STORAGE_V1
           docker run --detach \
             --name "$PG_CONTAINER" \
             --label "aira.ci.owner=${OWNER_LABEL}" \
@@ -185,21 +187,14 @@ jobs:
             --network "$NETWORK" \
             --network-alias postgres \
             --env-file "$PG_ENV_FILE" \
-            --health-cmd "pg_isready -U ${PG_USER} -d ${PG_DATABASE}" \
+            --env PGDATA=/var/lib/postgresql/18/docker \
+            --health-cmd "pg_isready -h 127.0.0.1 -U ${PG_USER} -d ${PG_DATABASE}" \
             --health-interval 2s \
             --health-timeout 5s \
             --health-retries 30 \
             --shm-size 256m \
-            --mount "type=bind,src=${RUNNER_TEMP}/pg-data-${{ github.run_id }},dst=/var/lib/postgresql/data" \
-            --entrypoint 'bash' \
-            'postgres:18-bookworm' \
-            -c '
-              PG_DATA="${PGDATA:-/var/lib/postgresql/data}";
-              if [ ! -f "${PG_DATA}/PG_VERSION" ]; then
-                initdb -D "${PG_DATA}" --encoding=UTF8 --locale=C --username="${POSTGRES_USER:-postgres}";
-              fi;
-              exec postgres -D "${PG_DATA}"
-            ' 2>&1
+            --tmpfs /var/lib/postgresql:rw \
+            'postgres:18-bookworm'
 
           mark_stage 'build isolated test-runner image with postgresql client'
           printf '%s\n' \
@@ -274,36 +269,36 @@ jobs:
           mark_stage 'reject persistent PostgreSQL mounts'
           if ! docker inspect "$PG_CONTAINER" | jq -e '
             .[0] as $container
-            | ($container.HostConfig // {}) as $host
-            | (if $host.Binds == null then true
-               elif ($host.Binds | type) == "array" then ($host.Binds | length) == 0
-               else false end)
-              and (if $host.VolumesFrom == null then true
-                   elif ($host.VolumesFrom | type) == "array" then ($host.VolumesFrom | length) == 0
-                   else false end)
-              and (if $host.Mounts == null then true
-                   elif ($host.Mounts | type) == "array" then all($host.Mounts[]; .Type == "tmpfs" or .Type == "bind")
-                   else false end)
-              and (if ($container.Mounts | type) == "array" then all($container.Mounts[]; .Type == "tmpfs" or .Type == "bind")
-                   elif ($container.Mounts | type) == "object" then (($container.Mounts | keys) == ["/var/lib/postgresql/data"])
-                   else false end)
+            | $container.HostConfig as $host
+            | (($host.Binds // []) | length == 0)
+              and (($host.VolumesFrom // []) | length == 0)
+              and (($host.Mounts // []) | length == 0)
+              and (($host.Tmpfs // {} | keys) == ["/var/lib/postgresql"])
+              and (($host.Tmpfs["/var/lib/postgresql"] // "") | length > 0)
+              and (all(
+                ($container.Mounts // [])[];
+                .Type == "tmpfs"
+                and .Destination == "/var/lib/postgresql"
+              ))
           ' >/dev/null; then
-            echo '::error::PostgreSQL isolation check failed: persistent bind, volume, inherited, or non-tmpfs/non-bind mounts are not allowed.'
+            echo '::error::PostgreSQL isolation check failed: only the expected PG18 tmpfs mount is authorized.'
             exit 1
           fi
-          mark_stage 'verify active PostgreSQL data mount is ephemeral'
-          PG_DATA_SOURCE="$(docker inspect "$PG_CONTAINER" -f '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Source}}{{end}}{{end}}')"
-          if [[ -z "$PG_DATA_SOURCE" ]]; then
-            echo '::error::PostgreSQL isolation check failed: no mount found at /var/lib/postgresql/data.'
+
+          mark_stage 'verify actual PostgreSQL 18 data directory'
+          ACTIVE_PGDATA="$(
+            docker exec "$PG_CONTAINER" \
+              psql -X -v ON_ERROR_STOP=1 \
+                -U "$PG_USER" \
+                -d "$PG_DATABASE" \
+                -tA -c 'SHOW data_directory;'
+          )"
+
+          if [[ "$ACTIVE_PGDATA" != '/var/lib/postgresql/18/docker' ]]; then
+            echo '::error::PostgreSQL data directory does not match the verified ephemeral storage path.'
             exit 1
           fi
-          case "$PG_DATA_SOURCE" in
-            "${RUNNER_TEMP}"*|"/tmp/"*) ;; # ephemeral — allowed
-            *)
-              echo "::error::PostgreSQL isolation check failed: the data directory source '$PG_DATA_SOURCE' must be under RUNNER_TEMP or /tmp."
-              exit 1
-              ;;
-          esac
+
           echo 'Internal-network isolation verified: only the test runner and disposable PostgreSQL are attached; no database ports or persistent volumes.'
 
           # Verify container identity, network aliases, and endpoint addresses using the

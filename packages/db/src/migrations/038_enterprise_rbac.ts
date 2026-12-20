@@ -1,8 +1,10 @@
 import type { Knex } from 'knex';
+import { randomUUID } from 'node:crypto';
+import process from 'node:process';
 
 // Runtime globals available in Node.js migration environment
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const process = globalThis as any;
+
 // Dynamic import for child_process (ESM-compatible)
 let execFileSync: ((mod: string, args: string[], opts?: any) => void) | null = null;
 
@@ -223,7 +225,7 @@ export async function up(knex: Knex): Promise<void> {
   };
 
   for (const [name, role] of Object.entries(DEFAULT_ROLE_MATRIX)) {
-    const roleId = require('crypto').randomUUID();
+    const roleId = randomUUID();
     await knex('enterprise_roles').insert({
       id: roleId,
       workspace_id: '*',

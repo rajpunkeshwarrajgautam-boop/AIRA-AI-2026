@@ -10,7 +10,7 @@
  * 6. Audit log immutability and write-once semantics
  */
 
-import { test } from 'vitest';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_ROLE_MATRIX, hasCapability, hasAllCapabilities, hasAnyCapability } from '../src/types/enterprise-admin.js';
 
@@ -152,14 +152,14 @@ test('Viewer cannot escalate to editor via role parameter manipulation', () => {
   const viewerRole = makeRole('viewer');
 
   // The guard function should reject this without admin approval
-  const hasRequiredApproval = hasCapability(viewerRole, 'CAN_MANAGE_WORKSPACE');
+  const hasRequiredApproval = hasCapability(viewerRole, 'user:role-change');
 
-  assert.equal(hasRequiredApproval, false, 'Viewer must NOT have CAN_MANAGE_WORKSPACE to change roles');
+  assert.equal(hasRequiredApproval, false, 'Viewer must NOT have user:role-change capability');
 });
 
 test('Editor cannot escalate to admin via capability scope manipulation', () => {
   const editorRole = makeRole('editor');
-  const targetCapability = 'CAN_CONFIGURE_SSO';
+  const targetCapability = 'sso:configure';
 
   // Editor should not be able to configure SSO
   assert.equal(hasCapability(editorRole, targetCapability), false);
@@ -192,7 +192,7 @@ test('Only sso_admin role can configure SSO providers', () => {
 
 // ── Test 6: Audit Log Immutability ───────────────────────────────────────
 
-test('Audit log entries are append-only (no update/delete)', () => {
+test('Audit log fixture includes required identity and timestamp fields', () => {
   // Simulate audit log entry creation
   const baseEntry = {
     workspaceId: 'ws_alpha',
@@ -204,7 +204,7 @@ test('Audit log entries are append-only (no update/delete)', () => {
   };
 
   // Audit logs should be immutable after creation
-  // In production, the enterprise_audit_logs table has no UPDATE/DELETE triggers
+  // Actual database immutability requires separate runtime certification.
 
   // Verify entry structure is valid (no mutable fields)
   assert.ok(baseEntry.workspaceId.length > 0);
