@@ -332,9 +332,9 @@ const MainSequence = () => {
                   {/* Real Metrics Grid */}
                   {scene.metrics && scene.metrics.length > 0 && (
                     <div className="pt-2 flex flex-wrap items-center gap-2 border-t border-white/10">
-                      {scene.metrics.map((m, i) => (
+                      {scene.metrics.map((m) => (
                         <div
-                          key={i}
+                          key={m.label}
                           className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-xs"
                         >
                           <span className="text-stone-400 font-medium">{m.label}:</span>
