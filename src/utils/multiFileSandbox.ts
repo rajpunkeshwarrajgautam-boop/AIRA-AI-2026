@@ -188,10 +188,10 @@ export function generateMultiFileArtifactSandboxHtml(
         extend: {
           colors: {
             brand: {
-              terracotta: '#D97757',
-              dark: '#1F1E1D',
-              surface: '#272624',
-              parchment: '#FAF9F5'
+              primary: '#0a0a0a',
+              dark: '#0a1a1a',
+              surface: '#faf5e8',
+              parchment: '#fffaf0'
             }
           }
         }

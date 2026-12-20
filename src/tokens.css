@@ -53,19 +53,19 @@
   --z-tooltip: 600;
 
   /* Hallmark Theme Scale (synced dynamically with active theme & preset) */
-  --color-paper: var(--bg-main, #FAF9F5);
-  --color-paper-2: var(--bg-surface, #F5F0E8);
-  --color-paper-3: var(--bg-surface-secondary, #EFE9DE);
-  --color-ink: var(--text-primary, #141413);
-  --color-ink-2: var(--text-body, #3D3D3A);
-  --color-muted: var(--text-muted, #6C6A64);
-  --color-rule: var(--border-color, #E6DFD8);
-  --color-accent: var(--accent-terracotta, #CC785C);
-  --color-accent-ink: var(--accent-ink, #20120B);
-  --color-focus: var(--accent-terracotta, #CC785C);
+  --color-paper: var(--bg-main, #fffaf0);
+  --color-paper-2: var(--bg-surface, #faf5e8);
+  --color-paper-3: var(--bg-surface-secondary, #ebe6d6);
+  --color-ink: var(--text-primary, #0a0a0a);
+  --color-ink-2: var(--text-body, #3a3a3a);
+  --color-muted: var(--text-muted, #5c5c5a);
+  --color-rule: var(--border-color, #ebe6d6);
+  --color-accent: var(--accent-primary, #0a0a0a);
+  --color-accent-ink: var(--accent-on, #fffaf0);
+  --color-focus: var(--accent-ink, #0a0a0a);
 
-  --font-display: "Copernicus", "Tiempos Headline", "Cormorant Garamond", "Newsreader", Georgia, serif;
-  --font-body: "StyreneB", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Plain Black", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: "JetBrains Mono", "Fira Code", monospace;
   --font-outlier: var(--font-body);
 
@@ -77,55 +77,55 @@
 }
 
 :root {
-  --bg-main: #FAF9F5;
-  --bg-surface: #F5F0E8;
-  --bg-surface-secondary: #EFE9DE;
-  --border-color: #E6DFD8;
-  --border-subtle: #EBE6DF;
-  --text-primary: #141413;
-  --text-body: #3D3D3A;
-  --text-muted: #6C6A64;
-  --accent-on: #FAF9F5;
-  --accent-ink: #A9583E;
-  --accent-primary: #CC785C;
-  --accent-primary-hover: #A9583E;
-  --accent-gold: #E8A55A;
-  --accent-terracotta: #CC785C;
-  --accent-terracotta-hover: #A9583E;
-  --surface-code: #181715;
-  --font-display: 'Copernicus', 'Tiempos Headline', 'Cormorant Garamond', 'Newsreader', Georgia, serif;
-  --font-body: 'StyreneB', 'Inter', system-ui, sans-serif;
+  --bg-main: #fffaf0;
+  --bg-surface: #faf5e8;
+  --bg-surface-secondary: #ebe6d6;
+  --border-color: #ebe6d6;
+  --border-subtle: #f0eadc;
+  --text-primary: #0a0a0a;
+  --text-body: #3a3a3a;
+  --text-muted: #5c5c5a;
+  --accent-on: #fffaf0;
+  --accent-ink: #0a0a0a;
+  --accent-primary: #0a0a0a;
+  --accent-primary-hover: #262626;
+  --accent-gold: #e8b94a;
+  --accent-terracotta: #ff6b5a;
+  --accent-terracotta-hover: #e85a4d;
+  --surface-code: #0a1a1a;
+  --font-display: 'Plain Black', 'Inter', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
   --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-vanguard: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 html.dark, :root.dark, .dark {
-  --bg-main: #181715;
-  --bg-surface: #252320;
-  --bg-surface-secondary: #1F1E1B;
-  --border-color: #403B35;
-  --border-subtle: #332F2B;
-  --text-primary: #FAF9F5;
-  --text-body: #DED9D1;
-  --text-muted: #A09D96;
-  --accent-on: #FAF9F5;
-  --accent-ink: #E6A48D;
-  --accent-primary: #CC785C;
-  --accent-primary-hover: #A9583E;
-  --accent-gold: #E8A55A;
-  --accent-terracotta: #CC785C;
-  --accent-terracotta-hover: #A9583E;
-  --surface-code: #11100F;
-  --color-paper: #181715;
-  --color-paper-2: #252320;
-  --color-paper-3: #1F1E1B;
-  --color-ink: #FAF9F5;
-  --color-ink-2: #DED9D1;
-  --color-muted: #A09D96;
-  --color-rule: #403B35;
-  --color-accent: #CC785C;
-  --color-accent-ink: #E6A48D;
-  --color-focus: #CC785C;
+  --bg-main: #0a1a1a;
+  --bg-surface: #142424;
+  --bg-surface-secondary: #1a2e2e;
+  --border-color: #2a3e3e;
+  --border-subtle: #1f3333;
+  --text-primary: #fffaf0;
+  --text-body: #d4cec4;
+  --text-muted: #8a867e;
+  --accent-on: #fffaf0;
+  --accent-ink: #e8e2d6;
+  --accent-primary: #0a0a0a;
+  --accent-primary-hover: #262626;
+  --accent-gold: #e8b94a;
+  --accent-terracotta: #ff6b5a;
+  --accent-terracotta-hover: #e85a4d;
+  --surface-code: #050f0f;
+  --color-paper: #0a1a1a;
+  --color-paper-2: #142424;
+  --color-paper-3: #1a2e2e;
+  --color-ink: #fffaf0;
+  --color-ink-2: #d4cec4;
+  --color-muted: #8a867e;
+  --color-rule: #2a3e3e;
+  --color-accent: #0a0a0a;
+  --color-accent-ink: #fffaf0;
+  --color-focus: #e8e2d6;
 }
 
 /* ==========================================================================
@@ -133,50 +133,50 @@ html.dark, :root.dark, .dark {
    ========================================================================== */
 [data-theme="linear-precision"]:not(.dark),
 html:not(.dark)[data-theme="linear-precision"] {
-  --bg-main: #FAF9F5;
-  --bg-surface: #F5F0E8;
-  --bg-surface-secondary: #EFE9DE;
-  --border-color: #E6DFD8;
-  --border-subtle: #EBE6DF;
-  --text-primary: #141413;
-  --text-body: #3D3D3A;
-  --text-muted: #6C6A64;
-  --accent-on: #FAF9F5;
-  --accent-ink: #A9583E;
-  --accent-terracotta: #CC785C;
-  --accent-terracotta-hover: #A9583E;
-  --color-paper: #FAF9F5;
-  --color-paper-2: #F5F0E8;
-  --color-paper-3: #EFE9DE;
-  --color-ink: #141413;
-  --color-ink-2: #3D3D3A;
-  --color-muted: #6C6A64;
-  --color-rule: #E6DFD8;
+  --bg-main: #fffaf0;
+  --bg-surface: #faf5e8;
+  --bg-surface-secondary: #ebe6d6;
+  --border-color: #ebe6d6;
+  --border-subtle: #f0eadc;
+  --text-primary: #0a0a0a;
+  --text-body: #3a3a3a;
+  --text-muted: #5c5c5a;
+  --accent-on: #fffaf0;
+  --accent-ink: #0a0a0a;
+  --accent-terracotta: #ff6b5a;
+  --accent-terracotta-hover: #e85a4d;
+  --color-paper: #fffaf0;
+  --color-paper-2: #faf5e8;
+  --color-paper-3: #ebe6d6;
+  --color-ink: #0a0a0a;
+  --color-ink-2: #3a3a3a;
+  --color-muted: #5c5c5a;
+  --color-rule: #ebe6d6;
 }
 
 html.dark[data-theme="linear-precision"],
 :root.dark[data-theme="linear-precision"],
 .dark[data-theme="linear-precision"],
 .dark [data-theme="linear-precision"] {
-  --bg-main: #181715;
-  --bg-surface: #252320;
-  --bg-surface-secondary: #1F1E1B;
-  --border-color: #403B35;
-  --border-subtle: #332F2B;
-  --text-primary: #FAF9F5;
-  --text-body: #DED9D1;
-  --text-muted: #A09D96;
-  --accent-on: #FAF9F5;
-  --accent-ink: #E6A48D;
-  --accent-terracotta: #CC785C;
-  --accent-terracotta-hover: #A9583E;
-  --color-paper: #181715;
-  --color-paper-2: #252320;
-  --color-paper-3: #1F1E1B;
-  --color-ink: #FAF9F5;
-  --color-ink-2: #DED9D1;
-  --color-muted: #A09D96;
-  --color-rule: #403B35;
+  --bg-main: #0a1a1a;
+  --bg-surface: #142424;
+  --bg-surface-secondary: #1a2e2e;
+  --border-color: #2a3e3e;
+  --border-subtle: #1f3333;
+  --text-primary: #fffaf0;
+  --text-body: #d4cec4;
+  --text-muted: #8a867e;
+  --accent-on: #fffaf0;
+  --accent-ink: #e8e2d6;
+  --accent-terracotta: #ff6b5a;
+  --accent-terracotta-hover: #e85a4d;
+  --color-paper: #0a1a1a;
+  --color-paper-2: #142424;
+  --color-paper-3: #1a2e2e;
+  --color-ink: #fffaf0;
+  --color-ink-2: #d4cec4;
+  --color-muted: #8a867e;
+  --color-rule: #2a3e3e;
 }
 
 /* ==========================================================================

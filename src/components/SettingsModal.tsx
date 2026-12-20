@@ -62,7 +62,7 @@ export const PRESET_THEMES: PresetTheme[] = [
     name: 'Aira Atelier',
     badge: 'Default',
     feature: 'Warm cream canvas, coral accents & editorial serif typography',
-    swatches: ['#FAF9F5', '#181715', '#CC785C'],
+    swatches: ['#fffaf0', '#0a1a1a', '#0a0a0a'],
   },
   {
     id: 'warm-parchment',

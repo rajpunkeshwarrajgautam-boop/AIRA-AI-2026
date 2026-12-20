@@ -74,12 +74,12 @@ export function generateArtifactSandboxHtml(
   `;
 
   const errorBoundaryHtml = `
-    <div id="aira-error-boundary" style="display:none;position:fixed;bottom:12px;left:12px;right:12px;padding:12px 16px;background:#B54A2B;color:#FFFFFF;font-family:monospace;font-size:12px;border-radius:8px;z-index:999999;box-shadow:0 4px 12px rgba(0,0,0,0.3);white-space:pre-wrap;word-break:break-word;"></div>
+    <div id="aira-error-boundary" style="display:none;position:fixed;bottom:12px;left:12px;right:12px;padding:12px 16px;background:#0a0a0a;color:#fffaf0;font-family:monospace;font-size:12px;border-radius:8px;z-index:999999;box-shadow:0 4px 12px rgba(0,0,0,0.3);white-space:pre-wrap;word-break:break-word;"></div>
   `;
 
   // 1. SVG Graphics
   if (artifact.type === 'image/svg+xml') {
-    const bgColor = isDark ? '#1F1E1D' : '#FAF9F5';
+    const bgColor = isDark ? '#0a1a1a' : '#fffaf0';
     const gridPattern = isDark
       ? 'radial-gradient(circle, rgba(255,255,255,0.08) 1px, transparent 1px)'
       : 'radial-gradient(circle, rgba(45,40,30,0.08) 1px, transparent 1px)';
@@ -136,10 +136,10 @@ export function generateArtifactSandboxHtml(
         extend: {
           colors: {
             brand: {
-              terracotta: '#D97757',
-              dark: '#1F1E1D',
-              surface: '#272624',
-              parchment: '#FAF9F5'
+              primary: '#0a0a0a',
+              dark: '#0a1a1a',
+              surface: '#faf5e8',
+              parchment: '#fffaf0'
             }
           }
         }
@@ -154,8 +154,8 @@ export function generateArtifactSandboxHtml(
       margin: 0;
       padding: 0;
       min-height: 100vh;
-      background: ${isDark ? '#1F1E1D' : '#FAF9F5'};
-      color: ${isDark ? '#ECEAE4' : '#1F1E1D'};
+      background: ${isDark ? '#0a1a1a' : '#fffaf0'};
+      color: ${isDark ? '#fffaf0' : '#0a0a0a'};
     }
     #root {
       min-height: 100vh;
@@ -302,8 +302,8 @@ export function generateArtifactSandboxHtml(
       align-items: center;
       justify-content: center;
       min-height: 100vh;
-      background: ${isDark ? '#1F1E1D' : '#FAF9F5'};
-      color: ${isDark ? '#ECEAE4' : '#1F1E1D'};
+      background: ${isDark ? '#0a1a1a' : '#fffaf0'};
+      color: ${isDark ? '#fffaf0' : '#0a0a0a'};
       font-family: -apple-system, BlinkMacSystemFont, sans-serif;
       box-sizing: border-box;
     }
@@ -333,12 +333,12 @@ export function generateArtifactSandboxHtml(
           theme: '${mermaidTheme}',
           fontFamily: 'Outfit, sans-serif',
           themeVariables: {
-            primaryColor: '#D97757',
-            primaryTextColor: '#FFFFFF',
-            primaryBorderColor: '#B54A2B',
+            primaryColor: '#0a0a0a',
+            primaryTextColor: '#fffaf0',
+            primaryBorderColor: '#262626',
             lineColor: '${isDark ? '#9E9D96' : '#6E6D69'}',
-            secondaryColor: '${isDark ? '#272624' : '#F5F3ED'}',
-            tertiaryColor: '${isDark ? '#1F1E1D' : '#FAF9F5'}'
+            secondaryColor: '${isDark ? '#1a2a2a' : '#faf5e8'}',
+            tertiaryColor: '${isDark ? '#0a1a1a' : '#fffaf0'}'
           }
         });
 
@@ -421,8 +421,8 @@ export function generateArtifactSandboxHtml(
       font-family: 'Outfit', sans-serif;
       margin: 0;
       padding: 32px 24px;
-      background: ${isDark ? '#1F1E1D' : '#FAF9F5'};
-      color: ${isDark ? '#ECEAE4' : '#1F1E1D'};
+      background: ${isDark ? '#0a1a1a' : '#fffaf0'};
+      color: ${isDark ? '#fffaf0' : '#0a0a0a'};
       line-height: 1.7;
     }
     .prose-doc h1, .prose-doc h2, .prose-doc h3 {

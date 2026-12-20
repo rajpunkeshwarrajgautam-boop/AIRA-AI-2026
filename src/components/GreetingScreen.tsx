@@ -106,7 +106,7 @@ export const GreetingScreen: React.FC<GreetingScreenProps> = ({
       particleCount: 40,
       spread: 60,
       origin: { y: 0.45, x: 0.5 },
-      colors: ['#D97757', '#C15335', '#F5E3DC', '#F0EFEA'],
+      colors: ['#ff4d8b', '#1a3a3a', '#ffb084', '#a4d4c5'],
     });
     setToastMessage('Aira intelligence synchronized.');
     setTimeout(() => setToastMessage(null), 3000);

@@ -124,7 +124,7 @@ export const AiraVideoShowcase: React.FC = () => {
 const MainSequence = () => {
   // 6 Scenes x 150 frames (5 seconds each)
   return (
-    <div style={{ backgroundColor: '#0e121a', width: '100%', height: '100%', color: '#f2f5f9' }}>
+    <div style={{ backgroundColor: '#0a1a1a', width: '100%', height: '100%', color: '#fffaf0' }}>
       <Sequence from={0} durationInFrames={150}>
         <SceneIntro />
       </Sequence>
@@ -465,7 +465,7 @@ export const AIRA_SHOWCASE_COMPOSITION: React.FC = () => {
 
 const AiraTrailerTimeline = () => {
   return (
-    <div style={{ backgroundColor: '#0e121a', width: '100%', height: '100%', fontFamily: 'Mona Sans, sans-serif' }}>
+    <div style={{ backgroundColor: '#0a1a1a', width: '100%', height: '100%', fontFamily: 'Mona Sans, sans-serif' }}>
       {/* Scene 1: Intelligent Router & Truthful Architecture (0-5s) */}
       <Sequence from={0} durationInFrames={150}>
         <SceneCard title="AIRA AI 2026" headline="Cognitive Architecture" badge="Router" />
