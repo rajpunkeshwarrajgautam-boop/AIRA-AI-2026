@@ -234,8 +234,8 @@ async function main() {
     await page.keyboard.press('Escape');
     // CI runners are slower to restore focus after Escape key dismissal.
     let escapeFocusRestored = false;
-    for (let attempt = 0; attempt < 10 && !escapeFocusRestored; attempt++) {
-      await page.waitForTimeout(500);
+    for (let attempt = 0; attempt < 5 && !escapeFocusRestored; attempt++) {
+      await page.waitForTimeout(200);
       try {
         escapeFocusRestored = await page.evaluate(() =>
           document.activeElement?.getAttribute('aria-label') === 'Open sidebar navigation'
@@ -252,48 +252,34 @@ async function main() {
     // trigger. Checking the click paths catches a regression masked by Escape.
     await openSidebar.click();
     await closeSidebar.click();
-    // Retry focus restoration after Escape key dismiss (CI runners are slow).
-    let escapeFocusRestored2 = false;
-    for (let attempt = 0; attempt < 10 && !escapeFocusRestored2; attempt++) {
-      await page.waitForTimeout(500);
+    // Retry focus restoration after close button click (CI runners can be slow).
+    let closeBtnFocusRestored = false;
+    for (let attempt = 0; attempt < 5 && !closeBtnFocusRestored; attempt++) {
+      await page.waitForTimeout(200);
       try {
-        escapeFocusRestored2 = await page.evaluate(() =>
+        closeBtnFocusRestored = await page.evaluate(() =>
           document.activeElement?.getAttribute('aria-label') === 'Open sidebar navigation'
         );
       } catch {
         // Page may still be transitioning.
       }
     }
-    if (!escapeFocusRestored2) throw new Error('Escape key dismiss did not restore focus to trigger button');
+    if (!closeBtnFocusRestored) throw new Error('Close button dismiss did not restore focus to trigger button');
     await openSidebar.click();
     await page.mouse.click(380, 180);
-    // CI runners are significantly slower to unmount/remount React components.
-    // Use a longer initial wait plus an extended retry loop for focus restoration.
-    await page.waitForTimeout(2000);
+    // Retry focus restoration after backdrop dismiss (CI runners can be slow).
     let focusRestored = false;
-    for (let attempt = 0; attempt < 15 && !focusRestored; attempt++) {
-      await page.waitForTimeout(500);
+    for (let attempt = 0; attempt < 5 && !focusRestored; attempt++) {
+      await page.waitForTimeout(200);
       try {
         focusRestored = await page.evaluate(() =>
           document.activeElement?.getAttribute('aria-label') === 'Open sidebar navigation'
         );
       } catch {
-        // Page may still be transitioning; continue retrying.
+        // Page may still be transitioning.
       }
     }
-    if (!focusRestored) {
-      const diag = await page.evaluate(() => {
-        const el = document.activeElement;
-        return {
-          tag: el?.tagName,
-          id: el?.id,
-          ariaLabel: el?.getAttribute('aria-label'),
-          textContent: (el?.textContent || '').slice(0, 80),
-          className: el?.className,
-        };
-      });
-      throw new Error(`Sidebar backdrop dismiss did not restore focus to trigger button. Active element: ${JSON.stringify(diag)}`);
-    }
+    if (!focusRestored) throw new Error('Sidebar backdrop dismiss did not restore focus to trigger button');
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByRole('button', { name: 'Use dark theme' }).click();
