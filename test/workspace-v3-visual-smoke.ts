@@ -50,18 +50,72 @@ async function main() {
   try {
     browser = await chromium.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+
+    // Install diagnostic scripts BEFORE navigation to catch JS errors and console output
+    await page.addInitScript(() => {
+      (window as any).__capturedConsole = [];
+      (window as any).__networkErrors = [];
+      (window as any).__jsError = null;
+
+      // Capture all console messages
+      const origLog = console.log;
+      const origError = console.error;
+      const origWarn = console.warn;
+      console.log = (...args: any[]) => { (window as any).__capturedConsole.push({ level: 'log', args }); origLog.apply(console, args); };
+      console.error = (...args: any[]) => { (window as any).__capturedConsole.push({ level: 'error', args }); origError.apply(console, args); };
+      console.warn = (...args: any[]) => { (window as any).__capturedConsole.push({ level: 'warn', args }); origWarn.apply(console, args); };
+
+      // Capture unhandled JS errors
+      window.addEventListener('error', (e) => {
+        (window as any).__jsError = e?.error?.stack || String(e?.error);
+      });
+      window.addEventListener('unhandledrejection', (e) => {
+        (window as any).__jsError = e?.reason?.stack || String(e?.reason);
+      });
+
+      // Capture network errors (failed script loads)
+      const origFetch = fetch;
+      window.fetch = async (...args: any[]) => {
+        try {
+          return await origFetch(...args);
+        } catch (err) {
+          (window as any).__networkErrors.push({ url: args[0], error: String(err) });
+          throw err;
+        }
+      };
+    });
+
     await page.goto(base, { waitUntil: 'load' });
     // Wait for DOM attachment (not visibility) — CI runners need extra time for React hydration.
     try {
       await page.waitForSelector('[data-testid="chat-scroll-region"]', { state: 'attached', timeout: 30000 });
-    } catch {
-      // If not attached, take a screenshot and continue with what's available.
+    } catch (e) {
+      // Capture diagnostics before throwing
       const bodyText = await page.textContent('body') || '';
       const testIds = await page.evaluate(() =>
         Array.from(document.querySelectorAll('[data-testid]')).map(el => el.getAttribute('data-testid'))
       );
+      const consoleMessages = await page.evaluate(() => {
+        return (window as any).__capturedConsole || [];
+      });
+      const networkErrors = await page.evaluate(() => {
+        return (window as any).__networkErrors || [];
+      });
+      // Try to get the JS error from the page
+      const jsError = await page.evaluate(() => {
+        return (window as any).__jsError;
+      });
+      console.error('=== REACT HYDRATION DIAGNOSTICS ===');
+      console.error('Body text length:', bodyText.length);
+      console.error('Body HTML snippet:', bodyText.slice(0, 500));
+      console.error('Test IDs found:', testIds);
+      console.error('Console messages:', JSON.stringify(consoleMessages.slice(-10), null, 2));
+      console.error('Network errors:', JSON.stringify(networkErrors.slice(-5), null, 2));
+      console.error('JS Error:', jsError);
+      console.error('=== END DIAGNOSTICS ===');
+
       throw new Error(
-        `[data-testid="chat-scroll-region"] not attached after 30s. Body: ${bodyText.length} chars, testIds: [${testIds.join(', ')}]`
+        `[data-testid="chat-scroll-region"] not attached after 30s. Body: ${bodyText.length} chars, testIds: [${testIds.join(', ')}]. See logs for diagnostics.`
       );
     }
     if (await page.locator('.aira-adaptive-mode-toggle').count()) {
