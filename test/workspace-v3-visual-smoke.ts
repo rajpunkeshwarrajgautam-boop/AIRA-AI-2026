@@ -247,9 +247,15 @@ async function main() {
     );
     await openSidebar.click();
     await page.mouse.click(380, 180);
-    await page.waitForFunction(() =>
-      document.activeElement?.getAttribute('aria-label') === 'Open sidebar navigation'
-    );
+    // CI runners are slower to unmount/remount; retry with extended timeout.
+    let focusRestored = false;
+    for (let attempt = 0; attempt < 5 && !focusRestored; attempt++) {
+      await page.waitForTimeout(200);
+      focusRestored = await page.evaluate(() =>
+        document.activeElement?.getAttribute('aria-label') === 'Open sidebar navigation'
+      );
+    }
+    if (!focusRestored) throw new Error('Sidebar backdrop dismiss did not restore focus to trigger button');
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByRole('button', { name: 'Use dark theme' }).click();
