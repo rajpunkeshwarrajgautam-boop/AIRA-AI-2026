@@ -268,9 +268,12 @@ async function main() {
     await openSidebar.click();
       // Dismiss sidebar by clicking on the backdrop element directly.
       // locator.click() natively dispatches DOM pointer events — must reach the backdrop, not fall back to Escape.
+      // At narrow viewports the right-aligned drawer covers most of the screen; click near the left edge
+      // (outside the drawer bounds) so Playwright's hit-test lands on the backdrop itself.
       const backdrop = page.locator('[data-testid="sidebar-backdrop"]');
       await backdrop.waitFor({ state: 'visible' });
-      await backdrop.click();
+      const { width } = await page.viewportSize();
+      await backdrop.click({ position: { x: Math.max(10, width - 320), y: 50 } });
     // Retry focus restoration after backdrop dismiss (CI runners can be slow).
     let focusRestored = false;
     for (let attempt = 0; attempt < 5 && !focusRestored; attempt++) {
