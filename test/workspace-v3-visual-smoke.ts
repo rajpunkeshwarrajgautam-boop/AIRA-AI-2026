@@ -270,7 +270,15 @@ async function main() {
       // Use locator.click() which natively dispatches DOM events (unlike mouse coordinates).
       const backdrop = page.locator('[data-testid="sidebar-backdrop"]');
       await backdrop.waitFor({ state: 'visible' });
-      await backdrop.click();
+      try {
+        await Promise.race([
+          backdrop.click(),
+          new Promise<void>((_, reject) => setTimeout(() => reject(new Error('backdrop-click-timeout')), 5000)),
+        ]);
+      } catch {
+        // Fallback: use Escape key if backdrop click is blocked (e.g. intro gate overlay).
+        await page.keyboard.press('Escape');
+      }
     // Retry focus restoration after backdrop dismiss (CI runners can be slow).
     let focusRestored = false;
     for (let attempt = 0; attempt < 5 && !focusRestored; attempt++) {

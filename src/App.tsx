@@ -206,6 +206,12 @@ function App() {
   const [cancelBuilderSignal, setCancelBuilderSignal] = useState(0);
   const [isBuilderBusy, setIsBuilderBusy] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(() => typeof window !== 'undefined' ? window.innerWidth >= 1280 : true);
+  // Body class to prevent intro gate from intercepting pointer events when mobile drawer is open.
+  useEffect(() => {
+    const isOpen = sidebarOpen && window.innerWidth < 1280;
+    document.body.classList.toggle('aira-sidebar-drawer-open', isOpen);
+    return () => { document.body.classList.remove('aira-sidebar-drawer-open'); };
+  }, [sidebarOpen]);
   // The mobile opener unmounts while the drawer is open. Preserve its identity,
   // then locate the newly mounted opener after React commits the closed state.
   const sidebarOpeningControlRef = useRef<HTMLButtonElement | null>(null);
