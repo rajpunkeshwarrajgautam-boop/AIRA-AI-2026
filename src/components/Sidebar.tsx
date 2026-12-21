@@ -368,15 +368,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <AnimatePresence>
       {isOpen && (
-        <motion.div 
+        <motion.div
           key="sidebar-backdrop"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0, pointerEvents: 'none' }}
-          transition={prefersReducedMotion ? { duration: 0 } : undefined}
-          style={{ pointerEvents: isOpen ? 'auto' : 'none' }}
-          onClick={handleClose}
-          className="fixed inset-0 bg-stone-900/40 dark:bg-black/60 backdrop-blur-sm z-[9999] xl:hidden"
+          className="fixed inset-0 bg-stone-900/40 dark:bg-black/60 backdrop-blur-sm z-[55] xl:hidden"
           data-testid="sidebar-backdrop"
           aria-hidden="true"
         />
@@ -390,12 +384,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
           aria-modal={isMobileDrawer ? true : undefined}
           tabIndex={isMobileDrawer ? -1 : undefined}
           aria-label="Workspace navigation"
-          initial={{ x: -320, opacity: 0 }}
+          initial={{ x: 320, opacity: 0 }}
           animate={{ x: 0, opacity: 1 }}
-          exit={{ x: -320, opacity: 0, pointerEvents: 'none' }}
+          exit={{ x: 320, opacity: 0, pointerEvents: 'none' }}
           transition={prefersReducedMotion ? { duration: 0 } : { type: "spring", stiffness: 320, damping: 32 }}
           style={{ pointerEvents: isOpen ? 'auto' : 'none' }}
-          className="fixed inset-y-0 left-0 z-[10001] xl:relative xl:z-30 w-[min(19rem,100vw)] xl:w-[272px] h-[100dvh] min-h-0 overflow-hidden flex flex-col bg-claude-surface-light dark:bg-claude-surface-dark border-r border-claude-border-light dark:border-claude-border-dark select-none flex-shrink-0 shadow-2xl xl:shadow-none"
+          className="fixed inset-y-0 right-0 z-[10001] xl:relative xl:z-30 w-[min(19rem,100vw)] xl:w-[272px] h-[100dvh] min-h-0 overflow-hidden flex flex-col bg-claude-surface-light dark:bg-claude-surface-dark border-l border-claude-border-light dark:border-claude-border-dark select-none flex-shrink-0 shadow-2xl xl:shadow-none"
         >
             <div className="shrink-0 p-5 pb-3 flex items-center justify-between">
               <div className="flex items-center space-x-2.5">
