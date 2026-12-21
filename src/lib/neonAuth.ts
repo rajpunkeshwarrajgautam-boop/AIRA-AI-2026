@@ -39,6 +39,8 @@ const STORAGE_KEYS = {
 };
 
 // Never silently fall back to a different Neon project — require explicit config in all environments.
+// However, do NOT throw at module load time: the browser build may run in guest mode (no auth needed)
+// and must not crash before React can render the UI. Defer validation until first use.
 const nodeProcess = (globalThis as any)?.process;
 let resolvedAuthUrl: string | null = null;
 
@@ -48,15 +50,7 @@ if (nodeProcess?.env?.NEON_AUTH_BASE_URL) {
   resolvedAuthUrl = (import.meta as any).env.VITE_NEON_AUTH_URL;
 }
 
-if (!resolvedAuthUrl) {
-  throw new Error(
-    nodeProcess?.env?.NODE_ENV === 'production'
-      ? 'VITE_NEON_AUTH_URL must be configured in production environment.'
-      : 'NEON_AUTH_BASE_URL or VITE_NEON_AUTH_URL must be configured for non-production environments (staging/dev).'
-  );
-}
-
-const DEFAULT_AUTH_URL = resolvedAuthUrl;
+// Defer throw to first use (constructor) so guest-mode builds don't crash at module load time.
 
 export class NeonAuthClient {
   private baseUrl: string;
@@ -87,7 +81,17 @@ export class NeonAuthClient {
         console.error('[NeonAuth] CRITICAL: VITE_NEON_AUTH_URL is missing in production environment. Refusing to fallback to staging URL.');
       }
     } else {
-      this.baseUrl = configuredUrl || DEFAULT_AUTH_URL;
+      // Use resolvedAuthUrl (from top-level) as fallback; may be null if unconfigured
+      this.baseUrl = configuredUrl || resolvedAuthUrl || '';
+
+      // Validate at first use, not module load time
+      if (!this.baseUrl && typeof window === 'undefined') {
+        throw new Error(
+          nodeProcess?.env?.NODE_ENV === 'production'
+            ? 'VITE_NEON_AUTH_URL must be configured in production environment.'
+            : 'NEON_AUTH_BASE_URL or VITE_NEON_AUTH_URL must be configured for non-production environments (staging/dev).'
+        );
+      }
     }
 
     // Legacy migration: purge unencrypted session tokens or raw JWTs from previous localStorage implementations

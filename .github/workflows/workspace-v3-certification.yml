@@ -58,6 +58,8 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
       - name: Frontend production build
+        env:
+          VITE_NEON_AUTH_URL: http://127.0.0.1:9999/neondb/auth
         run: npm run build
       - name: Serve built output on a local port
         run: |
