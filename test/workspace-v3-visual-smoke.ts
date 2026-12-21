@@ -2,15 +2,33 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
-const PORT = 4173;
-const BASE = `http://127.0.0.1:${PORT}`;
+const LOCAL_PORT = 4173;
 const widths = [320, 360, 375, 390, 430, 640, 768, 1024, 1280, 1440, 1920, 2560];
 const processOutput: string[] = [];
 
-async function waitForVite(): Promise<void> {
+/** Resolve the target URL. In CI a production build is served externally; locally we spawn Vite. */
+function resolveBase(): { base: string; viteChild?: ChildProcess } {
+  const envUrl = process.env.BASE_URL?.trim();
+  if (envUrl) return { base: envUrl };
+
+  const port = LOCAL_PORT;
+  const base = `http://127.0.0.1:${port}`;
+
+  const child: ChildProcess = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
+    env: { ...process.env, VITE_ADAPTIVE_STUDIO_PREVIEW: 'true' },
+    shell: process.platform === 'win32',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  child.stdout?.on('data', chunk => processOutput.push(String(chunk)));
+  child.stderr?.on('data', chunk => processOutput.push(String(chunk)));
+
+  return { base, viteChild: child };
+}
+
+async function waitForVite(base: string): Promise<void> {
   for (let attempt = 0; attempt < 80; attempt++) {
     try {
-      const res = await fetch(BASE);
+      const res = await fetch(base);
       if (res.ok) return;
     } catch { /* startup */ }
     await new Promise(resolve => setTimeout(resolve, 250));
@@ -20,19 +38,19 @@ async function waitForVite(): Promise<void> {
 
 async function main() {
   await mkdir('artifacts/workspace-v3-ui', { recursive: true });
-  const child: ChildProcess = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'], {
-    env: { ...process.env, VITE_ADAPTIVE_STUDIO_PREVIEW: 'true' },
-    shell: process.platform === 'win32',
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  child.stdout?.on('data', chunk => processOutput.push(String(chunk)));
-  child.stderr?.on('data', chunk => processOutput.push(String(chunk)));
+
+  const { base, viteChild } = resolveBase();
+
+  if (!process.env.BASE_URL) {
+    await waitForVite(base);
+  }
+
+  let childProcess: ChildProcess | undefined;
   let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
   try {
-    await waitForVite();
     browser = await chromium.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
-    await page.goto(BASE, { waitUntil: 'load' });
+    await page.goto(base, { waitUntil: 'load' });
     // Wait for DOM attachment (not visibility) — CI runners need extra time for React hydration.
     try {
       await page.waitForSelector('[data-testid="chat-scroll-region"]', { state: 'attached', timeout: 30000 });
@@ -217,7 +235,8 @@ async function main() {
     await page.close();
   } finally {
     await browser?.close();
-    child.kill('SIGTERM');
+    viteChild?.kill('SIGTERM');
+    childProcess?.kill('SIGTERM');
   }
 }
 main().catch(err => { console.error(err); process.exitCode = 1; });
