@@ -206,19 +206,13 @@ function App() {
   const [cancelBuilderSignal, setCancelBuilderSignal] = useState(0);
   const [isBuilderBusy, setIsBuilderBusy] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(() => typeof window !== 'undefined' ? window.innerWidth >= 1280 : true);
-  // Body class + inline pointer-events to prevent intro gate and main content from intercepting
-  // pointer events when mobile drawer is open. The JS-side fix handles cross-stacking-context hit-tests
-  // where CSS pointer-events alone may not reach the target element in Playwright.
+  // Body class to prevent intro gate from intercepting pointer events when mobile drawer is open.
   useEffect(() => {
     const isOpen = sidebarOpen && window.innerWidth < 1280;
     if (isOpen) {
       document.body.classList.add('aira-sidebar-drawer-open');
-      const mainEl = document.getElementById('aira-main-content');
-      if (mainEl) mainEl.style.pointerEvents = 'none';
     } else {
       document.body.classList.remove('aira-sidebar-drawer-open');
-      const mainEl = document.getElementById('aira-main-content');
-      if (mainEl) mainEl.style.removeProperty('pointer-events');
     }
   }, [sidebarOpen, window.innerWidth]);
   // The mobile opener unmounts while the drawer is open. Preserve its identity,

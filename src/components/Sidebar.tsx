@@ -395,7 +395,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           exit={{ x: -320, opacity: 0, pointerEvents: 'none' }}
           transition={prefersReducedMotion ? { duration: 0 } : { type: "spring", stiffness: 320, damping: 32 }}
           style={{ pointerEvents: isOpen ? 'auto' : 'none' }}
-          className="aira-sidebar-shell fixed inset-y-0 left-0 z-[70] xl:relative xl:z-30 w-[min(19rem,100vw)] xl:w-[272px] h-[100dvh] min-h-0 overflow-hidden flex flex-col bg-claude-surface-light dark:bg-claude-surface-dark border-r border-claude-border-light dark:border-claude-border-dark select-none flex-shrink-0 shadow-2xl xl:shadow-none"
+          className="fixed inset-y-0 left-0 z-[10001] xl:relative xl:z-30 w-[min(19rem,100vw)] xl:w-[272px] h-[100dvh] min-h-0 overflow-hidden flex flex-col bg-claude-surface-light dark:bg-claude-surface-dark border-r border-claude-border-light dark:border-claude-border-dark select-none flex-shrink-0 shadow-2xl xl:shadow-none"
         >
             <div className="shrink-0 p-5 pb-3 flex items-center justify-between">
               <div className="flex items-center space-x-2.5">
