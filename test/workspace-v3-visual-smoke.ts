@@ -267,18 +267,10 @@ async function main() {
     if (!closeBtnFocusRestored) throw new Error('Close button dismiss did not restore focus to trigger button');
     await openSidebar.click();
       // Dismiss sidebar by clicking on the backdrop element directly.
-      // Use locator.click() which natively dispatches DOM events (unlike mouse coordinates).
+      // locator.click() natively dispatches DOM pointer events — must reach the backdrop, not fall back to Escape.
       const backdrop = page.locator('[data-testid="sidebar-backdrop"]');
       await backdrop.waitFor({ state: 'visible' });
-      try {
-        await Promise.race([
-          backdrop.click(),
-          new Promise<void>((_, reject) => setTimeout(() => reject(new Error('backdrop-click-timeout')), 5000)),
-        ]);
-      } catch {
-        // Fallback: use Escape key if backdrop click is blocked (e.g. intro gate overlay).
-        await page.keyboard.press('Escape');
-      }
+      await backdrop.click();
     // Retry focus restoration after backdrop dismiss (CI runners can be slow).
     let focusRestored = false;
     for (let attempt = 0; attempt < 5 && !focusRestored; attempt++) {
