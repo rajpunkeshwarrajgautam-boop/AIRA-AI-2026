@@ -524,6 +524,7 @@ html.force-reduced-motion .aira-v3-starter { animation: none !important; transit
   outline-offset: 2px;
 }
 /* Prevent intro gate from intercepting pointer events when mobile sidebar drawer is open. */
+body.aira-sidebar-drawer-open .aira-v3-intro-style-picker,
 body.aira-sidebar-drawer-open .aira-v3-intro-style-trigger {
   pointer-events: none !important;
 }
