@@ -95,11 +95,13 @@ export const EXPECTED_MIGRATIONS = Object.freeze([
   '030_principal_workspace_authority.ts',
   '031_autonomous_agent_tasks.ts',
   '032_reconcile_workflow_run_artifacts.ts',
+  '032_workspace_experience.ts',
   '033_billing_invoice_sequences.ts',
   '034_unique_active_subscription_per_customer.ts',
   '035_subscription_cancellation_and_invoice_outbox.ts',
   '036_gst_invoice_compliance_snapshots.ts',
-  '037_workflow_runs_workspace_id.ts'
+  '037_workflow_runs_workspace_id.ts',
+  '038_enterprise_rbac.ts'
 ]);
 
 // ============================================================================

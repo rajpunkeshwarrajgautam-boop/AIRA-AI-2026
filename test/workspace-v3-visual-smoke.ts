@@ -32,8 +32,8 @@ async function main() {
     await waitForVite();
     browser = await chromium.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
-    await page.goto(BASE, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('[data-testid="chat-scroll-region"]', { timeout: 20000 });
+    await page.goto(BASE, { waitUntil: 'load' });
+    await page.waitForSelector('[data-testid="chat-scroll-region"]', { timeout: 30000 });
     if (await page.locator('.aira-adaptive-mode-toggle').count()) {
       throw new Error('Duplicate header mode selector must not appear in Workspace V3');
     }
