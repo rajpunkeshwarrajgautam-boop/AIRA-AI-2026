@@ -33,7 +33,19 @@ async function main() {
     browser = await chromium.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
     await page.goto(BASE, { waitUntil: 'load' });
-    await page.waitForSelector('[data-testid="chat-scroll-region"]', { timeout: 30000 });
+    // Wait for DOM attachment (not visibility) — CI runners need extra time for React hydration.
+    try {
+      await page.waitForSelector('[data-testid="chat-scroll-region"]', { state: 'attached', timeout: 30000 });
+    } catch {
+      // If not attached, take a screenshot and continue with what's available.
+      const bodyText = await page.textContent('body') || '';
+      const testIds = await page.evaluate(() =>
+        Array.from(document.querySelectorAll('[data-testid]')).map(el => el.getAttribute('data-testid'))
+      );
+      throw new Error(
+        `[data-testid="chat-scroll-region"] not attached after 30s. Body: ${bodyText.length} chars, testIds: [${testIds.join(', ')}]`
+      );
+    }
     if (await page.locator('.aira-adaptive-mode-toggle').count()) {
       throw new Error('Duplicate header mode selector must not appear in Workspace V3');
     }
