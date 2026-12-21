@@ -99,7 +99,8 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
       const viewportHeight = Math.max(0, bottomEdge - topEdge);
       // Ensure a minimum height so the deep-reasoning switch stays visible even in tight space.
       const minHeight = 280;
-      const maxHeight = Math.min(420, Math.max(minHeight, viewportHeight), openAbove ? spaceAbove : spaceBelow);
+      // Ensure the popover never shrinks below minHeight so controls stay visible.
+      const maxHeight = Math.max(minHeight, Math.min(420, viewportHeight), openAbove ? spaceAbove : spaceBelow);
       const desiredTop = openAbove ? anchor.top - 8 - maxHeight : anchor.bottom + 8;
       const top = Math.max(topEdge, Math.min(desiredTop, bottomEdge - maxHeight));
       setMenuBounds({
@@ -286,19 +287,19 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
                       {!isAllowed ? <Lock className="h-4 w-4 text-amber-500" /> : <Icon className="h-4 w-4" />}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-2">
+                      <span className="flex min-w-0 items-center gap-2">
                         <span className="truncate text-[13px] font-semibold text-claude-text-light dark:text-white">{model.name}</span>
                         {model.badge && (
-                          <span className="rounded-md bg-claude-surface2-light px-1.5 py-0.5 text-xs font-medium text-claude-muted-light dark:bg-claude-surface2-dark dark:text-claude-muted-dark">
+                          <span className="shrink-0 rounded-md bg-claude-surface2-light px-1.5 py-0.5 text-xs font-medium text-claude-muted-light dark:bg-claude-surface2-dark dark:text-claude-muted-dark">
                             {model.badge}
                           </span>
                         )}
                         {!isAllowed && (
                           <span
                             data-testid={`model-locked-${model.id}`}
-                            className="flex items-center gap-1 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 px-1.5 py-0.5 text-xs font-medium"
+                            className="shrink-0 flex items-center gap-1 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 px-1.5 py-0.5 text-xs font-medium"
                           >
-                            <Lock className="w-2.5 h-2.5" />
+                            <Lock className="w-2.5 h-2.5 shrink-0" />
                             <span>{requiredTier.toUpperCase()}</span>
                           </span>
                         )}
