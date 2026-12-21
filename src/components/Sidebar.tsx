@@ -239,8 +239,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
-      if (opener?.isConnected && !drawer?.contains(opener)) {
-        opener.focus({ preventScroll: true });
+      // When the opener was unmounted (e.g. trigger button remounted during close),
+      // fall back to finding it by aria-label so focus is still restored.
+      const target = opener?.isConnected ? opener : document.querySelector<HTMLElement>('button[aria-label="Open sidebar navigation"]');
+      if (target && !drawer?.contains(target)) {
+        target.focus({ preventScroll: true });
       }
     };
   }, [isOpen, isMobileDrawer, handleClose]);

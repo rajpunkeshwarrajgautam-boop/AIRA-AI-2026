@@ -274,9 +274,16 @@ async function main() {
       await backdrop.waitFor({ state: 'visible' });
       const { width } = await page.viewportSize();
       await backdrop.click({ position: { x: Math.max(10, width - 320), y: 50 } });
+
+    // Wait for the drawer to detach (close animation completed) before checking focus.
+    // React unmounts/remounts the trigger button during sidebarOpen=false, so rAF-based
+    // focus restoration may not complete until after the drawer is gone from the DOM.
+    const drawer = page.locator('[data-testid="sidebar-drawer"]');
+    await drawer.waitFor({ state: 'detached', timeout: 5000 });
+
     // Retry focus restoration after backdrop dismiss (CI runners can be slow).
     let focusRestored = false;
-    for (let attempt = 0; attempt < 5 && !focusRestored; attempt++) {
+    for (let attempt = 0; attempt < 10 && !focusRestored; attempt++) {
       await page.waitForTimeout(200);
       try {
         focusRestored = await page.evaluate(() =>
