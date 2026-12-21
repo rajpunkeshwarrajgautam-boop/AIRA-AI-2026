@@ -266,27 +266,20 @@ async function main() {
     }
     if (!closeBtnFocusRestored) throw new Error('Close button dismiss did not restore focus to trigger button');
     await openSidebar.click();
-    // Click on a visible element in the main content area to dismiss the backdrop.
-    // Using page.mouse.click() with absolute coordinates fails when x exceeds viewport width (e.g., 380px at 320px viewport).
-    const clickTarget = await page.evaluate(() => {
-      return document.querySelector<HTMLElement>('[data-testid="aira-v3-header-context"]')
-        || document.querySelector<HTMLElement>('.aira-composer');
-    });
-    if (clickTarget) {
-      // Dispatch events directly in the browser context to ensure proper DOM event propagation.
-      await page.evaluate(() => {
-        const el = document.querySelector('[data-testid="aira-v3-header-context"]')
-          || document.querySelector('.aira-composer');
-        if (el) {
-          el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
-          el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-        }
-      });
-    } else {
-      // Fallback: click within viewport bounds (avoid out-of-viewport coordinates).
-      const vw = await page.evaluate(() => window.innerWidth);
-      await page.mouse.click(Math.max(10, Math.min(vw - 10, 160)), 180);
-    }
+      // Dismiss sidebar by clicking on the backdrop element directly.
+      // The backdrop is a fixed overlay with pointerEvents:auto when open;
+      // we must wait for it to be visible before interacting, then click its center.
+      const backdrop = page.locator('[data-testid="sidebar-backdrop"]');
+      await backdrop.waitFor({ state: 'visible' });
+      const backdropBox = await backdrop.boundingBox();
+      if (backdropBox) {
+        // Click the center of the backdrop area, not inside the drawer.
+        const clickX = Math.min(backdropBox.x + backdropBox.width / 2, await page.evaluate(() => window.innerWidth) - 1);
+        await page.mouse.click(clickX, backdropBox.y + backdropBox.height / 2);
+      } else {
+        // Fallback: press Escape key to dismiss (works for any modal/drawer).
+        await page.keyboard.press('Escape');
+      }
     // Retry focus restoration after backdrop dismiss (CI runners can be slow).
     let focusRestored = false;
     for (let attempt = 0; attempt < 5 && !focusRestored; attempt++) {

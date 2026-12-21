@@ -377,6 +377,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           style={{ pointerEvents: isOpen ? 'auto' : 'none' }}
           onClick={handleClose}
           className="fixed inset-0 bg-stone-900/40 dark:bg-black/60 backdrop-blur-sm z-[60] xl:hidden"
+          data-testid="sidebar-backdrop"
           aria-hidden="true"
         />
       )}
