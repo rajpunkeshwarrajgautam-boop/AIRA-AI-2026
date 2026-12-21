@@ -209,18 +209,29 @@ function App() {
   // The mobile opener unmounts while the drawer is open. Preserve its identity,
   // then locate the newly mounted opener after React commits the closed state.
   const sidebarOpeningControlRef = useRef<HTMLButtonElement | null>(null);
-  const shouldRestoreSidebarFocusRef = useRef(false);
+  // Capture what had focus when the drawer opened — used to restore focus after
+  // any close path (Escape key, close button, backdrop click). We store this at
+  // open time so it survives React's commit cycle; restoring in a rAF callback
+  // ensures the trigger button is already mounted in the DOM.
+  const sidebarOpenAnchorRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    if (sidebarOpen || !shouldRestoreSidebarFocusRef.current) return;
+    if (sidebarOpen) return;
+
+    let target: HTMLElement | null = sidebarOpeningControlRef.current;
+
+    // Fallback to the element that had focus when drawer opened.
+    if (!target?.isConnected && sidebarOpenAnchorRef.current !== null) {
+      target = sidebarOpenAnchorRef.current;
+    }
+    // Last resort: query DOM for a freshly mounted trigger button.
+    if (!target?.isConnected) {
+      target = document.querySelector<HTMLButtonElement>('button[aria-label="Open sidebar navigation"]');
+    }
+
     const frame = window.requestAnimationFrame(() => {
-      const previous = sidebarOpeningControlRef.current;
-      const current = previous?.isConnected
-        ? previous
-        : document.querySelector<HTMLButtonElement>('button[aria-label="Open sidebar navigation"]');
-      if (window.matchMedia('(max-width: 1279px)').matches) {
-        current?.focus({ preventScroll: true });
+      if (window.matchMedia('(max-width: 1279px)').matches && target?.isConnected) {
+        target.focus({ preventScroll: true });
       }
-      shouldRestoreSidebarFocusRef.current = false;
       sidebarOpeningControlRef.current = null;
     });
     return () => window.cancelAnimationFrame(frame);
@@ -887,6 +898,10 @@ useEffect(() => {
       }
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 's') {
         e.preventDefault();
+        if (!sidebarOpen) {
+          // Capture what had focus before opening the mobile drawer.
+          sidebarOpenAnchorRef.current = document.activeElement as HTMLElement | null;
+        }
         setSidebarOpen((prev: boolean) => !prev);
         return;
       }
@@ -1884,7 +1899,8 @@ useEffect(() => {
                 <button
                   onClick={(event) => {
                     sidebarOpeningControlRef.current = event.currentTarget;
-                    shouldRestoreSidebarFocusRef.current = window.matchMedia('(max-width: 1279px)').matches;
+                    // Capture what had focus when the drawer opened — restore after any close path.
+                    sidebarOpenAnchorRef.current = document.activeElement as HTMLElement | null;
                     setSidebarOpen(true);
                   }}
                   className="min-h-10 min-w-10 flex items-center justify-center p-2 -ml-1 rounded-lg text-claude-muted-light dark:text-claude-muted-dark hover:bg-claude-surface2-light dark:hover:bg-claude-surface2-dark transition-colors touch-manipulation"
