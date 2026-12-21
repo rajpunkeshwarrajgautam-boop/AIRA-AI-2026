@@ -523,10 +523,11 @@ html.force-reduced-motion .aira-v3-starter { animation: none !important; transit
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
-/* Prevent intro gate from intercepting pointer events when mobile sidebar drawer is open. */
+/* Prevent intro gate and chat scroll region from intercepting pointer events when mobile sidebar drawer is open. */
 body.aira-sidebar-drawer-open .aira-v3-intro,
 body.aira-sidebar-drawer-open .aira-v3-intro-style-picker,
-body.aira-sidebar-drawer-open .aira-v3-intro-style-trigger {
+body.aira-sidebar-drawer-open .aira-v3-intro-style-trigger,
+body.aira-sidebar-drawer-open .aira-v3-chat-scroll {
   pointer-events: none !important;
 }
 .aira-v3-intro-style-picker .aira-v3-intro-tones {
