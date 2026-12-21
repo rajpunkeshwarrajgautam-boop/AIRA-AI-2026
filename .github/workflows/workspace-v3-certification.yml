@@ -60,7 +60,9 @@ jobs:
       - name: Frontend production build
         run: npm run build
       - name: Serve built output on a local port
-        run: npx serve dist -p 4173 -s &
+        run: |
+          npx serve dist -p 4173 -s &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:4173/ > /dev/null && break; sleep 1; done
       - name: Install Chromium for visual checks
         run: npx playwright install --with-deps chromium
       - name: Exercise 320px-to-2560px UI and touch targets

@@ -23,6 +23,8 @@ jobs:
     name: Fast CI
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      NEON_AUTH_BASE_URL: http://127.0.0.1:9999/neondb/auth
     services:
       postgres:
         image: postgres:18
