@@ -281,7 +281,19 @@ async function main() {
         // Page may still be transitioning; continue retrying.
       }
     }
-    if (!focusRestored) throw new Error('Sidebar backdrop dismiss did not restore focus to trigger button');
+    if (!focusRestored) {
+      const diag = await page.evaluate(() => {
+        const el = document.activeElement;
+        return {
+          tag: el?.tagName,
+          id: el?.id,
+          ariaLabel: el?.getAttribute('aria-label'),
+          textContent: (el?.textContent || '').slice(0, 80),
+          className: el?.className,
+        };
+      });
+      throw new Error(`Sidebar backdrop dismiss did not restore focus to trigger button. Active element: ${JSON.stringify(diag)}`);
+    }
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByRole('button', { name: 'Use dark theme' }).click();
