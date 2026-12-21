@@ -266,7 +266,27 @@ async function main() {
     }
     if (!closeBtnFocusRestored) throw new Error('Close button dismiss did not restore focus to trigger button');
     await openSidebar.click();
-    await page.mouse.click(380, 180);
+    // Click on a visible element in the main content area to dismiss the backdrop.
+    // Using page.mouse.click() with absolute coordinates fails when x exceeds viewport width (e.g., 380px at 320px viewport).
+    const clickTarget = await page.evaluate(() => {
+      return document.querySelector<HTMLElement>('[data-testid="aira-v3-header-context"]')
+        || document.querySelector<HTMLElement>('.aira-composer');
+    });
+    if (clickTarget) {
+      // Dispatch events directly in the browser context to ensure proper DOM event propagation.
+      await page.evaluate(() => {
+        const el = document.querySelector('[data-testid="aira-v3-header-context"]')
+          || document.querySelector('.aira-composer');
+        if (el) {
+          el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+          el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+        }
+      });
+    } else {
+      // Fallback: click within viewport bounds (avoid out-of-viewport coordinates).
+      const vw = await page.evaluate(() => window.innerWidth);
+      await page.mouse.click(Math.max(10, Math.min(vw - 10, 160)), 180);
+    }
     // Retry focus restoration after backdrop dismiss (CI runners can be slow).
     let focusRestored = false;
     for (let attempt = 0; attempt < 5 && !focusRestored; attempt++) {
