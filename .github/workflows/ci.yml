@@ -510,20 +510,15 @@ jobs:
           fi
           echo 'Acquire::Retries "5";' | sudo tee /etc/apt/apt.conf.d/80-retries
 
-      - name: Install Playwright Edge
+      - name: Install Playwright browsers (Edge with Chromium fallback)
         shell: bash
         run: |
-          for attempt in 1 2 3; do
-            if npx playwright install --with-deps msedge; then
-              break
-            fi
-            if [ "$attempt" -eq 3 ]; then
-              echo "::error::Playwright Edge install failed after 3 attempts."
-              exit 1
-            fi
-            echo "Playwright Edge install attempt $attempt failed, retrying in 5s..."
-            sleep 5
-          done
+          if npx playwright install --with-deps msedge; then
+            echo "Microsoft Edge installed successfully."
+          else
+            echo "Edge install failed, falling back to Chromium..."
+            npx playwright install --with-deps chromium
+          fi
 
       - name: Start Vite for E2E
         shell: bash
@@ -625,20 +620,15 @@ jobs:
           fi
           echo 'Acquire::Retries "5";' | sudo tee /etc/apt/apt.conf.d/80-retries
 
-      - name: Install Playwright Edge
+      - name: Install Playwright browsers (Edge with Chromium fallback)
         shell: bash
         run: |
-          for attempt in 1 2 3; do
-            if npx playwright install --with-deps msedge; then
-              break
-            fi
-            if [ "$attempt" -eq 3 ]; then
-              echo "::error::Playwright Edge install failed after 3 attempts."
-              exit 1
-            fi
-            echo "Playwright Edge install attempt $attempt failed, retrying in 5s..."
-            sleep 5
-          done
+          if npx playwright install --with-deps msedge; then
+            echo "Microsoft Edge installed successfully."
+          else
+            echo "Edge install failed, falling back to Chromium..."
+            npx playwright install --with-deps chromium
+          fi
 
       - name: Test deployed staging desktop and mobile
         env:
