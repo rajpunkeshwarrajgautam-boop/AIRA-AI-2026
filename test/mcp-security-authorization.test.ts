@@ -322,11 +322,27 @@ test('SEC-03: MCP Network Access and SSRF Protection', async (t) => {
   });
 
   await t.test('Accepts valid public HTTPS MCP endpoint', async () => {
-    // Valid public URL with public DNS record
-    const result = await validateMcpUrl('https://api.github.com/mcp');
-    assert.ok(result.safeUrl);
-    assert.strictEqual(result.safeUrl.hostname, 'api.github.com');
-    assert.ok(result.resolvedIps.length > 0);
+    // Mock DNS so CI (where api.github.com resolves to 127.0.0.2) gets a public IP
+    const dns = await import('node:dns');
+    const realLookup = dns.lookup.bind(dns);
+    let mockHostname = '';
+    (dns as any).lookup = function(hostname: string, _opts: any, cb: (err: unknown, result: unknown) => void) {
+      mockHostname = hostname;
+      if (hostname === 'api.github.com') {
+        // Return a public IP so SSRF validation passes in CI where real DNS returns 127.0.0.2
+        return cb(null, { address: '20.205.243.166', family: 4 });
+      }
+      return realLookup(hostname, _opts, cb);
+    };
+    try {
+      const result = await validateMcpUrl('https://api.github.com/mcp');
+      assert.ok(result.safeUrl);
+      assert.strictEqual(result.safeUrl.hostname, 'api.github.com');
+      assert.ok(result.resolvedIps.length > 0);
+      assert.ok(result.resolvedIps.includes('20.205.243.166'));
+    } finally {
+      (dns as any).lookup = realLookup;
+    }
   });
 });
 
