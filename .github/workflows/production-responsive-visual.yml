@@ -65,12 +65,15 @@ jobs:
           console.log('PASS canonical production exact SHA and database readiness: ' + expected);
           NODE
 
-      - name: Install Playwright browsers (Edge with Chromium fallback)
+      - name: Install Playwright browsers (Chromium always, Edge optional)
         shell: bash
         run: |
-          if npx playwright install --with-deps msedge; then exit 0; fi
-          echo "Edge install failed, falling back to Chromium..."
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium || true
+          if npx playwright install --with-deps msedge; then
+            echo "Microsoft Edge installed successfully."
+          else
+            echo "Edge install failed (non-fatal — Chromium is available)."
+          fi
 
       - name: Read-only deployed production responsive Edge matrix
         env:

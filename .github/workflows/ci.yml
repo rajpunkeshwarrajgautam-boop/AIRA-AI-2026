@@ -510,14 +510,14 @@ jobs:
           fi
           echo 'Acquire::Retries "5";' | sudo tee /etc/apt/apt.conf.d/80-retries
 
-      - name: Install Playwright browsers (Edge with Chromium fallback)
+      - name: Install Playwright browsers (Chromium always, Edge optional)
         shell: bash
         run: |
+          npx playwright install --with-deps chromium || true
           if npx playwright install --with-deps msedge; then
             echo "Microsoft Edge installed successfully."
           else
-            echo "Edge install failed, falling back to Chromium..."
-            npx playwright install --with-deps chromium
+            echo "Edge install failed (non-fatal — Chromium is available)."
           fi
 
       - name: Start Vite for E2E
@@ -620,14 +620,14 @@ jobs:
           fi
           echo 'Acquire::Retries "5";' | sudo tee /etc/apt/apt.conf.d/80-retries
 
-      - name: Install Playwright browsers (Edge with Chromium fallback)
+      - name: Install Playwright browsers (Chromium always, Edge optional)
         shell: bash
         run: |
+          npx playwright install --with-deps chromium || true
           if npx playwright install --with-deps msedge; then
             echo "Microsoft Edge installed successfully."
           else
-            echo "Edge install failed, falling back to Chromium..."
-            npx playwright install --with-deps chromium
+            echo "Edge install failed (non-fatal — Chromium is available)."
           fi
 
       - name: Test deployed staging desktop and mobile

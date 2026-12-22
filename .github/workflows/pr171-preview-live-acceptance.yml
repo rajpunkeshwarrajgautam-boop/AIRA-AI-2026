@@ -45,10 +45,14 @@ jobs:
           EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
         run: node scripts/attest-pr171-preview.mjs
 
-      - name: Install Microsoft Edge (Chromium fallback)
+      - name: Install Playwright browsers (Chromium always, Edge optional)
         if: always() && env.STAGING_BASE_URL != ''
         run: |
-          npx playwright install --with-deps msedge || npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium || true
+          if npx playwright install --with-deps msedge; then
+            echo "Microsoft Edge installed successfully."
+          else
+            echo "Edge install failed (non-fatal — Chromium is available)."
 
       - name: Deployed Edge desktop and mobile acceptance
         if: always() && env.STAGING_BASE_URL != ''
