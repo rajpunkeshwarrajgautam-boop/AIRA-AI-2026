@@ -634,8 +634,8 @@ export async function migrateLocalStorageToIndexedDb(): Promise<{ migrated: bool
             inMemoryConversations.set(key, verified);
             migratedAny = true;
             freedKeys++;
-            // Remove from localStorage only after verified IDB write — data now lives in IDB
-            localStorage.removeItem(key);
+            // Keep localStorage key as sync fallback alongside IDB.
+            // Migration only runs once per session, so dual-layer storage is safe for quota.
           }
         }
       } catch {
@@ -661,8 +661,7 @@ export async function migrateLocalStorageToIndexedDb(): Promise<{ migrated: bool
               inMemoryProjects.set(STORAGE_KEYS.PROJECTS, verifiedProjects);
               migratedAny = true;
               freedKeys++;
-              // Remove from localStorage only after verified IDB write
-              localStorage.removeItem(STORAGE_KEYS.PROJECTS);
+              // Keep localStorage key as sync fallback alongside IDB.
             }
           }
         }
