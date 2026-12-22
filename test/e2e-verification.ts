@@ -1,8 +1,10 @@
 import { chromium } from 'playwright';
 
+const channel: 'msedge' | undefined = (process.env.PLAYWRIGHT_CHANNEL as 'msedge' | undefined) || (process.platform === 'win32' ? 'msedge' : undefined);
+
 async function runE2E() {
   process.stdout.write('Starting Playwright E2E UI Verification...\n');
-  const browser = await chromium.launch({ headless: true, channel: 'msedge' });
+  const browser = await chromium.launch({ headless: true, channel });
   const context = await browser.newContext();
   const page = await context.newPage();
 

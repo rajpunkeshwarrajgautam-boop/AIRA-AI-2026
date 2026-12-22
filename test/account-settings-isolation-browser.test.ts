@@ -397,11 +397,8 @@ test('Browser E2E: Account A -> B -> A Isolation, Provenance Migration, Active S
 
   let browser: Browser | undefined;
   try {
-    try {
-      browser = await chromium.launch({ headless: true, channel: 'msedge' });
-    } catch {
-      browser = await chromium.launch({ headless: true });
-    }
+    const channel: 'msedge' | undefined = (process.env.PLAYWRIGHT_CHANNEL as 'msedge' | undefined) || (process.platform === 'win32' ? 'msedge' : undefined);
+    browser = await chromium.launch({ headless: true, channel });
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
     const page = await context.newPage();
     page.on('console', (msg) => {

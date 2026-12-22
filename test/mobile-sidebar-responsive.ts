@@ -9,8 +9,10 @@ const VIEWPORTS = [
 
 const BASE_URL = process.env.AIRA_SIDEBAR_TEST_URL || 'http://127.0.0.1:5173/';
 
+const channel: 'msedge' | undefined = (process.env.PLAYWRIGHT_CHANNEL as 'msedge' | undefined) || (process.platform === 'win32' ? 'msedge' : undefined);
+
 async function main() {
-  const browser = await chromium.launch({ headless: true, channel: 'msedge' });
+  const browser = await chromium.launch({ headless: true, channel });
   const context = await browser.newContext({
     viewport: { width: 320, height: 568 },
     isMobile: true,

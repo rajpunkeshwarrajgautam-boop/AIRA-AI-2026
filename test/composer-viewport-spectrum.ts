@@ -29,7 +29,7 @@ const viewports = [
   [1600, 900], [1920, 1080], [2560, 1440],
 ] as const;
 
-const channel = process.env.PLAYWRIGHT_CHANNEL || 'msedge';
+const channel: 'msedge' | undefined = (process.env.PLAYWRIGHT_CHANNEL as 'msedge' | undefined) || (process.platform === 'win32' ? 'msedge' : undefined);
 let browser;
 try {
   browser = await chromium.launch({ headless: true, channel });
