@@ -848,7 +848,17 @@ test('10. Edge browser process restart & rehydration verification using Playwrig
   } finally {
     if (context1) await context1.close().catch(() => {});
     if (context2) await context2.close().catch(() => {});
-    await new Promise<void>(resolve => server.close(() => resolve())).catch(() => {});
+    // Guard against server.close() hanging when browser contexts hold lingering connections
+    const closeController = new AbortController();
+    const { signal } = closeController;
+    const closePromise = new Promise<void>(resolve => {
+      const timer = setTimeout(() => resolve(), 3000);
+      signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+      server.close(() => { clearTimeout(timer); resolve(); });
+    }).catch(() => {});
+    await closePromise;
+    // Force-abort the timeout if server closed early (no-op after 3s, harmless)
+    setTimeout(() => closeController.abort(), 4000);
     fs.rmSync(tempProfileDir, { recursive: true, force: true });
   }
 });

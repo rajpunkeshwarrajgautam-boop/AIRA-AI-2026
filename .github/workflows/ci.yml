@@ -22,7 +22,7 @@ jobs:
   fast:
     name: Fast CI
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       NEON_AUTH_BASE_URL: http://127.0.0.1:9999/neondb/auth
     services:
@@ -65,86 +65,112 @@ jobs:
           npm run test:secrets
 
       - name: OAuth evidence integrity and observed logout regression
+        timeout-minutes: 3
         run: npx tsx --test test/staging-oauth-certification-engine.test.ts
 
       - name: Lint
+        timeout-minutes: 2
         run: npm run lint
 
       - name: Typecheck
         run: npm run typecheck
 
       - name: Build
+        timeout-minutes: 5
         run: npm run build
 
       - name: Run database migrations
+        timeout-minutes: 10
         run: npm run db:migrate
 
       - name: Standalone workflow artifacts JSONB reconciliation regression
+        timeout-minutes: 5
         run: npx tsx --test test/migration-032-artifacts-reconciliation.test.ts
 
       - name: Commercial quota ledger and monthly reasoning enforcement (real PostgreSQL)
+        timeout-minutes: 5
         run: npx tsx --test test/commercial-credit-ledger.test.ts
 
       - name: Commercial billing, webhook lifecycle, and security matrix (F1-F4)
+        timeout-minutes: 7
         run: npx tsx --test test/billing-remediation-security-matrix.test.ts
 
       - name: Invoice payment evidence and cancellation lifecycle regression (14 cases)
+        timeout-minutes: 10
         run: npx tsx --test test/invoice-payment-evidence-regression.test.ts
 
       - name: Checkout concurrency, invoice query propagation, and DB integrity suite
+        timeout-minutes: 7
         run: npx tsx --test test/checkout-concurrency-idempotency.test.ts
 
       - name: Cashfree & Razorpay recurring lifecycle and GST invoicing suite
+        timeout-minutes: 7
         run: npx tsx --test test/cashfree-razorpay-recurring-lifecycle.test.ts
 
       - name: Invoice concurrency, tax matrix, and failure handling integrity suite
+        timeout-minutes: 7
         run: npx tsx --test test/invoice-concurrency-integrity.test.ts
 
       - name: Commercial payment webhooks lifecycle suite (real PostgreSQL 18)
+        timeout-minutes: 5
         run: npx tsx --test test/commercial-payment-webhooks.test.ts
 
       - name: Cashfree v2025-01-01 webhook compatibility and replay window suite
+        timeout-minutes: 3
         run: npx tsx --test test/cashfree-v2025-webhook-compatibility.test.ts
 
       - name: Immediate first-payment activation & dual-gateway lifecycle suite (20 scenarios, real PostgreSQL 18)
+        timeout-minutes: 10
         run: npx tsx --test test/immediate-first-payment-activation.test.ts
 
       - name: Cashfree recurring plan dynamic provisioning and safety verification
+        timeout-minutes: 7
         run: npx tsx --test test/cashfree-recurring-plan-provisioning.test.ts test/cashfree-checkout-contact-details.test.ts
 
       - name: Production readiness closure, INR-only USD gating & outbox CAS fencing
+        timeout-minutes: 5
         run: npx tsx --test test/production-readiness-closure.test.ts
 
       - name: GST invoicing compliance, FY serial allocation, snapshots & Credit Notes (PG18)
+        timeout-minutes: 7
         run: npx tsx --test test/commercial-gst-tax.test.ts test/gst-invoicing-compliance-pg18.test.ts test/financial-lifecycle-phase3-repro.test.ts
 
       - name: Subscription readiness & superseded safety / hardening regressions (PG18)
+        timeout-minutes: 5
         run: npx tsx --test test/billing-subscription-readiness.test.ts test/billing-superseded-and-hardening-regression.test.ts
 
       - name: Paid subscription cancellation, period-end retention & credit expiry suite (17 scenarios, PG18)
+        timeout-minutes: 6
         run: npx tsx --test test/subscription-cancellation-lifecycle.test.ts
 
       - name: Staging target validation and fail-closed isolation (F5)
+        timeout-minutes: 3
         run: npx tsx --test test/staging-target-validation-security.test.ts
 
       - name: OAuth privacy, non-reversible identifiers and evidence hygiene (F6)
+        timeout-minutes: 3
         run: npx tsx --test test/oauth-evidence-privacy.test.ts
 
       - name: Saved-agent quota concurrency and atomic plan limits (F7)
+        timeout-minutes: 4
         run: npx tsx --test test/agent-quota-concurrency.test.ts
 
       - name: Real HTTP multi-tenant isolation and upstream cancellation (F8)
+        timeout-minutes: 7
         run: npx tsx --test test/multi-tenant-http-isolation.test.ts test/provider-cancellation-http.test.ts
 
       - name: Verify deploy database contract (lexical fallback)
+        timeout-minutes: 2
         env:
           AIRA_SEMANTIC_SEARCH: 'false'
         run: npm run db:verify:deploy
 
       - name: Database isolation and environment crossover certification
+        timeout-minutes: 5
         run: npm run test:db-isolation
 
       - name: Workspace, approval, durable-worker, and activation security regressions
+        timeout-minutes: 10
         run: >-
           npx tsx --test
           test/approval-lifecycle-stage-1-2a.test.ts
@@ -157,6 +183,7 @@ jobs:
           test/m2a-production-activation-security.test.ts
 
       - name: Autonomous intelligence platform and adversarial security certification
+        timeout-minutes: 15
         run: >-
           npx tsx --test
           test/autonomous-adversarial-scenarios.test.ts
@@ -176,156 +203,205 @@ jobs:
           test/autonomous-api-worker-integration.test.ts
 
       - name: MCP tenant, operator, SSRF, and entitlement remediation security regression
+        timeout-minutes: 5
         run: >-
           npx tsx --test
           test/mcp-security-authorization.test.ts
           test/audit-remediation-suite.test.ts
 
       - name: Runtime database connectivity readiness and timeout regression
+        timeout-minutes: 3
         run: npx tsx --test test/runtime-database-readiness.test.ts
 
       - name: Client memory account isolation and storage migration fidelity
+        timeout-minutes: 5
         run: >-
           npx tsx --test
           test/agent-memory-account-isolation.test.ts
           test/browser-storage-migration-fidelity.test.ts
 
       - name: Projects storage synchronous fidelity and thenable deadlock regression
+        timeout-minutes: 7
         run: npm run test:projects-storage-regression
 
       - name: Impeccable accessibility semantics regression
+        timeout-minutes: 2
         run: npx tsx --test test/impeccable-accessibility-contract.test.ts
 
       - name: Staging database guard excludes default branch and privileged roles
+        timeout-minutes: 2
         run: npx tsx --test test/staging-db-guard.test.ts
 
       - name: Staging live acceptance fail-closed configuration regression
+        timeout-minutes: 3
         run: npx tsx --test test/staging-live-acceptance-config.test.ts
       - name: Post-merge runtime and type safety regression
+        timeout-minutes: 5
         run: npm run test:pr118:regression
 
 
       - name: Release wizard and cutover safety gates certification
+        timeout-minutes: 4
         run: npm run test:cutover-safety
 
       - name: Guarded migration CLI argument & environment validator certification
+        timeout-minutes: 4
         run: npm run test:guarded-migration-cli
 
       - name: Portable recovery escrow crypto certification
+        timeout-minutes: 3
         run: npm run test:portable-escrow
 
       - name: Fail-safe backup restoration and error propagation certification
+        timeout-minutes: 4
         run: npm run test:failsafe-restore
 
       - name: Staging maintenance barrier certification
+        timeout-minutes: 3
         run: npm run test:maintenance-barrier
 
       - name: Runtime verification
+        timeout-minutes: 5
         run: npm test
 
       - name: Model provider routing certification
+        timeout-minutes: 2
         run: npm run test:model-routing
 
       - name: Truthful capabilities, account isolation & reasoning certification
+        timeout-minutes: 7
         run: npx tsx --test test/truthful-capabilities-model-architecture.test.ts test/oauth-phase2-certify-sha-guard.test.ts test/gemini-fallback-empty-stream-regression.test.ts
 
       - name: Math typesetting and sanitization regression
+        timeout-minutes: 2
         run: npm run test:math-rendering
 
       - name: Managed account JWT signature and principal boundary regression
+        timeout-minutes: 3
         run: npm run test:neon-auth-identity
 
       - name: Managed account token refresh concurrency and race regression
+        timeout-minutes: 4
         run: npm run test:auth-token-race
 
       - name: Authenticated fail-closed request policy regression
+        timeout-minutes: 3
         run: npm run test:auth-fail-closed
 
       - name: Identity transition lifecycle and session revocation regression
+        timeout-minutes: 4
         run: npm run test:auth-lifecycle
 
       - name: First-party BFF session security gateway certification
+        timeout-minutes: 3
         run: npm run test:auth-bff
 
       - name: Extracted entrypoint contract regression
+        timeout-minutes: 5
         run: npx tsx --test test/unslop-entrypoint-contracts.test.tsx
 
       - name: CSRF origin and token restoration regression
+        timeout-minutes: 2
         run: npx tsx --test test/hotfix-csrf-origin-remediation.test.ts
 
       - name: CORS untrusted origin 4xx rejection and policy regression
+        timeout-minutes: 2
         run: npm run test:cors
 
       - name: Preview principal spoofing guard
+        timeout-minutes: 2
         run: npm run test:preview-identity
 
       - name: Release authorization policy unit tests (deterministic boundaries)
+        timeout-minutes: 2
         run: npm run test:release-auth:unit
 
       - name: Dedicated GitHub App publisher policy tests (no App credentials)
+        timeout-minutes: 3
         run: npm run test:release-auth:app
 
       - name: Autonomous release safety, evidence and fail-closed regression
+        timeout-minutes: 4
         run: node --test test/autonomous-release.test.mjs
 
       - name: Router and policy verification
+        timeout-minutes: 2
         run: npm run test:router
 
       - name: Release-readiness NVIDIA fallback, repo intent, and alias leak certification
+        timeout-minutes: 3
         run: npm run test:release-readiness
 
       - name: Workflow engine verification
+        timeout-minutes: 5
         run: npm run test:workflow
 
       - name: Automation Policy B truthful scheduling certification
+        timeout-minutes: 2
         run: npm run test:automation-policy-b
 
       - name: Browser execution suite
+        timeout-minutes: 10
         run: npm run test:browser
 
       - name: Search provider failover certification (mocked)
+        timeout-minutes: 2
         run: npm run test:search
 
       - name: Research evidence grounding regression
+        timeout-minutes: 4
         run: npm run test:research-evidence
 
       - name: Conversation search certification
+        timeout-minutes: 3
         run: npm run test:conversation-search
 
       - name: Search timeout and cancellation regression
+        timeout-minutes: 3
         run: npm run test:conversation-search-client
 
       - name: Long-prompt persistence regression
+        timeout-minutes: 5
         run: npm run test:long-prompt-persistence
 
       - name: Memory context regression certification
+        timeout-minutes: 4
         run: npm run test:memory-context
 
       - name: Embedding provider regression certification
+        timeout-minutes: 3
         run: npm run test:embedding-provider
 
       - name: Capability reality audit suite
+        timeout-minutes: 7
         run: npm run test:reality
 
       - name: Vision billing integrity and fail-closed provider certification
+        timeout-minutes: 5
         run: npm run test:vision-billing
 
       - name: Knowledge and memory principal isolation certification
+        timeout-minutes: 4
         run: npm run test:knowledge-isolation
 
       - name: Production SEO and capability claims audit
+        timeout-minutes: 3
         run: npm run test:seo
 
       - name: Behavioral intelligence regression suite
+        timeout-minutes: 10
         run: npm run test:behavioral
 
       - name: Behavioral intelligence security suite
+        timeout-minutes: 10
         run: npm run test:behavioral:security
 
       - name: Behavioral intelligence precedence regression
+        timeout-minutes: 7
         run: npm run test:behavioral:precedence
 
       - name: Behavioral intelligence 120-scenario benchmark
+        timeout-minutes: 15
         run: npm run test:behavioral:benchmark
 
 
