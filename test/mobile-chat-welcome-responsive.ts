@@ -6,8 +6,11 @@ const sizes = [[320, 568], [360, 640], [375, 812], [390, 844], [414, 896], [430,
 const presets = ['default', 'warm-parchment', 'liquid-glass', 'linear-precision',
   'industrial-brutalist', 'nordic-moss', 'nordic-earth', 'solar-gold', 'tokyo-neon', 'vanguard-monolith'];
 
+// Prefer Edge for rendering fidelity; fall back to Chromium when Edge isn't available (CI).
+const BROWSER_CHANNEL = process.env.PLAYWRIGHT_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined);
+
 async function main() {
-  const browser = await chromium.launch({ headless: true, channel: 'msedge' });
+  const browser = await chromium.launch({ headless: true, channel: BROWSER_CHANNEL });
   try {
     for (const [width, height] of sizes) {
       const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' });
