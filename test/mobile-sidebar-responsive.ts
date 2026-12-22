@@ -42,20 +42,24 @@ async function main() {
     for (const [width, height] of VIEWPORTS) {
       const label = width + 'x' + height;
       await page.setViewportSize({ width, height });
-      // Close any lingering drawer from the previous iteration before navigating.
-      // A detached-but-visible sidebar intercepts pointer events on the next goto().
+      // Force-unmount any lingering sidebar-drawer from the previous iteration.
+      // React hydration re-opens it after navigation; CSS override prevents pointer-event interception.
       try {
-        await page.keyboard.press('Escape');
+        await page.addInitScript(() => {
+          const style = document.createElement('style');
+          style.setAttribute('data-sidebar-cleanup', 'true');
+          style.textContent = '[data-testid="sidebar-drawer"]{display:none!important}';
+          document.head.appendChild(style);
+        });
       } catch { /* ignore */ }
       await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 25_000 });
       await page.locator('main textarea').waitFor({ state: 'visible', timeout: 15_000 });
-      // Ensure sidebar drawer is fully closed before testing — hydration can re-open it.
+      // Remove the CSS override so the drawer can render normally for this iteration.
       try {
-        const drawer = page.getByTestId('sidebar-drawer');
-        if (await drawer.isVisible({ timeout: 500 }).catch(() => false)) {
-          await page.keyboard.press('Escape');
-          await drawer.waitFor({ state: 'hidden', timeout: 3000 });
-        }
+        await page.evaluate(() => {
+          const s = document.querySelector('[data-sidebar-cleanup="true"]');
+          if (s) s.remove();
+        });
       } catch { /* ignore */ }
       if (width < 1280) {
         await page.getByRole('button', { name: 'Open sidebar navigation' }).click();
