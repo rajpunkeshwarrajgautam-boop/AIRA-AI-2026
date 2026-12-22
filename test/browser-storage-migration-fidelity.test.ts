@@ -58,16 +58,14 @@ class MockIDBRequest {
 
   triggerSuccess(result?: any) {
     if (result !== undefined) this.result = result;
-    if (this.onsuccess) {
-      this.onsuccess({ target: this });
-    }
+    // Macrotask deferral matches real IndexedDB — production code attaches callbacks
+    // AFTER calling store.get()/transaction(), so events must fire after those assignments.
+    setTimeout(() => { if (this.onsuccess) this.onsuccess({ target: this }); }, 0);
   }
 
   triggerError(error?: any) {
     this.error = error || new Error('IDBRequest error');
-    if (this.onerror) {
-      this.onerror({ target: this });
-    }
+    setTimeout(() => { if (this.onerror) this.onerror({ target: this }); }, 0);
   }
 }
 
@@ -76,38 +74,43 @@ class MockIDBObjectStore {
 
   get(key: string): MockIDBRequest {
     const req = new MockIDBRequest();
-    queueMicrotask(() => {
+    setTimeout(() => {
       if (this.parentTx.shouldFailGet) {
         req.triggerError(new Error('IDB read error'));
+        this.parentTx.fireError();
       } else {
         const val = this.storageMap.get(key);
         req.triggerSuccess(val !== undefined ? structuredClone(val) : null);
+        this.parentTx.fireComplete();
       }
-    });
+    }, 0);
     return req;
   }
 
   put(value: any, key: string): MockIDBRequest {
     const req = new MockIDBRequest();
-    queueMicrotask(() => {
+    setTimeout(() => {
       if (this.parentTx.shouldAbortPut) {
         this.parentTx.abort();
       } else if (this.parentTx.shouldFailPut) {
         req.triggerError(new Error('IDB write error'));
+        this.parentTx.fireError();
       } else {
         this.storageMap.set(key, structuredClone(value));
         req.triggerSuccess(true);
+        this.parentTx.fireComplete();
       }
-    });
+    }, 0);
     return req;
   }
 
   delete(key: string): MockIDBRequest {
     const req = new MockIDBRequest();
-    queueMicrotask(() => {
+    setTimeout(() => {
       this.storageMap.delete(key);
       req.triggerSuccess(true);
-    });
+      this.parentTx.fireComplete();
+    }, 0);
     return req;
   }
 }
@@ -128,9 +131,24 @@ class MockIDBTransaction {
   }
 
   abort(): void {
-    if (this.onabort) {
-      this.onabort();
-    }
+    setTimeout(() => {
+      if (this.onabort) this.onabort();
+    }, 0);
+  }
+
+  /** Fire oncomplete after macrotask — matches real IndexedDB lifecycle */
+  fireComplete(): void {
+    setTimeout(() => {
+      if (this.oncomplete) this.oncomplete();
+    }, 0);
+  }
+
+  /** Fire onerror after macrotask */
+  fireError(): void {
+    const event = { target: this };
+    setTimeout(() => {
+      if (this.onerror) this.onerror(event);
+    }, 0);
   }
 }
 
@@ -164,7 +182,8 @@ class MockIndexedDBFactory {
 
   open(_name: string, _version?: number): MockIDBRequest {
     const req = new MockIDBRequest();
-    queueMicrotask(() => {
+    // Macrotask deferral — production code sets handlers AFTER open() returns
+    setTimeout(() => {
       if (this.shouldFailOpen) {
         req.triggerError(new Error('IndexedDB open blocked'));
         return;
@@ -174,7 +193,7 @@ class MockIndexedDBFactory {
         req.onupgradeneeded({ target: { result: this.currentDb } });
       }
       req.triggerSuccess(this.currentDb);
-    });
+    }, 0);
     return req;
   }
 }
@@ -348,17 +367,33 @@ test('3. Read-back verification before removing legacy LocalStorage keys (exact 
   const testKey = 'aira_conversations_user_tamper_test';
   mockStorage.setItem(testKey, JSON.stringify(original));
 
-  // Hook IDB get to return corrupted data, simulating silent bitrot or storage truncation
-  const storeMap = mockIndexedDb.currentDb.getStoreMap(STORES.CONVERSATIONS);
-  storeMap.set = (_k: string, _v: any) => {
-    // Intentionally inject tampered data into IDB
-    Map.prototype.set.call(storeMap, testKey, corrupted);
-    return storeMap;
+  // Replace currentDb to prevent orphaned async operations from earlier tests.
+  // Also clear the stores Map so no stale data leaks in.
+  mockIndexedDb.currentDb = new MockIDBDatabase();
+
+  // Hook MockIDBObjectStore.put at the prototype level to inject corrupted data
+  // for our specific key, regardless of which Map instance is used by migration.
+  const origPut = MockIDBObjectStore.prototype.put;
+  (MockIDBObjectStore.prototype as any).put = function(value: any, key: string): MockIDBRequest {
+    if (key === testKey && Array.isArray(value)) {
+      // Inject corrupted data instead of the real value during macrotask
+      const req = new MockIDBRequest();
+      setTimeout(() => {
+        Map.prototype.set.call(this.storageMap, key, structuredClone(corrupted));
+        req.triggerSuccess(true);
+        this.parentTx.fireComplete();
+      }, 0);
+      return req;
+    }
+    return origPut.call(this, value, key);
   };
 
   const migrationOutcome = await migrateLocalStorageToIndexedDb();
   assert.equal(migrationOutcome.migrated, false, 'Migration must fail if read-back verification does not match source');
   assert.notEqual(mockStorage.getItem(testKey), null, 'Legacy LocalStorage key MUST NOT be deleted if read-back fails');
+
+  // Restore original put method
+  (MockIDBObjectStore.prototype as any).put = origPut;
 });
 
 test('4. Hash-bound eviction when payloads change (stale cached workspace blobs evicted on hash mismatch)', () => {

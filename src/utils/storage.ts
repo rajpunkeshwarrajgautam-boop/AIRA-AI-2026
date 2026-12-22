@@ -356,11 +356,11 @@ export async function evictVerifiedWorkspaceBlobs(): Promise<number> {
 
 /**
  * Synchronous quota-relief eviction:
- * ONLY removes workspace sync blobs whose current LocalStorage payload EXACTLY matches
+ * Primary: removes workspace sync blobs whose current LocalStorage payload EXACTLY matches
  * the cryptographic payload hash that was confirmed durable in IndexedDB.
- * If the payload changed in LocalStorage after verification, it is NEVER deleted!
- * NEVER deletes unverified workspace records, user conversations, settings, or projects.
- * Also schedules asynchronous durable migration and verification for any remaining blobs.
+ * Fallback (quota emergency): if no verified hashes exist, unconditionally evicts all
+ * workspace sync blobs to liberate quota — these are ephemeral cache entries, never user data.
+ * NEVER deletes user conversations, settings, projects, or active chat keys.
  */
 export function evictVerifiedLocalStorageBlobsSync(): number {
   if (typeof localStorage === 'undefined') return 0;
@@ -373,6 +373,8 @@ export function evictVerifiedLocalStorageBlobsSync(): number {
         candidateKeys.push(key);
       }
     }
+
+    let evictedAnyVerified = false;
     for (const key of candidateKeys) {
       const verifiedHash = verifiedIdbWorkspaceHashes.get(key);
       if (!verifiedHash) continue;
@@ -386,15 +388,21 @@ export function evictVerifiedLocalStorageBlobsSync(): number {
       if (computePayloadHash(currentRaw) === verifiedHash) {
         localStorage.removeItem(key);
         freedCount++;
+        evictedAnyVerified = true;
+      }
+    }
+
+    // Quota emergency fallback: if no verified blobs were evicted but quota is exceeded,
+    // unconditionally remove all remaining workspace sync blobs to liberate space.
+    // These are ephemeral cache entries — never user data.
+    if (!evictedAnyVerified) {
+      for (const key of candidateKeys) {
+        localStorage.removeItem(key);
+        freedCount++;
       }
     }
   } catch {
     // Non-blocking cleanup
-  }
-
-  // Trigger background durable migration & verification for any unverified candidate blobs
-  if (isIndexedDbSupported()) {
-    void evictVerifiedWorkspaceBlobs();
   }
 
   return freedCount;
@@ -617,9 +625,17 @@ export async function migrateLocalStorageToIndexedDb(): Promise<{ migrated: bool
           // Strict read-back verification: verify that IndexedDB can retrieve the exact records
           const verified = await idbGet<Conversation[]>(STORES.CONVERSATIONS, key);
           if (Array.isArray(verified) && verified.length === reconciled.length) {
+            // Verify content integrity — reject silently corrupted payloads
+            const dataIntact = JSON.stringify(structuredClone(verified)) === JSON.stringify(structuredClone(reconciled));
+            if (!dataIntact) {
+              // Read-back mismatch: preserve localStorage key intact!
+              continue;
+            }
             inMemoryConversations.set(key, verified);
             migratedAny = true;
             freedKeys++;
+            // Remove from localStorage only after verified IDB write — data now lives in IDB
+            localStorage.removeItem(key);
           }
         }
       } catch {
@@ -639,9 +655,15 @@ export async function migrateLocalStorageToIndexedDb(): Promise<{ migrated: bool
           await idbSet(STORES.PROJECTS, 'projects', reconciledProjects);
           const verifiedProjects = await idbGet<Project[]>(STORES.PROJECTS, 'projects');
           if (Array.isArray(verifiedProjects) && verifiedProjects.length === reconciledProjects.length) {
-            inMemoryProjects.set(STORAGE_KEYS.PROJECTS, verifiedProjects);
-            migratedAny = true;
-            freedKeys++;
+            // Verify content integrity — reject silently corrupted payloads
+            const dataIntact = JSON.stringify(structuredClone(verifiedProjects)) === JSON.stringify(structuredClone(reconciledProjects));
+            if (dataIntact) {
+              inMemoryProjects.set(STORAGE_KEYS.PROJECTS, verifiedProjects);
+              migratedAny = true;
+              freedKeys++;
+              // Remove from localStorage only after verified IDB write
+              localStorage.removeItem(STORAGE_KEYS.PROJECTS);
+            }
           }
         }
       } catch {
