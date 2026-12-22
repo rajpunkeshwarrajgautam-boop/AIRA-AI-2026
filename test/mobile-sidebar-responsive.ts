@@ -42,8 +42,21 @@ async function main() {
     for (const [width, height] of VIEWPORTS) {
       const label = width + 'x' + height;
       await page.setViewportSize({ width, height });
+      // Close any lingering drawer from the previous iteration before navigating.
+      // A detached-but-visible sidebar intercepts pointer events on the next goto().
+      try {
+        await page.keyboard.press('Escape');
+      } catch { /* ignore */ }
       await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 25_000 });
       await page.locator('main textarea').waitFor({ state: 'visible', timeout: 15_000 });
+      // Ensure sidebar drawer is fully closed before testing — hydration can re-open it.
+      try {
+        const drawer = page.getByTestId('sidebar-drawer');
+        if (await drawer.isVisible({ timeout: 500 }).catch(() => false)) {
+          await page.keyboard.press('Escape');
+          await drawer.waitFor({ state: 'hidden', timeout: 3000 });
+        }
+      } catch { /* ignore */ }
       if (width < 1280) {
         await page.getByRole('button', { name: 'Open sidebar navigation' }).click();
       }
