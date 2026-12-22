@@ -214,7 +214,7 @@ jobs:
         run: npx tsx --test test/runtime-database-readiness.test.ts
 
       - name: Client memory account isolation and storage migration fidelity
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: >-
           npx tsx --test
           test/agent-memory-account-isolation.test.ts

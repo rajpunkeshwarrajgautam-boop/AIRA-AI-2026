@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import http from 'node:http';
+import net from 'node:net';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -682,6 +683,8 @@ test('9. Cross-account storage isolation (storage scoped by user ID; account swi
 
 test('10. Edge browser process restart & rehydration verification using Playwright', { timeout: 60000 }, async (t) => {
   // Spawn lightweight local HTTP server to host valid web origin for genuine IndexedDB/LocalStorage persistence
+  let incomingConnections: Set<net.Socket> | null = new Set();
+
   const server = http.createServer((_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`<!DOCTYPE html>
@@ -691,6 +694,11 @@ test('10. Edge browser process restart & rehydration verification using Playwrig
   <h1>AIRA Storage Acceptance Sandbox</h1>
 </body>
 </html>`);
+  });
+
+  server.on('connection', (socket: net.Socket) => {
+    incomingConnections!.add(socket);
+    socket.on('close', () => incomingConnections!.delete(socket));
   });
 
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', () => resolve()));
@@ -848,17 +856,27 @@ test('10. Edge browser process restart & rehydration verification using Playwrig
   } finally {
     if (context1) await context1.close().catch(() => {});
     if (context2) await context2.close().catch(() => {});
+
+    // Destroy all tracked TCP connections before closing — persistent browser contexts
+    // can hold sockets open indefinitely, especially on Windows.
+    const conns = incomingConnections;
+    if (conns) {
+      for (const socket of conns) {
+        try { socket.destroy(); } catch {}
+      }
+    }
+
     // Guard against server.close() hanging when browser contexts hold lingering connections
     const closeController = new AbortController();
     const { signal } = closeController;
     const closePromise = new Promise<void>(resolve => {
-      const timer = setTimeout(() => resolve(), 3000);
+      const timer = setTimeout(() => resolve(), 10000);
       signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
       server.close(() => { clearTimeout(timer); resolve(); });
     }).catch(() => {});
     await closePromise;
-    // Force-abort the timeout if server closed early (no-op after 3s, harmless)
-    setTimeout(() => closeController.abort(), 4000);
+    // Force-abort the timeout if server closed early (no-op after 10s, harmless)
+    setTimeout(() => closeController.abort(), 11000);
     fs.rmSync(tempProfileDir, { recursive: true, force: true });
   }
 });
