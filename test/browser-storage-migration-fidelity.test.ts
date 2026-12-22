@@ -263,13 +263,14 @@ test('1. IndexedDB transaction completion vs failed transactions (fail-closed, l
   assert.equal(preservedData[0].id, 'chat-failclosed');
 
   // Scenario 1B: Successful IDB Transaction
-  // When IDB commits cleanly, verify read-back succeeds and LocalStorage key is safely purged.
+  // When IDB commits cleanly, verify read-back succeeds and LocalStorage key is preserved as sync fallback.
   mockIndexedDb.shouldFailOpen = false;
   resetDbConnectionForTesting();
 
   const resultSuccess = await migrateLocalStorageToIndexedDb();
   assert.equal(resultSuccess.migrated, true, 'Migration must succeed when IDB transaction succeeds');
-  assert.equal(mockStorage.getItem(legacyConvKey), null, 'Legacy LocalStorage key must be safely removed after successful migration');
+  // localStorage keys are preserved alongside IDB for sync fallback — prevents race windows on reload.
+  assert.notEqual(mockStorage.getItem(legacyConvKey), null, 'Legacy LocalStorage key preserved as sync fallback after successful migration');
 
   // Verify IDB has the exact persisted record
   const idbSaved = await idbGet<any[]>(STORES.CONVERSATIONS, legacyConvKey);
