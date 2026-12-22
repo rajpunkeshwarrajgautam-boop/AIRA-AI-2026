@@ -1,3 +1,4 @@
+/// <reference types="@types/node" />
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { McpHost, McpSecurityError, validateMcpUrl, isMcpToolInvocationAuthorized, assertApprovedPublicMcpDestination } from '../packages/mcp/src/index.js';
@@ -325,9 +326,7 @@ test('SEC-03: MCP Network Access and SSRF Protection', async (t) => {
     // Mock DNS so CI (where api.github.com resolves to 127.0.0.2) gets a public IP
     const dns = await import('node:dns');
     const realLookup = dns.lookup.bind(dns);
-    let mockHostname = '';
     (dns as any).lookup = function(hostname: string, _opts: any, cb: (err: unknown, result: unknown) => void) {
-      mockHostname = hostname;
       if (hostname === 'api.github.com') {
         // Return a public IP so SSRF validation passes in CI where real DNS returns 127.0.0.2
         return cb(null, { address: '20.205.243.166', family: 4 });
@@ -524,7 +523,7 @@ test('MCP execution failures cannot return credential-bearing SDK exception mess
 
     const tool = gateway.getTool('mcp_exception_redaction_thrower');
     assert.ok(tool, 'MCP remote tool adapter should be registered');
-    const result = await tool.execute({}, { principal: { userId: 'owner_a' }, runId: 'mcp-test' } as any);
+    const result = await (tool as NonNullable<typeof tool>).execute({}, { principal: { userId: 'owner_a' }, runId: 'mcp-test' } as any);
     assert.equal(result.isError, true);
     assert.equal(result.error, 'MCP_TOOL_EXECUTION_FAILED');
     assert.equal(result.output, null);

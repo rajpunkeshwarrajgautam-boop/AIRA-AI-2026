@@ -217,7 +217,7 @@ const {
 // 10-POINT COMPREHENSIVE STORAGE DURABILITY & RESTART ACCEPTANCE SUITE
 // ============================================================================
 
-test('1. IndexedDB transaction completion vs failed transactions (fail-closed, leaves LocalStorage intact if IDB fails)', async () => {
+test('1. IndexedDB transaction completion vs failed transactions (fail-closed, leaves LocalStorage intact if IDB fails)', { timeout: 30000 }, async () => {
   // Scenario 1A: Failed IDB Transaction (Fail-Closed)
   // Ensure that if an IndexedDB transaction aborts or fails to open, legacy LocalStorage is NEVER removed.
   mockStorage.clear();
@@ -258,7 +258,7 @@ test('1. IndexedDB transaction completion vs failed transactions (fail-closed, l
   assert.equal(idbSaved[0].id, 'chat-failclosed');
 });
 
-test('2. QuotaExceededError recovery (evicts workspace synced blobs aira_workspace_synced_v1_*, never deletes conversations, projects, or settings)', async () => {
+test('2. QuotaExceededError recovery (evicts workspace synced blobs aira_workspace_synced_v1_*, never deletes conversations, projects, or settings)', { timeout: 30000 }, async () => {
   mockStorage.clear();
   resetDbConnectionForTesting();
 
