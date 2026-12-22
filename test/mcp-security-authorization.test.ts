@@ -340,7 +340,7 @@ test('SEC-03: MCP Network Access and SSRF Protection', async (t) => {
       assert.ok(result.resolvedIps.length > 0);
       assert.ok(result.resolvedIps.includes('20.205.243.166'));
     } finally {
-      mockDnsLookup.restore();
+      (mockDnsLookup as any).restore();
     }
   });
 });
