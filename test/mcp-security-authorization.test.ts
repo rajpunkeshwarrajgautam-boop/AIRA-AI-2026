@@ -1,5 +1,5 @@
 /// <reference types="@types/node" />
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { McpHost, McpSecurityError, validateMcpUrl, isMcpToolInvocationAuthorized, assertApprovedPublicMcpDestination } from '../packages/mcp/src/index.js';
 import { ToolGateway, InMemoryToolCallRepository } from '../packages/tool-runtime/src/index.js';
@@ -325,14 +325,14 @@ test('SEC-03: MCP Network Access and SSRF Protection', async (t) => {
   await t.test('Accepts valid public HTTPS MCP endpoint', async () => {
     // Mock DNS so CI (where api.github.com resolves to 127.0.0.2) gets a public IP
     const dns = await import('node:dns');
-    const realLookup = dns.lookup.bind(dns);
-    (dns as any).lookup = function(hostname: string, _opts: any, cb: (err: unknown, result: unknown) => void) {
+    mock.method(dns, 'lookup', (hostname: string, _opts: any, cb: (err: unknown, result: unknown) => void) => {
       if (hostname === 'api.github.com') {
         // Return a public IP so SSRF validation passes in CI where real DNS returns 127.0.0.2
         return cb(null, { address: '20.205.243.166', family: 4 });
       }
-      return realLookup(hostname, _opts, cb);
-    };
+      // Call the original dns.lookup for all other hostnames
+      return (dns as any).lookup.call(dns, hostname, _opts, cb);
+    });
     try {
       const result = await validateMcpUrl('https://api.github.com/mcp');
       assert.ok(result.safeUrl);
@@ -340,7 +340,7 @@ test('SEC-03: MCP Network Access and SSRF Protection', async (t) => {
       assert.ok(result.resolvedIps.length > 0);
       assert.ok(result.resolvedIps.includes('20.205.243.166'));
     } finally {
-      (dns as any).lookup = realLookup;
+      mock.restore();
     }
   });
 });
