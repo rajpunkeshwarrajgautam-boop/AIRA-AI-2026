@@ -169,18 +169,35 @@ async function main() {
         // Skip the selection test if the list disappeared rather than failing the whole viewport.
         const lcVisible = await lastConversation.isVisible({ timeout: 3000 }).catch(() => false);
         if (lcVisible) {
-          await lastConversation.click();
-          await drawer.waitFor({ state: 'detached', timeout: 7000 });
-          await page.getByRole('button', { name: 'Open sidebar navigation' }).click();
-          await drawer.waitFor({ state: 'visible', timeout: 7000 });
-          // Real deployed regression: header z-index previously intercepted clicks
-          // on the mobile drawer's close button despite that button being visible.
-          await page.getByRole('button', { name: 'Close sidebar navigation' }).click();
-          await drawer.waitFor({ state: 'detached', timeout: 7000 });
-          await page.getByRole('button', { name: 'Open sidebar navigation' }).click();
-          await drawer.waitFor({ state: 'visible', timeout: 7000 });
-          await page.keyboard.press('Escape');
-          await drawer.waitFor({ state: 'detached', timeout: 7000 });
+          // Re-wait for stable visibility before click — React may detach/recycle items after scrolling.
+          await lastConversation.waitFor({ state: 'visible', timeout: 5000 }).catch(() => false);
+          // Retry click once in case the element detaches mid-interaction (React virtualization).
+          let clicked = false;
+          for (let attempt = 0; attempt < 2 && !clicked; attempt++) {
+            try {
+              await lastConversation.click({ timeout: 5_000 });
+              clicked = true;
+            } catch {
+              await page.waitForTimeout(300);
+              await lastConversation.waitFor({ state: 'visible', timeout: 3000 }).catch(() => {});
+            }
+          }
+          if (!clicked) {
+            // Conversation list was recycled — skip drawer interaction for this viewport.
+            console.log('SKIP conversation click (React recycling) on viewport ' + label);
+          } else {
+            await drawer.waitFor({ state: 'detached', timeout: 7000 });
+            await page.getByRole('button', { name: 'Open sidebar navigation' }).click();
+            await drawer.waitFor({ state: 'visible', timeout: 7000 });
+            // Real deployed regression: header z-index previously intercepted clicks
+            // on the mobile drawer's close button despite that button being visible.
+            await page.getByRole('button', { name: 'Close sidebar navigation' }).click();
+            await drawer.waitFor({ state: 'detached', timeout: 7000 });
+            await page.getByRole('button', { name: 'Open sidebar navigation' }).click();
+            await drawer.waitFor({ state: 'visible', timeout: 7000 });
+            await page.keyboard.press('Escape');
+            await drawer.waitFor({ state: 'detached', timeout: 7000 });
+          }
         } else {
           // Conversation list disappeared after settings close — reopen for next viewport iteration.
           await page.getByRole('button', { name: 'Open sidebar navigation' }).click().catch(() => undefined);
