@@ -165,6 +165,12 @@ async function main() {
 
       if (width < 1280) {
         // A conversation selection should close the temporary mobile drawer.
+        // After closing workspace settings, sidebar content may have re-rendered;
+        // reopen the drawer to ensure all list items are in the DOM before clicking.
+        await lastConversation.waitFor({ state: 'attached', timeout: 3000 }).catch(() => {
+          page.getByRole('button', { name: 'Open sidebar navigation' }).click().catch(() => undefined);
+          drawer.waitFor({ state: 'visible', timeout: 5000 }).catch(() => undefined);
+        });
         await lastConversation.click();
         await drawer.waitFor({ state: 'detached', timeout: 7000 });
         await page.getByRole('button', { name: 'Open sidebar navigation' }).click();
