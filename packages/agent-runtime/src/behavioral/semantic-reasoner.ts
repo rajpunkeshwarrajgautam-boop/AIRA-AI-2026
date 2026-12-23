@@ -399,6 +399,19 @@ Respond with valid JSON only:
       };
     }
 
+    // Fast Path C2: Negation guard — reject automation intent when user explicitly declines scheduling.
+    // Prevents prompts like "Do not schedule or persist any automation" from triggering AUTOMATION_CREATE.
+    const hasAutomationNegation = /\b(do\s+not|don't|never|no\s+(need|require|schedule|create|setup)|avoid\s+.*(automation|schedule|cron|job|task))\b/i.test(promptLower);
+    if (hasAutomationNegation) {
+      return {
+        primaryIntent: 'ANSWER',
+        secondaryIntents: [],
+        confidence: 0.98,
+        reasoningStrategy: 'FAST_DIRECT',
+        isFreshnessRequired: false
+      };
+    }
+
     // Fast Path D: Scheduled Automations (Creation & Scheduling)
     const isAutomation = (
       /\b(every\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday|day|morning|night|week|month|hour)|(?:run|execute|schedule)\s+(an?\s+)?(?:daily|weekly|hourly|monthly)\s+(?:job|task|check|run|automation)|schedule\s+.*(job|automation|task|run|check|backup)|create\s+(an?\s+)?automation|setup\s+(an?\s+)?automation|cron\s+expression)\b/i.test(promptLower) ||

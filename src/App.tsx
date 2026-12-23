@@ -274,6 +274,13 @@ function App() {
   const [isAdminRBACModalOpen, setIsAdminRBACModalOpen] = useState(false);
   const [upgradeModalTrigger, setUpgradeModalTrigger] = useState<string | null>(null);
 
+  // Auto-close mobile sidebar drawer when settings dialog opens to prevent z-index stacking conflict (sidebar panel z-[10001] above settings viewport z-[70]). Only applies on narrow viewports where the drawer is an overlay.
+  useEffect(() => {
+    if (!isSettingsOpen) return;
+    if (typeof window !== 'undefined' && window.innerWidth >= 1280) return; // desktop sidebar is permanent, not an overlay
+    setSidebarOpen(false);
+  }, [isSettingsOpen]);
+
   // Persist GenGUI modal dismissal to prevent re-opening within 24 hours
   useEffect(() => {
     if (!isGenGUIModalOpen) return;

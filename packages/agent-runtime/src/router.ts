@@ -178,7 +178,9 @@ export class ServerIntentRouter {
 
     // Rule B: Scheduled Automations (Creation vs Management)
     const isAutomationManagement = /\b(delete|cancel|remove|stop|disable|drop)\s+.*(automation|job|task|cron|workflow)\b/i.test(text);
-    const isAutomation = !isAutomationManagement && (
+    // Negation guard: reject automation intent when user explicitly declines scheduling.
+    const hasAutomationNegation = /\b(do\s+not|don't|never|no\s+(need|require|schedule|create|setup)|avoid\s+.*(automation|schedule|cron|job|task))\b/i.test(text.toLowerCase());
+    const isAutomation = !isAutomationManagement && !hasAutomationNegation && (
       /\b(every\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday|day|morning|night|week|month|hour)|(?:run|execute|schedule)\s+(an?\s+)?(?:daily|weekly|hourly|monthly)\s+(?:job|task|check|run|automation)|schedule\s+.*(job|automation|task|run|check|backup)|create\s+(an?\s+)?automation|setup\s+(an?\s+)?automation|cron\s+expression)\b/.test(text) ||
       (advisoryIntent === 'AUTOMATION_CREATE')
     );

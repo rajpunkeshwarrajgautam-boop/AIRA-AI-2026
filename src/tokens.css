@@ -218,6 +218,7 @@ html.dark[data-theme="warm-parchment"],
   --text-body: #D9CBBE;
   --text-muted: #A39182;
   --accent-on: #090909;
+  --accent-primary-hover: #BF7A52;
   --accent-ink: #FF9C78;
   --accent-terracotta: #D46F44;
   --accent-terracotta-hover: #E48259;
@@ -244,6 +245,7 @@ html:not(.dark)[data-theme="liquid-glass"] {
   --text-body: #1E293B;
   --text-muted: #536B88;
   --accent-on: #090909;
+  --accent-primary-hover: #0382C4;
   --accent-ink: #0369A1;
   --accent-terracotta: #0284C7;
   --accent-terracotta-hover: #0382C4;
@@ -269,6 +271,7 @@ html.dark[data-theme="liquid-glass"],
   --text-body: #CBD5E1;
   --text-muted: #8AA4C4;
   --accent-on: #090909;
+  --accent-primary-hover: #7DD3FC;
   --accent-ink: #7DD3FC;
   --accent-terracotta: #38BDF8;
   --accent-terracotta-hover: #7DD3FC;
@@ -295,6 +298,7 @@ html:not(.dark)[data-theme="industrial-brutalist"] {
   --text-body: #262624;
   --text-muted: #555550;
   --accent-on: #090909;
+  --accent-primary-hover: #DC4600;
   --accent-ink: #B63A00;
   --accent-terracotta: #FF4D00;
   --accent-terracotta-hover: #DC4600;
@@ -320,6 +324,7 @@ html.dark[data-theme="industrial-brutalist"],
   --text-body: #D4D4D0;
   --text-muted: #8F8F89;
   --accent-on: #090909;
+  --accent-primary-hover: #FF7A42;
   --accent-ink: #FFAD85;
   --accent-terracotta: #FF5E1A;
   --accent-terracotta-hover: #FF7A42;
@@ -377,6 +382,7 @@ html.dark[data-theme="nordic-earth"],
   --text-body: #C5D4C7;
   --text-muted: #859D8B;
   --accent-on: #090909;
+  --accent-primary-hover: #6EE7A7;
   --accent-ink: #6EE7A7;
   --accent-terracotta: #4ADE80;
   --accent-terracotta-hover: #6EE7A7;
@@ -403,6 +409,7 @@ html:not(.dark)[data-theme="solar-gold"] {
   --text-body: #3E3725;
   --text-muted: #7E735B;
   --accent-on: #090909;
+  --accent-primary-hover: #B8860B;
   --accent-ink: #806200;
   --accent-terracotta: #D4A017;
   --accent-terracotta-hover: #B8860B;
@@ -428,6 +435,7 @@ html.dark[data-theme="solar-gold"],
   --text-body: #D9CEB4;
   --text-muted: #9E947E;
   --accent-on: #090909;
+  --accent-primary-hover: #F3D079;
   --accent-ink: #F3D079;
   --accent-terracotta: #E5B94E;
   --accent-terracotta-hover: #F3D079;
@@ -479,6 +487,7 @@ html.dark[data-theme="tokyo-neon"],
   --text-body: #DACCEB;
   --text-muted: #A792C7;
   --accent-on: #090909;
+  --accent-primary-hover: #F472B6;
   --accent-ink: #F472B6;
   --accent-terracotta: #EC4899;
   --accent-terracotta-hover: #F472B6;
@@ -530,6 +539,7 @@ html.dark[data-theme="vanguard-monolith"],
   --text-body: #D4D4D4;
   --text-muted: #8E8E8E;
   --accent-on: #090909;
+  --accent-primary-hover: #FAF9F5;
   --accent-ink: #FAF9F5;
   --accent-terracotta: #EDEDED;
   --accent-terracotta-hover: #FAF9F5;
