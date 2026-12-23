@@ -46,6 +46,8 @@ async function main() {
       await page.locator('main textarea').waitFor({ state: 'visible', timeout: 15_000 });
       // Wait for sidebar toggle to be interactable — React may still animate controls in CI.
       await page.getByRole('button', { name: 'Open sidebar navigation' }).waitFor({ state: 'visible', timeout: 8_000 }).catch(() => undefined);
+      // Conversation list renders after textarea; wait for it before any interaction.
+      await page.getByText('Mobile sidebar fixture').first().waitFor({ state: 'attached', timeout: 15_000 });
       if (width < 1280) {
         await page.getByRole('button', { name: 'Open sidebar navigation' }).click();
       }
