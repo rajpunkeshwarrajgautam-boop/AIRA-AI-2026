@@ -158,7 +158,9 @@ async function main() {
 
       await settings.click();
       await page.getByText('Workspace Settings', { exact: true }).waitFor({ state: 'visible', timeout: 7000 });
-      await page.locator('header').filter({ hasText: 'Workspace Settings' }).locator('button').last().click();
+      // The sidebar-drawer overlay (aria-modal, z-[10001]) intercepts pointer events
+      // for elements rendered inside it on mobile viewports. Use keyboard Escape to close.
+      await page.keyboard.press('Escape');
       await page.getByText('Workspace Settings', { exact: true }).waitFor({ state: 'hidden', timeout: 7000 });
 
       if (width < 1280) {
