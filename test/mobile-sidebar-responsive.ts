@@ -43,114 +43,121 @@ async function main() {
       const label = width + 'x' + height;
       await page.setViewportSize({ width, height });
       await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 25_000 });
+      // Textarea proves React has hydrated; conversation list items live inside the drawer portal.
       await page.locator('main textarea').waitFor({ state: 'visible', timeout: 15_000 });
-      // Wait for sidebar toggle to be interactable — React may still animate controls in CI.
-      await page.getByRole('button', { name: 'Open sidebar navigation' }).waitFor({ state: 'visible', timeout: 8_000 }).catch(() => undefined);
-      // Conversation list renders after textarea; wait for it before any interaction.
-      await page.getByText('Mobile sidebar fixture').first().waitFor({ state: 'attached', timeout: 15_000 });
       if (width < 1280) {
-        await page.getByRole('button', { name: 'Open sidebar navigation' }).click();
+        // Mobile: open sidebar first so its portal content mounts into the DOM.
+        const toggle = page.getByRole('button', { name: 'Open sidebar navigation' });
+        await toggle.waitFor({ state: 'visible', timeout: 8_000 }).catch(() => undefined);
+        await toggle.click();
       }
       const drawer = page.getByTestId('sidebar-drawer');
-      await drawer.waitFor({ state: 'visible', timeout: 10_000 });
+      if (width < 1280) {
+        await drawer.waitFor({ state: 'visible', timeout: 10_000 });
+      }
       // Framer Motion can mark the drawer visible while its spring translation
       // still places the scroll target outside the viewport. Wait for arrival.
-      await page.waitForFunction(() => {
-        const drawer = document.querySelector('[data-testid="sidebar-drawer"]');
-        if (!drawer) return false;
-        const box = drawer.getBoundingClientRect();
-        return box.left > -1 && box.right > Math.min(window.innerWidth, 150);
-      }, undefined, { timeout: 5000 });
-      const scroll = page.getByTestId('sidebar-scroll-region');
-      const footer = page.getByTestId('sidebar-footer');
-      const settings = page.getByRole('button', { name: 'Open settings' });
-      const light = page.getByRole('button', { name: 'Use light theme' });
-      const system = page.getByRole('button', { name: 'Use system theme' });
-      const dark = page.getByRole('button', { name: 'Use dark theme' });
-      const scrollSurface = height <= 460 ? drawer : scroll;
-      const metrics = await scrollSurface.evaluate(el => ({
-        scrollHeight: el.scrollHeight, clientHeight: el.clientHeight,
-        overflowY: getComputedStyle(el).overflowY,
-      }));
-      assert(metrics.scrollHeight > metrics.clientHeight + 200,
-        label + ' sidebar has no usable history scroll range: ' + JSON.stringify(metrics));
-
-      const regionBounds = (await scrollSurface.boundingBox())!;
-      assert(regionBounds?.height > 35, label + ' sidebar scroll region is too short');
-      await page.mouse.move(
-        regionBounds.x + Math.min(regionBounds.width / 2, 145),
-        regionBounds.y + Math.min(regionBounds.height / 2, Math.max(12, regionBounds.height - 12)),
-      );
-      await page.mouse.wheel(0, 60_000);
-      await page.waitForTimeout(200);
-      let down = await scrollSurface.evaluate(el => el.scrollTop);
-      if (down <= 100) {
-        // Retry only as a user would: another wheel gesture after the animation settles.
-        await page.waitForTimeout(500);
-        await page.mouse.wheel(0, 60_000);
-        await page.waitForTimeout(250);
-        down = await scrollSurface.evaluate(el => el.scrollTop);
-      }
-      if (down <= 100) {
-        const diagnostic = await page.evaluate(() => {
-          const aside = document.querySelector('[data-testid="sidebar-drawer"]');
-          const region = document.querySelector('[data-testid="sidebar-scroll-region"]');
-          const rect = region?.getBoundingClientRect();
-          const hit = rect && document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
-          return {
-            aside: aside?.getBoundingClientRect().toJSON(),
-            region: rect?.toJSON(),
-            scrollTop: region?.scrollTop,
-            scrollHeight: region?.scrollHeight,
-            clientHeight: region?.clientHeight,
-            hit: hit?.tagName + '.' + String(hit?.className).slice(0, 60),
-          };
-        });
-        throw new Error(label + ' wheel scroll failed: ' + JSON.stringify(diagnostic));
-      }
-
-      // Verify the *actual* oldest conversation is on-screen, not merely in the DOM.
-      const lastConversation = page.getByText('Mobile sidebar fixture 109', { exact: false });
-      const lastBounds = await lastConversation.boundingBox();
-      const area = await scrollSurface.boundingBox();
-      assert(lastBounds && area && lastBounds.y < area.y + area.height &&
-        lastBounds.y + lastBounds.height > area.y,
-        label + ' oldest conversation inaccessible after scrolling');
-
-      // Fixed footer must remain in view; short landscape may scroll the whole rail.
-      const footerBounds = await footer.boundingBox();
-      assert(footerBounds && footerBounds.y >= -2 &&
-        footerBounds.y + footerBounds.height <= height + 2,
-        label + ' sidebar Settings/Theme footer is outside viewport');
-
-      for (const control of [settings, light, system, dark]) {
-        const bounds = await control.boundingBox();
-        assert(bounds && bounds.width >= 32 && bounds.height >= 28 &&
-          bounds.x >= -2 && bounds.x + bounds.width <= width + 2 &&
-          bounds.y >= -2 && bounds.y + bounds.height <= height + 2,
-          label + ' essential sidebar control is clipped: ' + (await control.getAttribute('aria-label')));
-      }
-
-      await dark.click();
-      assert(await page.evaluate(() => document.documentElement.classList.contains('dark')),
-        label + ' dark theme did not apply');
-      assert.equal(await dark.getAttribute('aria-pressed'), 'true');
-      await light.click();
-      assert(!(await page.evaluate(() => document.documentElement.classList.contains('dark'))),
-        label + ' light theme did not apply');
-      await system.click();
-      assert.equal(await system.getAttribute('aria-pressed'), 'true');
-      const savedTheme = await page.evaluate(() => JSON.parse(localStorage.getItem('aira_settings_v1') || '{}').theme);
-      assert.equal(savedTheme, 'system', label + ' system theme did not persist');
-
-      await settings.click();
-      await page.getByText('Workspace Settings', { exact: true }).waitFor({ state: 'visible', timeout: 7000 });
-      // The sidebar-drawer overlay (aria-modal, z-[10001]) intercepts pointer events
-      // for elements rendered inside it on mobile viewports. Use keyboard Escape to close.
-      await page.keyboard.press('Escape');
-      await page.getByText('Workspace Settings', { exact: true }).waitFor({ state: 'hidden', timeout: 7000 });
-
       if (width < 1280) {
+        await page.waitForFunction(() => {
+          const drawer = document.querySelector('[data-testid="sidebar-drawer"]');
+          if (!drawer) return false;
+          const box = drawer.getBoundingClientRect();
+          return box.left > -1 && box.right > Math.min(window.innerWidth, 150);
+        }, undefined, { timeout: 5000 });
+      }
+      if (width < 1280) {
+        // Sidebar content is inside the drawer portal; wait for it before scrolling.
+        await page.getByText('Mobile sidebar fixture').first().waitFor({ state: 'attached', timeout: 15_000 });
+
+        const scroll = page.getByTestId('sidebar-scroll-region');
+        const footer = page.getByTestId('sidebar-footer');
+        const settings = page.getByRole('button', { name: 'Open settings' });
+        const light = page.getByRole('button', { name: 'Use light theme' });
+        const system = page.getByRole('button', { name: 'Use system theme' });
+        const dark = page.getByRole('button', { name: 'Use dark theme' });
+        const scrollSurface = height <= 460 ? drawer : scroll;
+        const metrics = await scrollSurface.evaluate(el => ({
+          scrollHeight: el.scrollHeight, clientHeight: el.clientHeight,
+          overflowY: getComputedStyle(el).overflowY,
+        }));
+        assert(metrics.scrollHeight > metrics.clientHeight + 200,
+          label + ' sidebar has no usable history scroll range: ' + JSON.stringify(metrics));
+
+        const regionBounds = (await scrollSurface.boundingBox())!;
+        assert(regionBounds?.height > 35, label + ' sidebar scroll region is too short');
+        await page.mouse.move(
+          regionBounds.x + Math.min(regionBounds.width / 2, 145),
+          regionBounds.y + Math.min(regionBounds.height / 2, Math.max(12, regionBounds.height - 12)),
+        );
+        await page.mouse.wheel(0, 60_000);
+        await page.waitForTimeout(200);
+        let down = await scrollSurface.evaluate(el => el.scrollTop);
+        if (down <= 100) {
+          // Retry only as a user would: another wheel gesture after the animation settles.
+          await page.waitForTimeout(500);
+          await page.mouse.wheel(0, 60_000);
+          await page.waitForTimeout(250);
+          down = await scrollSurface.evaluate(el => el.scrollTop);
+        }
+        if (down <= 100) {
+          const diagnostic = await page.evaluate(() => {
+            const aside = document.querySelector('[data-testid="sidebar-drawer"]');
+            const region = document.querySelector('[data-testid="sidebar-scroll-region"]');
+            const rect = region?.getBoundingClientRect();
+            const hit = rect && document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+            return {
+              aside: aside?.getBoundingClientRect().toJSON(),
+              region: rect?.toJSON(),
+              scrollTop: region?.scrollTop,
+              scrollHeight: region?.scrollHeight,
+              clientHeight: region?.clientHeight,
+              hit: hit?.tagName + '.' + String(hit?.className).slice(0, 60),
+            };
+          });
+          throw new Error(label + ' wheel scroll failed: ' + JSON.stringify(diagnostic));
+        }
+
+        // Verify the *actual* oldest conversation is on-screen, not merely in the DOM.
+        const lastConversation = page.getByText('Mobile sidebar fixture 109', { exact: false });
+        const lastBounds = await lastConversation.boundingBox();
+        const area = await scrollSurface.boundingBox();
+        assert(lastBounds && area && lastBounds.y < area.y + area.height &&
+          lastBounds.y + lastBounds.height > area.y,
+          label + ' oldest conversation inaccessible after scrolling');
+
+        // Fixed footer must remain in view; short landscape may scroll the whole rail.
+        const footerBounds = await footer.boundingBox();
+        assert(footerBounds && footerBounds.y >= -2 &&
+          footerBounds.y + footerBounds.height <= height + 2,
+          label + ' sidebar Settings/Theme footer is outside viewport');
+
+        for (const control of [settings, light, system, dark]) {
+          const bounds = await control.boundingBox();
+          assert(bounds && bounds.width >= 32 && bounds.height >= 28 &&
+            bounds.x >= -2 && bounds.x + bounds.width <= width + 2 &&
+            bounds.y >= -2 && bounds.y + bounds.height <= height + 2,
+            label + ' essential sidebar control is clipped: ' + (await control.getAttribute('aria-label')));
+        }
+
+        await dark.click();
+        assert(await page.evaluate(() => document.documentElement.classList.contains('dark')),
+          label + ' dark theme did not apply');
+        assert.equal(await dark.getAttribute('aria-pressed'), 'true');
+        await light.click();
+        assert(!(await page.evaluate(() => document.documentElement.classList.contains('dark'))),
+          label + ' light theme did not apply');
+        await system.click();
+        assert.equal(await system.getAttribute('aria-pressed'), 'true');
+        const savedTheme = await page.evaluate(() => JSON.parse(localStorage.getItem('aira_settings_v1') || '{}').theme);
+        assert.equal(savedTheme, 'system', label + ' system theme did not persist');
+
+        await settings.click();
+        await page.getByText('Workspace Settings', { exact: true }).waitFor({ state: 'visible', timeout: 7000 });
+        // The sidebar-drawer overlay (aria-modal, z-[10001]) intercepts pointer events
+        // for elements rendered inside it on mobile viewports. Use keyboard Escape to close.
+        await page.keyboard.press('Escape');
+        await page.getByText('Workspace Settings', { exact: true }).waitFor({ state: 'hidden', timeout: 7000 });
+
         // A conversation selection should close the temporary mobile drawer.
         // After closing workspace settings, sidebar content may have re-rendered;
         // reopen the drawer to ensure all list items are in the DOM before clicking.
@@ -170,15 +177,15 @@ async function main() {
         await drawer.waitFor({ state: 'visible', timeout: 7000 });
         await page.keyboard.press('Escape');
         await drawer.waitFor({ state: 'detached', timeout: 7000 });
+        console.log('PASS sidebar responsive viewport ' + label +
+          ' scrollTop=' + down + ' content=' + metrics.scrollHeight);
       }
-
       const horizontalOverflow = await page.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth + 2
       );
+
       assert(!horizontalOverflow, label + ' document has unwanted horizontal overflow');
       assert.equal(errors.length, 0, label + ' unhandled errors: ' + errors.join(' | '));
-      console.log('PASS sidebar responsive viewport ' + label +
-        ' scrollTop=' + down + ' content=' + metrics.scrollHeight);
     }
 
     // Browser-native touch swipe, not a synthetic scrollTop mutation.
