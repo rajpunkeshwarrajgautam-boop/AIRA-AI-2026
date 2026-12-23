@@ -406,7 +406,7 @@ Respond with valid JSON only:
     if (hasAutomationNegation) {
       // Check for positive sub-tasks in mixed prompts: "Calculate X. Do not schedule any automation."
       const hasCalculator = /\b(calculate|compute|math|what\s+is\s+\d|\d\s*[\+\-\*\/]\s*\d)/i.test(promptLower);
-      const hasWebFetch = /\b(read|fetch|get|check|look\s+up)\s+(the\s+)?(url|website|page|link|https?:\/\/)/i.test(promptLower) || /(?:read|fetch|get)\s+(an?\s+)?(url|website|page|link)\s+[https:]/i.test(promptLower);
+      const hasWebFetch = /\b(read|fetch|get|check|look\s+up)\s+(the\s+)?(url|website|page|link|https?:\/\/)/i.test(promptLower) || /(?:read|fetch|get)\s+(an?\s+)?(url|website|page|link)\s+https?:/i.test(promptLower);
       const hasResearch = /\b(research|investigate|analyze|summarize|report|synthesize|explain|describe)\b/i.test(promptLower) && !/\b(automation|schedule|cron|job|task)\b/i.test(promptLower);
 
       if (hasCalculator || hasWebFetch || hasResearch) {
