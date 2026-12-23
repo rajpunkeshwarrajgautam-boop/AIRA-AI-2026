@@ -35,6 +35,28 @@ async function main() {
     localStorage.setItem('aira_active_chat_id_v1', conversations[0].id);
   });
   const page = await context.newPage();
+  // Seed sidebar fixture data before React mounts; do not mock sidebar DOM.
+  await context.addInitScript(() => {
+    const now = Date.now();
+    const conversations = Array.from({ length: 110 }, (_, i) => ({
+      id: 'sidebar-fixture-' + i,
+      title: 'Mobile sidebar fixture ' + String(i).padStart(3, '0') +
+        ' - conversation history and long text '.repeat(i % 7 === 0 ? 3 : 1),
+      createdAt: now - i * 86_400_000,
+      updatedAt: now - i * 86_400_000,
+      isPinned: i % 22 === 0,
+      messages: [],
+    }));
+    localStorage.setItem('aira_conversations_v1', JSON.stringify(conversations));
+    localStorage.setItem('aira_active_chat_id_v1', conversations[0].id);
+  });
+  // Force-unmount lingering sidebar-drawer from previous viewport iteration.
+  await context.addInitScript(() => {
+    const style = document.createElement('style');
+    style.setAttribute('data-sidebar-cleanup', 'true');
+    style.textContent = '[data-testid="sidebar-drawer"]{display:none!important}';
+    document.head.appendChild(style);
+  });
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
 
@@ -42,16 +64,6 @@ async function main() {
     for (const [width, height] of VIEWPORTS) {
       const label = width + 'x' + height;
       await page.setViewportSize({ width, height });
-      // Force-unmount any lingering sidebar-drawer from the previous iteration.
-      // React hydration re-opens it after navigation; CSS override prevents pointer-event interception.
-      try {
-        await page.addInitScript(() => {
-          const style = document.createElement('style');
-          style.setAttribute('data-sidebar-cleanup', 'true');
-          style.textContent = '[data-testid="sidebar-drawer"]{display:none!important}';
-          document.head.appendChild(style);
-        });
-      } catch { /* ignore */ }
       await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 25_000 });
       await page.locator('main textarea').waitFor({ state: 'visible', timeout: 15_000 });
       // Remove the CSS override so the drawer can render normally for this iteration.
