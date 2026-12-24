@@ -26,6 +26,8 @@ const DEFAULT_SCHEMA: GenUISchema = {
 };
 
 export const GenUIModal: React.FC<GenUIModalProps> = ({ isOpen, onClose }) => {
+  if (!isOpen) return null;
+
   const [prompt, setPrompt] = useState('');
   const [step, setStep] = useState<GenerationStep>('prompt');
   const [schema, setSchema] = useState<GenUISchema | null>(null);
@@ -33,7 +35,7 @@ export const GenUIModal: React.FC<GenUIModalProps> = ({ isOpen, onClose }) => {
   const [validationErrors, setValidationErrors] = useState<ValidationError[]>([]);
   const [registryEntries, setRegistryEntries] = useState<string[]>([]);
 
-  useFocusTrap({ isActive: isOpen, onEscape: onClose });
+  useFocusTrap({ isActive: true, onEscape: onClose });
   const { announce } = useAnnounce();
 
   const handleGenerate = useCallback(async () => {
@@ -94,8 +96,6 @@ export const GenUIModal: React.FC<GenUIModalProps> = ({ isOpen, onClose }) => {
     handleReset();
     onClose();
   }, [handleReset, onClose]);
-
-  if (!isOpen) return null;
 
   return (
     <div onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }} className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" role="dialog" aria-modal="true" aria-label="GenGUI Designer">

@@ -67,9 +67,11 @@ try {
       const chatUrl = new URL(parsed.toString());
       chatUrl.searchParams.set('c', 'staging-deployed-fixture');
       await page.goto(chatUrl.toString(), { waitUntil: 'domcontentloaded' });
-      await page.getByText('Final display math', { exact:false }).waitFor({timeout:25000});
+      // Wait for the chat scroll region to appear (React rehydration complete) before
+      // checking for specific content — domcontentloaded fires before React renders.
       const region = page.locator('[data-testid="chat-scroll-region"]');
-      await region.waitFor({ state:'visible', timeout:15000 });
+      await region.waitFor({ state: 'visible', timeout: 15000 });
+      await page.getByText('Final display math', { exact:false }).waitFor({timeout:25000});
       const before = await region.evaluate(el => ({height:el.clientHeight, scrollHeight:el.scrollHeight}));
       assert.ok(before.scrollHeight > before.height + 100, 'Long chat must overflow in staging');
       await region.evaluate(el => { el.scrollTop=0; });
