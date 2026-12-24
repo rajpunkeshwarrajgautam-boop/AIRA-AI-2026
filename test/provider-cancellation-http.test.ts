@@ -88,6 +88,9 @@ describe('Remediation F8 (Part 2): Real HTTP Upstream Cancellation, Quota Refund
     if (server) {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
+    // Wait for pending HTTP request cleanup to complete before destroying the DB pool.
+    // Aborted streams may still write telemetry / checkpoint deltas asynchronously.
+    await new Promise((resolve) => setTimeout(resolve, 500));
     await db.destroy().catch(() => {});
   });
 
