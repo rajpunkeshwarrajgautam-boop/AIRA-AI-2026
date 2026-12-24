@@ -26,8 +26,6 @@ const DEFAULT_SCHEMA: GenUISchema = {
 };
 
 export const GenUIModal: React.FC<GenUIModalProps> = ({ isOpen, onClose }) => {
-  if (!isOpen) return null;
-
   const [prompt, setPrompt] = useState('');
   const [step, setStep] = useState<GenerationStep>('prompt');
   const [schema, setSchema] = useState<GenUISchema | null>(null);
@@ -35,7 +33,7 @@ export const GenUIModal: React.FC<GenUIModalProps> = ({ isOpen, onClose }) => {
   const [validationErrors, setValidationErrors] = useState<ValidationError[]>([]);
   const [registryEntries, setRegistryEntries] = useState<string[]>([]);
 
-  useFocusTrap({ isActive: true, onEscape: onClose });
+  useFocusTrap({ isActive: isOpen, onEscape: onClose });
   const { announce } = useAnnounce();
 
   const handleGenerate = useCallback(async () => {
@@ -97,7 +95,7 @@ export const GenUIModal: React.FC<GenUIModalProps> = ({ isOpen, onClose }) => {
     onClose();
   }, [handleReset, onClose]);
 
-  return (
+  return !isOpen ? null : (
     <div onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }} className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" role="dialog" aria-modal="true" aria-label="GenGUI Designer">
       <div className="flex h-[85vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-zinc-700 bg-zinc-900 text-zinc-100 shadow-2xl">
         {/* Header */}
