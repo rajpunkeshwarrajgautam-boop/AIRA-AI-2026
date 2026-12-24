@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy Policy — AIRA AI 2026</title>
+  <meta name="description" content="AIRA AI 2026 Privacy Policy — data governance, retention, and user rights." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-main: #fffaf0;
+      --bg-surface: #faf5e8;
+      --bg-surface-secondary: #ebe6d6;
+      --text-primary: #0a0a0a;
+      --text-body: #3a3a3a;
+      --text-muted: #5c5c5a;
+      --border-color: #ebe6d6;
+      --accent-primary: #0a0a0a;
+      --accent-on: #fffaf0;
+      --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --radius-card: 12px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-main: #0e0e0c;
+        --bg-surface: #1a1a17;
+        --bg-surface-secondary: #262622;
+        --text-primary: #f5f5f4;
+        --text-body: #d6d5d1;
+        --text-muted: #989690;
+        --border-color: #3a3a36;
+        --accent-primary: #e7e5e4;
+        --accent-on: #0e0e0c;
+      }
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 16px; scroll-behavior: smooth; }
+    body {
+      font-family: var(--font-body);
+      background: var(--bg-main);
+      color: var(--text-body);
+      line-height: 1.7;
+      min-height: 100vh;
+    }
+    .page-shell {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 48px 24px 96px;
+    }
+    /* Header */
+    .legal-header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 32px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .legal-header-icon {
+      width: 48px; height: 48px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(107,114,128,0.15), rgba(10,169,219,0.15));
+      border: 1px solid var(--border-color);
+      display: flex; align-items: center; justify-content: center;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+    .legal-header-icon svg { width: 24px; height: 24px; }
+    .legal-header h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+    .legal-header p { font-size: 0.875rem; color: var(--text-muted); margin-top: 2px; }
+    .draft-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: rgba(245,158,11,0.1);
+      color: #d97706;
+      border: 1px solid rgba(245,158,11,0.2);
+    }
+    @media (prefers-color-scheme: dark) { .draft-badge { color: #fbbf24; border-color: rgba(245,230,79,0.2); background: rgba(245,158,11,0.08); } }
+    /* Banner */
+    .policy-banner {
+      padding: 14px 16px;
+      border-radius: var(--radius-card);
+      border: 1px solid rgba(245,158,11,0.3);
+      background: rgba(245,158,11,0.05);
+      display: flex; gap: 12px; align-items: flex-start;
+      margin-bottom: 32px;
+      font-size: 0.875rem; line-height: 1.6;
+    }
+    .policy-banner svg { width: 20px; height: 20px; color: #d97706; flex-shrink: 0; margin-top: 2px; }
+    @media (prefers-color-scheme: dark) { .policy-banner svg { color: #fbbf24; } }
+    .policy-banner strong { display: block; font-size: 0.8rem; color: var(--text-primary); margin-bottom: 2px; }
+    /* Content */
+    .legal-content h2 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin: 32px 0 8px;
+    }
+    .legal-content p, .legal-content li {
+      font-size: 0.9375rem;
+      line-height: 1.75;
+      color: var(--text-body);
+    }
+    .legal-content ul { list-style: disc; padding-left: 24px; margin: 8px 0; }
+    .legal-content li { margin-bottom: 6px; }
+    /* Footer */
+    .legal-footer {
+      margin-top: 48px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .legal-footer button {
+      padding: 8px 20px;
+      border-radius: 8px;
+      background: var(--accent-primary);
+      color: var(--accent-on);
+      font-weight: 600;
+      font-size: 0.85rem;
+      border: none;
+      cursor: pointer;
+    }
+    .legal-footer button:hover { opacity: 0.9; }
+    /* Nav links */
+    .legal-nav { display: flex; gap: 16px; margin-bottom: 32px; font-size: 0.875rem; }
+    .legal-nav a { color: var(--accent-primary); text-decoration: underline; cursor: pointer; }
+    @media (max-width: 480px) {
+      .page-shell { padding: 32px 16px 64px; }
+      .legal-header h1 { font-size: 1.25rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-shell">
+    <!-- Header -->
+    <div class="legal-header">
+      <div class="legal-header-icon">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/></svg>
+      </div>
+      <div>
+        <h1>Privacy Policy</h1>
+        <p>AIRA Operational Legal & Governance Policies · <span class="draft-badge">Draft</span></p>
+      </div>
+    </div>
+
+    <!-- Nav -->
+    <nav class="legal-nav">
+      <a href="/privacy">Privacy Policy</a>
+      <a href="/terms">Terms of Service</a>
+    </nav>
+
+    <!-- Banner -->
+    <div class="policy-banner">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      <div>
+        <strong>Draft Operational Policy: Ratification Status</strong>
+        This document reflects AIRA's active operational architecture and data governance practices. Formal external legal counsel review and approval are pending prior to public general release; external review is not currently underway.
+      </div>
+    </div>
+
+    <!-- Content -->
+    <div class="legal-content">
+      <h2>1. Zero Third-Party Model Training</h2>
+      <p>AIRA enforces a strict zero-retention policy for model training. User prompts, project documents, and code artifacts are never sold, rented, or contributed to public model training datasets.</p>
+
+      <h2>2. Information We Store</h2>
+      <p>To provide conversational continuity and agent capabilities, we store:</p>
+      <ul>
+        <li><strong>Account identifiers:</strong> Email address and display name (via authenticated NeonAuth provider).</li>
+        <li><strong>Local storage:</strong> Conversational history, project files, and user preferences stored on your local device.</li>
+        <li><strong>Persistent Memory:</strong> Memory items retained in the user's private vault, subject to automated privacy scrubbing.</li>
+      </ul>
+
+      <h2>3. Bring Your Own Key (BYOK) Security</h2>
+      <p>When you provide your own API keys (Anthropic, OpenRouter), they are held exclusively within client-side sandboxed browser storage. Keys are never transmitted to AIRA's central backend databases and are sent strictly in authorization headers to the chosen inference endpoint.</p>
+
+      <h2>4. Data Portability &amp; Erasure Rights</h2>
+      <p>AIRA provides self-service data portability and local erasure tools. You may export a complete machine-readable JSON package of your stored conversations, projects, and settings, or purge local browser storage at any time via the Privacy Center. Server-side account closure can be initiated through Account &amp; Billing.</p>
+    </div>
+
+    <!-- Footer -->
+    <div class="legal-footer">
+      <span>Last updated: November 2026 · Policy Version 2.4-DRAFT</span>
+      <button onclick="window.print()">Print Policy</button>
+    </div>
+  </div>
+</body>
+</html>
