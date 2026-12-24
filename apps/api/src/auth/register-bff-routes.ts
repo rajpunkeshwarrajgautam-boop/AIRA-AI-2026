@@ -106,11 +106,6 @@ export function registerBffRoutes(app: Express): void {
       res.status(500).json({ error: err.message || 'Failed to submit recovery request' });
     });
   });
-  app.post('/api/auth/request-password-reset', (req: Request, res: Response) => {
-    handleBffRequestPasswordReset(req, res).catch((err) => {
-      res.status(500).json({ error: err.message || 'Password reset request failed' });
-    });
-  });
   app.post('/api/auth/reset-password', (req: Request, res: Response) => {
     handleBffResetPassword(req, res).catch((err) => {
       res.status(500).json({ error: err.message || 'Password reset failed' });
