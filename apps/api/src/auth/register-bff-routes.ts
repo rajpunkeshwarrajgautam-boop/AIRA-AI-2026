@@ -1,4 +1,5 @@
 import type { Express, Request, Response } from 'express';
+import { signUpLimiter, signInLimiter, authLimiter } from '../middleware/rate-limit.js';
 import {
   handleBffSignUp,
   handleBffSignIn,
@@ -24,14 +25,20 @@ import {
  * Route order matters: the caller mounts all security middleware first.
  */
 export function registerBffRoutes(app: Express): void {
-  app.post('/api/auth/sign-in', (req: Request, res: Response) => {
+  // ── Auth endpoints with rate limiters ───────────────────────────────
+  app.post('/api/auth/sign-in', signInLimiter, (req: Request, res: Response) => {
     handleBffSignIn(req, res).catch((err) => {
       res.status(500).json({ error: err.message || 'BFF sign in failed' });
     });
   });
-  app.post('/api/auth/sign-up', (req: Request, res: Response) => {
+  app.post('/api/auth/sign-up', signUpLimiter, (req: Request, res: Response) => {
     handleBffSignUp(req, res).catch((err) => {
       res.status(500).json({ error: err.message || 'BFF sign up failed' });
+    });
+  });
+  app.post('/api/auth/request-password-reset', authLimiter, (req: Request, res: Response) => {
+    handleBffRequestPasswordReset(req, res).catch((err) => {
+      res.status(500).json({ error: err.message || 'Password reset request failed' });
     });
   });
   app.post('/api/auth/oauth-exchange', (req: Request, res: Response) => {

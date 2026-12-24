@@ -918,8 +918,11 @@ export async function handleBffSignIn(req: Request, res: Response): Promise<void
   });
 
   if (!upstreamRes.ok) {
-    const err = await upstreamRes.json().catch(() => ({ message: 'Sign in failed' }));
-    res.status(upstreamRes.status).json({ error: err.message || 'Authentication rejected' });
+    // Normalize upstream error to prevent email enumeration:
+    // never forward Neon Auth's specific error messages or status codes.
+    res.status(400).json({
+      error: 'Invalid email or password'
+    });
     return;
   }
 
@@ -996,8 +999,15 @@ export async function handleBffSignUp(req: Request, res: Response): Promise<void
   });
 
   if (!upstreamRes.ok) {
-    const err = await upstreamRes.json().catch(() => ({ message: 'Registration failed' }));
-    res.status(upstreamRes.status).json({ error: err.message || 'Registration failed' });
+    // Normalize upstream error to prevent email enumeration.
+    // Allow 409 (conflict) through as it indicates existing account — useful UX feedback.
+    if (upstreamRes.status === 409) {
+      const conflict = await upstreamRes.json().catch(() => ({}));
+      res.status(409).json({ error: conflict.message || 'An account with this email already exists.' });
+      return;
+    }
+    // All other upstream errors normalized to prevent enumeration.
+    res.status(400).json({ error: 'Registration failed. Please try again.' });
     return;
   }
 
@@ -1512,8 +1522,7 @@ async function forwardPasswordRecoveryRequest(
   req: Request,
   res: Response,
   upstreamPath: 'request-password-reset' | 'reset-password',
-  payload: Record<string, string>,
-  fallbackMessage: string
+  payload: Record<string, string>
 ): Promise<void> {
   if (!verifyCsrfAndOrigin(req)) {
     res.status(403).json({ error: 'CSRF validation failed: missing origin or anti-CSRF header' });
@@ -1541,10 +1550,9 @@ async function forwardPasswordRecoveryRequest(
 
   const data = await upstreamRes.json().catch(() => ({}));
   if (!upstreamRes.ok) {
-    res.status(upstreamRes.status).json({
-      error: data?.message || data?.error || fallbackMessage,
-      message: data?.message || data?.error || fallbackMessage
-    });
+    // Password recovery: always return success to prevent email enumeration.
+    // An attacker cannot distinguish "email not found" from "email exists".
+    res.status(200).json({ status: true, message: 'If an account with that email exists, a recovery link has been sent.' });
     return;
   }
 
@@ -1560,7 +1568,7 @@ export async function handleBffRequestPasswordReset(req: Request, res: Response)
     res.status(400).json({ error: 'Valid email address is required', message: 'Valid email address is required' });
     return;
   }
-  await forwardPasswordRecoveryRequest(req, res, 'request-password-reset', { email }, 'Password reset request failed');
+  await forwardPasswordRecoveryRequest(req, res, 'request-password-reset', { email });
 }
 
 /**
@@ -1573,5 +1581,5 @@ export async function handleBffResetPassword(req: Request, res: Response): Promi
     res.status(400).json({ error: 'Reset token and password (minimum 8 characters) are required', message: 'Reset token and password (minimum 8 characters) are required' });
     return;
   }
-  await forwardPasswordRecoveryRequest(req, res, 'reset-password', { token, newPassword }, 'Password reset failed');
+  await forwardPasswordRecoveryRequest(req, res, 'reset-password', { token, newPassword });
 }
