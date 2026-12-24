@@ -2,15 +2,33 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
-const PORT = 4173;
-const BASE = `http://127.0.0.1:${PORT}`;
+const LOCAL_PORT = 4173;
 const widths = [320, 360, 375, 390, 430, 640, 768, 1024, 1280, 1440, 1920, 2560];
 const processOutput: string[] = [];
 
-async function waitForVite(): Promise<void> {
+/** Resolve the target URL. In CI a production build is served externally; locally we spawn Vite. */
+function resolveBase(): { base: string; viteChild?: ChildProcess } {
+  const envUrl = process.env.BASE_URL?.trim();
+  if (envUrl) return { base: envUrl };
+
+  const port = LOCAL_PORT;
+  const base = `http://127.0.0.1:${port}`;
+
+  const child: ChildProcess = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
+    env: { ...process.env, VITE_ADAPTIVE_STUDIO_PREVIEW: 'true' },
+    shell: process.platform === 'win32',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  child.stdout?.on('data', chunk => processOutput.push(String(chunk)));
+  child.stderr?.on('data', chunk => processOutput.push(String(chunk)));
+
+  return { base, viteChild: child };
+}
+
+async function waitForVite(base: string): Promise<void> {
   for (let attempt = 0; attempt < 80; attempt++) {
     try {
-      const res = await fetch(BASE);
+      const res = await fetch(base);
       if (res.ok) return;
     } catch { /* startup */ }
     await new Promise(resolve => setTimeout(resolve, 250));
@@ -20,20 +38,86 @@ async function waitForVite(): Promise<void> {
 
 async function main() {
   await mkdir('artifacts/workspace-v3-ui', { recursive: true });
-  const child: ChildProcess = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'], {
-    env: { ...process.env, VITE_ADAPTIVE_STUDIO_PREVIEW: 'true' },
-    shell: process.platform === 'win32',
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  child.stdout?.on('data', chunk => processOutput.push(String(chunk)));
-  child.stderr?.on('data', chunk => processOutput.push(String(chunk)));
+
+  const { base, viteChild } = resolveBase();
+
+  if (!process.env.BASE_URL) {
+    await waitForVite(base);
+  }
+
+  let childProcess: ChildProcess | undefined;
   let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
   try {
-    await waitForVite();
     browser = await chromium.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
-    await page.goto(BASE, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('[data-testid="chat-scroll-region"]', { timeout: 20000 });
+
+    // Install diagnostic scripts BEFORE navigation to catch JS errors and console output
+    await page.addInitScript(() => {
+      (window as any).__capturedConsole = [];
+      (window as any).__networkErrors = [];
+      (window as any).__jsError = null;
+
+      // Capture all console messages
+      const origLog = console.log;
+      const origError = console.error;
+      const origWarn = console.warn;
+      console.log = (...args: any[]) => { (window as any).__capturedConsole.push({ level: 'log', args }); origLog.apply(console, args); };
+      console.error = (...args: any[]) => { (window as any).__capturedConsole.push({ level: 'error', args }); origError.apply(console, args); };
+      console.warn = (...args: any[]) => { (window as any).__capturedConsole.push({ level: 'warn', args }); origWarn.apply(console, args); };
+
+      // Capture unhandled JS errors
+      window.addEventListener('error', (e) => {
+        (window as any).__jsError = e?.error?.stack || String(e?.error);
+      });
+      window.addEventListener('unhandledrejection', (e) => {
+        (window as any).__jsError = e?.reason?.stack || String(e?.reason);
+      });
+
+      // Capture network errors (failed script loads)
+      const origFetch = fetch;
+      window.fetch = async (...args: any[]) => {
+        try {
+          return await origFetch(...args);
+        } catch (err) {
+          (window as any).__networkErrors.push({ url: args[0], error: String(err) });
+          throw err;
+        }
+      };
+    });
+
+    await page.goto(base, { waitUntil: 'load' });
+    // Wait for DOM attachment (not visibility) — CI runners need extra time for React hydration.
+    try {
+      await page.waitForSelector('[data-testid="chat-scroll-region"]', { state: 'attached', timeout: 30000 });
+    } catch (e) {
+      // Capture diagnostics before throwing
+      const bodyText = await page.textContent('body') || '';
+      const testIds = await page.evaluate(() =>
+        Array.from(document.querySelectorAll('[data-testid]')).map(el => el.getAttribute('data-testid'))
+      );
+      const consoleMessages = await page.evaluate(() => {
+        return (window as any).__capturedConsole || [];
+      });
+      const networkErrors = await page.evaluate(() => {
+        return (window as any).__networkErrors || [];
+      });
+      // Try to get the JS error from the page
+      const jsError = await page.evaluate(() => {
+        return (window as any).__jsError;
+      });
+      console.error('=== REACT HYDRATION DIAGNOSTICS ===');
+      console.error('Body text length:', bodyText.length);
+      console.error('Body HTML snippet:', bodyText.slice(0, 500));
+      console.error('Test IDs found:', testIds);
+      console.error('Console messages:', JSON.stringify(consoleMessages.slice(-10), null, 2));
+      console.error('Network errors:', JSON.stringify(networkErrors.slice(-5), null, 2));
+      console.error('JS Error:', jsError);
+      console.error('=== END DIAGNOSTICS ===');
+
+      throw new Error(
+        `[data-testid="chat-scroll-region"] not attached after 30s. Body: ${bodyText.length} chars, testIds: [${testIds.join(', ')}]. See logs for diagnostics.`
+      );
+    }
     if (await page.locator('.aira-adaptive-mode-toggle').count()) {
       throw new Error('Duplicate header mode selector must not appear in Workspace V3');
     }
@@ -148,9 +232,19 @@ async function main() {
     });
     if (!focusStayedInside) throw new Error('Shift+Tab escaped mobile navigation');
     await page.keyboard.press('Escape');
-    await page.waitForFunction(() =>
-      document.activeElement?.getAttribute('aria-label') === 'Open sidebar navigation'
-    );
+    // CI runners are slower to restore focus after Escape key dismissal.
+    let escapeFocusRestored = false;
+    for (let attempt = 0; attempt < 5 && !escapeFocusRestored; attempt++) {
+      await page.waitForTimeout(200);
+      try {
+        escapeFocusRestored = await page.evaluate(() =>
+          document.activeElement?.getAttribute('aria-label') === 'Open sidebar navigation'
+        );
+      } catch {
+        // Page may still be transitioning.
+      }
+    }
+    if (!escapeFocusRestored) throw new Error('Escape key dismiss did not restore focus to trigger button');
     if (await page.locator('[data-testid="sidebar-drawer"]').count()) {
       await page.locator('[data-testid="sidebar-drawer"]').waitFor({ state: 'hidden' });
     }
@@ -158,14 +252,51 @@ async function main() {
     // trigger. Checking the click paths catches a regression masked by Escape.
     await openSidebar.click();
     await closeSidebar.click();
-    await page.waitForFunction(() =>
-      document.activeElement?.getAttribute('aria-label') === 'Open sidebar navigation'
-    );
+    // Retry focus restoration after close button click (CI runners can be slow).
+    let closeBtnFocusRestored = false;
+    for (let attempt = 0; attempt < 5 && !closeBtnFocusRestored; attempt++) {
+      await page.waitForTimeout(200);
+      try {
+        closeBtnFocusRestored = await page.evaluate(() =>
+          document.activeElement?.getAttribute('aria-label') === 'Open sidebar navigation'
+        );
+      } catch {
+        // Page may still be transitioning.
+      }
+    }
+    if (!closeBtnFocusRestored) throw new Error('Close button dismiss did not restore focus to trigger button');
     await openSidebar.click();
-    await page.mouse.click(380, 180);
-    await page.waitForFunction(() =>
-      document.activeElement?.getAttribute('aria-label') === 'Open sidebar navigation'
-    );
+      // Dismiss sidebar by clicking on the backdrop element directly.
+      // locator.click() natively dispatches DOM pointer events — must reach the backdrop, not fall back to Escape.
+      // At narrow viewports the right-aligned drawer covers most of the screen; click near the left edge
+      // (outside the drawer bounds) so Playwright's hit-test lands on the backdrop itself.
+      const backdrop = page.locator('[data-testid="sidebar-backdrop"]');
+      await backdrop.waitFor({ state: 'visible' });
+      const { width } = await page.viewportSize();
+      await backdrop.click({ position: { x: Math.max(10, width - 320), y: 50 } });
+
+    // Wait for the sidebar to close (drawer opacity → 0 via Framer Motion exit animation).
+    // Both drawer and backdrop unmount when isOpen=false; the drawer animates out first.
+    await page.waitForFunction(() => {
+      const drawer = document.querySelector('[data-testid="sidebar-drawer"]');
+      if (!drawer) return true; // already unmounted
+      const opacity = getComputedStyle(drawer).opacity;
+      return parseFloat(opacity) <= 0.01;
+    }, { timeout: 5000 });
+
+    // Retry focus restoration after backdrop dismiss (CI runners can be slow).
+    let focusRestored = false;
+    for (let attempt = 0; attempt < 10 && !focusRestored; attempt++) {
+      await page.waitForTimeout(200);
+      try {
+        focusRestored = await page.evaluate(() =>
+          document.activeElement?.getAttribute('aria-label') === 'Open sidebar navigation'
+        );
+      } catch {
+        // Page may still be transitioning.
+      }
+    }
+    if (!focusRestored) throw new Error('Sidebar backdrop dismiss did not restore focus to trigger button');
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByRole('button', { name: 'Use dark theme' }).click();
@@ -205,7 +336,8 @@ async function main() {
     await page.close();
   } finally {
     await browser?.close();
-    child.kill('SIGTERM');
+    viteChild?.kill('SIGTERM');
+    childProcess?.kill('SIGTERM');
   }
 }
 main().catch(err => { console.error(err); process.exitCode = 1; });

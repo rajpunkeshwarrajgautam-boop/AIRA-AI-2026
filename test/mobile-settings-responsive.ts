@@ -64,8 +64,10 @@ async function metrics(page: Page) {
   })()`);
 }
 
+const channel: 'msedge' | undefined = (process.env.PLAYWRIGHT_CHANNEL as 'msedge' | undefined) || (process.platform === 'win32' ? 'msedge' : undefined);
+
 async function main() {
-  const browser = await chromium.launch({ headless: true, channel: 'msedge' });
+  const browser = await chromium.launch({ headless: true, channel });
   try {
     for (const [width, height] of SIZES) {
       const context = await browser.newContext({

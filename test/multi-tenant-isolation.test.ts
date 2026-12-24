@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'crypto';
 import {
+  RunSchema,
   type ExecutionPrincipal
 } from '../packages/contracts/src/index.js';
 import {
@@ -105,21 +106,92 @@ describe('F2 — Workflow Execution & Builder Artifact Multi-Tenant Isolation', 
       };
       await wfRepo.saveWorkflowRun(wfRunA);
 
-      // Account B attempts to cancel Account A's workflow -> strictly rejected
+      // Foreign principals remain unauthorized even with cancellation scope.
+      const foreignPrincipal: ExecutionPrincipal = {
+        ...accountB,
+        scopes: ['workflow:cancel']
+      };
+
       await assert.rejects(
-        async () => {
-          await wfEngine.cancelWorkflow(wfRunA.id, accountB);
-        },
+        wfEngine.cancelWorkflow(wfRunA.id, foreignPrincipal),
         /Unauthorized: Principal "usr_principal_beta_42" does not match workflow owner/
       );
 
-      // Verify state was not altered
+      // Foreign approval resolution must also fail closed.
+      await assert.rejects(
+        wfEngine.resolveStepApproval(
+          wfRunA.id,
+          'step_deploy',
+          'APPROVED',
+          foreignPrincipal
+        ),
+        /Unauthorized: Approval principal/
+      );
+
+      // Ownership alone must not bypass capability authorization.
+      await assert.rejects(
+        wfEngine.cancelWorkflow(wfRunA.id, accountA),
+        /Forbidden:.*lacks capability to cancel workflows/
+      );
+
+      const authorizedOwner: ExecutionPrincipal = {
+        ...accountA,
+        scopes: ['workflow:cancel']
+      };
+
+      // Missing parent-run authority must fail closed.
+      await assert.rejects(
+        wfEngine.cancelWorkflow(wfRunA.id, authorizedOwner),
+        /authoritative parent-run workspace context/
+      );
+
+      // Persist a valid authoritative parent run.
+      await runRepo.saveRun(RunSchema.parse({
+        id: wfRunA.runId,
+        principalId: accountA.userId,
+        sessionId: accountA.sessionId,
+        workspaceId: accountA.workspaceId,
+        intent: 'WORKFLOW',
+        state: 'RUNNING',
+        modelPolicy: { model: 'mock-deterministic' },
+        prompt: 'Multi-tenant cancellation certification',
+        content: '',
+        thinking: '',
+        toolsUsed: [],
+        toolCalls: [],
+        toolResults: [],
+        artifacts: [],
+        citations: [],
+        stepCount: 0,
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      }));
+
+      // Even the owner must not cross workspace boundaries.
+      await assert.rejects(
+        wfEngine.cancelWorkflow(wfRunA.id, {
+          ...authorizedOwner,
+          workspaceId: accountB.workspaceId
+        }),
+        /Workspace mismatch/
+      );
+
+      // Every rejected operation must leave workflow state unchanged.
       const currentRun = await wfRepo.getWorkflowRun(wfRunA.id);
       assert.equal(currentRun?.state, 'WAITING_FOR_APPROVAL');
 
-      // Owner Account A successfully cancels workflow
-      const ownerCancel = await wfEngine.cancelWorkflow(wfRunA.id, accountA);
-      assert.equal(ownerCancel, true, 'Legitimate owner must be permitted to cancel workflow run');
+      // Authorized owner in the correct workspace can cancel.
+      const ownerCancel = await wfEngine.cancelWorkflow(
+        wfRunA.id,
+        authorizedOwner
+      );
+
+      assert.equal(
+        ownerCancel,
+        true,
+        'Authorized owner must be permitted to cancel'
+      );
+
       const postCancelRun = await wfRepo.getWorkflowRun(wfRunA.id);
       assert.equal(postCancelRun?.state, 'CANCELLED');
     });

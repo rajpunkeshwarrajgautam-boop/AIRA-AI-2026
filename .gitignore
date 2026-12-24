@@ -57,6 +57,7 @@ agentdb.rvf.idmap.json
 .agents/teamwork/
 
 tmp/
+.tmp/
 .hallmark/
 
 .aider*

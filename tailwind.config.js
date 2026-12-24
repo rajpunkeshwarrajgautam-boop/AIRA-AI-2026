@@ -9,11 +9,16 @@ export default {
     extend: {
       colors: {
         aira: {
-          navy: '#181715',
-          blue: '#A9583E',
-          silver: '#EFE9DE',
-          porcelain: '#FAF9F5',
-          gold: '#E8A55A',
+          clay: '#0a1a1a',
+          cream: '#fffaf0',
+          surface: '#faf5e8',
+          border: '#ebe6d6',
+          ochre: '#e8b94a',
+          // Legacy aliases — mapped to AIRA primary palette for backward compatibility
+          blue: { DEFAULT: '#0a0a0a', hover: '#262626', light: 'rgba(10, 10, 10, 0.08)' },
+          silver: '#3a3a3a',
+          navy: '#0a1a1a',
+          cyan: '#1a3a3a',
         },
         claude: {
           bg: {
@@ -47,10 +52,19 @@ export default {
           onAccent: 'var(--accent-on)',
           accentInk: 'var(--accent-ink)',
           terracotta: {
-            DEFAULT: 'var(--accent-terracotta)',
-            hover: 'var(--accent-terracotta-hover)',
-            light: 'rgba(204, 120, 92, 0.12)',
-            dark: 'rgba(204, 120, 92, 0.25)',
+            DEFAULT: 'var(--accent-primary, #0a0a0a)',
+            hover: 'var(--accent-primary-hover, #262626)',
+            light: 'rgba(10, 10, 10, 0.08)',
+            dark: 'rgba(10, 10, 10, 0.18)',
+          },
+          feature: {
+            pink: '#ff4d8b',
+            teal: '#1a3a3a',
+            lavender: '#b8a4ed',
+            peach: '#ffb084',
+            ochre: '#e8b94a',
+            mint: '#a4d4c5',
+            coral: '#ff6b5a',
           },
           amber: {
             DEFAULT: '#D97706',
@@ -60,17 +74,17 @@ export default {
         },
       },
       fontFamily: {
-        serif: ['Copernicus', 'Tiempos Headline', 'Cormorant Garamond', 'Newsreader', 'Georgia', 'serif'],
-        sans: ['StyreneB', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        serif: ['Plain Black', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
         mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
       },
       boxShadow: {
-        'claude-input': '0 0 0 1px rgba(45, 40, 30, 0.08), 0 2px 4px rgba(45, 40, 30, 0.02), 0 12px 28px -4px rgba(45, 40, 30, 0.06)',
-        'claude-input-dark': '0 0 0 1px rgba(255, 255, 255, 0.08), 0 2px 6px rgba(0, 0, 0, 0.3), 0 16px 36px -6px rgba(0, 0, 0, 0.5)',
-        'claude-card': '0 0 0 1px rgba(45, 40, 30, 0.06), 0 1px 3px rgba(45, 40, 30, 0.03)',
-        'claude-card-hover': '0 0 0 1px rgba(204, 120, 92, 0.25), 0 4px 16px -2px rgba(45, 40, 30, 0.08)',
-        'claude-popup': '0 0 0 1px rgba(45, 40, 30, 0.08), 0 20px 50px -10px rgba(0, 0, 0, 0.16)',
-        'claude-popup-dark': '0 0 0 1px rgba(255, 255, 255, 0.1), 0 20px 50px -10px rgba(0, 0, 0, 0.6)',
+        'claude-input': '0 0 0 1px rgba(10, 10, 10, 0.08), 0 2px 4px rgba(10, 10, 10, 0.02), 0 12px 28px -4px rgba(10, 10, 10, 0.06)',
+        'claude-input-dark': '0 0 0 1px rgba(255, 250, 240, 0.08), 0 2px 6px rgba(0, 0, 0, 0.3), 0 16px 36px -6px rgba(0, 0, 0, 0.5)',
+        'claude-card': '0 0 0 1px rgba(10, 10, 10, 0.06), 0 1px 3px rgba(10, 10, 10, 0.03)',
+        'claude-card-hover': '0 0 0 1px rgba(255, 107, 90, 0.25), 0 4px 16px -2px rgba(10, 10, 10, 0.08)',
+        'claude-popup': '0 0 0 1px rgba(10, 10, 10, 0.08), 0 20px 50px -10px rgba(0, 0, 0, 0.16)',
+        'claude-popup-dark': '0 0 0 1px rgba(255, 250, 240, 0.1), 0 20px 50px -10px rgba(0, 0, 0, 0.6)',
       },
       keyframes: {
         shimmer: {

@@ -815,7 +815,7 @@ export const UnifiedWorkspace: React.FC<UnifiedWorkspaceProps> = ({
 
             {/* TAB: CODE */}
             {activeTab === 'code' && artifact && (
-              <div className="w-full h-full flex flex-col min-h-0 bg-[#0d1117] text-slate-200 text-xs font-mono">
+              <div className="w-full h-full flex flex-col min-h-0 bg-[#0a1a1a] text-slate-200 text-xs font-mono">
                 <div className="h-8 px-4 flex items-center justify-between border-b border-white/10 bg-black/20 text-[11px] text-slate-400">
                   <span>{artifact.title} · {artifact.language || 'text'}</span>
                   <span>{currentContent.split('\n').length} lines</span>

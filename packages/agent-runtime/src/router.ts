@@ -37,6 +37,10 @@ export class ServerIntentRouter {
     const sideEffectLevel = this.classifySideEffect(promptLower);
     const policyApprovalMandatory = (sideEffectLevel === 'DESTRUCTIVE' || sideEffectLevel === 'WRITE');
 
+    // Negation guard: detect when user explicitly declines scheduling/automation.
+    // Passed through metadata for downstream executors to check before createAutomation().
+    const hasAutomationNegation = /\b(do\s+not|don't|won't|never|no\s+(need|require|schedule|create|setup)|avoid\s+(?:creating\s+)?(?:an?\s+)?(automation|scheduler|cron\s*job|scheduled\s+task)|refuse\s+to\s+(?:create|schedule|set\s+up)|prevent\s+.*from\s+(?:creating|scheduling)|(?:skip|suppress)\s+.*(automation|schedule|cron))\b/i.test(promptLower);
+
     // 2. Semantic Analysis (Contextual Referents, Fast Paths, Explanation vs Execution)
     const history = input.conversationHistory ||
       (input.context?.history as any) ||
@@ -76,7 +80,8 @@ export class ServerIntentRouter {
           clarificationPrompt: semanticAnalysis.clarificationPrompt,
           reasoningStrategy: semanticAnalysis.reasoningStrategy,
           detectedSubject: semanticAnalysis.detectedSubject,
-          topic: semanticAnalysis.topic
+          topic: semanticAnalysis.topic,
+          automationProhibited: hasAutomationNegation ? true : undefined
         }
       };
       return this.finalizeDecision(decision, policyApprovalMandatory);
@@ -85,6 +90,7 @@ export class ServerIntentRouter {
     // 2. Deterministic Rule Matching
     const deterministicDecision = this.matchDeterministicRules(promptLower, input.advisoryIntent, sideEffectLevel);
     if (deterministicDecision) {
+      deterministicDecision.metadata = { ...deterministicDecision.metadata, automationProhibited: hasAutomationNegation ? true : undefined };
       return this.finalizeDecision(deterministicDecision, policyApprovalMandatory);
     }
 
@@ -93,6 +99,7 @@ export class ServerIntentRouter {
       try {
         const modelDecision = await this.classifyWithModel(rawPrompt, input.advisoryIntent, sideEffectLevel);
         if (modelDecision) {
+          modelDecision.metadata = { ...modelDecision.metadata, automationProhibited: hasAutomationNegation ? true : undefined };
           return this.finalizeDecision(modelDecision, policyApprovalMandatory);
         }
       } catch {
@@ -111,7 +118,7 @@ export class ServerIntentRouter {
       sideEffectLevel: 'NONE',
       approvalRequired: false,
       capabilities: [targetInfo.capabilityId],
-      metadata: { fallback: true }
+      metadata: { fallback: true, automationProhibited: hasAutomationNegation ? true : undefined }
     };
   }
 
@@ -178,6 +185,8 @@ export class ServerIntentRouter {
 
     // Rule B: Scheduled Automations (Creation vs Management)
     const isAutomationManagement = /\b(delete|cancel|remove|stop|disable|drop)\s+.*(automation|job|task|cron|workflow)\b/i.test(text);
+    // Negation guard moved to semantic-reasoner.ts Fast Path C2 which handles mixed prompts properly.
+    // This layer only gates positive automation requests via isAutomationManagement (delete/cancel intent).
     const isAutomation = !isAutomationManagement && (
       /\b(every\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday|day|morning|night|week|month|hour)|(?:run|execute|schedule)\s+(an?\s+)?(?:daily|weekly|hourly|monthly)\s+(?:job|task|check|run|automation)|schedule\s+.*(job|automation|task|run|check|backup)|create\s+(an?\s+)?automation|setup\s+(an?\s+)?automation|cron\s+expression)\b/.test(text) ||
       (advisoryIntent === 'AUTOMATION_CREATE')

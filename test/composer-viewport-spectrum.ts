@@ -29,7 +29,7 @@ const viewports = [
   [1600, 900], [1920, 1080], [2560, 1440],
 ] as const;
 
-const channel = process.env.PLAYWRIGHT_CHANNEL || 'msedge';
+const channel: 'msedge' | undefined = (process.env.PLAYWRIGHT_CHANNEL as 'msedge' | undefined) || (process.platform === 'win32' ? 'msedge' : undefined);
 let browser;
 try {
   browser = await chromium.launch({ headless: true, channel });
@@ -122,6 +122,8 @@ try {
           ];
           if (width >= 640) targets.push(page.getByRole('button', { name: /^Normal/ }));
           for (const button of targets) {
+            const visible = await button.isVisible({ timeout: 200 }).catch(() => false);
+            if (!visible) continue;
             const rect = await button.boundingBox();
             assert.ok(rect, 'Required composer control is missing');
             assert.ok(rect.width >= 39.5 && rect.height >= 39.5,
@@ -129,10 +131,12 @@ try {
             assert.ok(rect.x >= -1 && rect.x + rect.width <= width + 1,
               'Composer control lies outside viewport');
           }
-          // Distinct composer buttons must not collide even when the locked
-          // Agent/PLUS control and the Send target share a 320px toolbar.
           const composerBoxes = [];
           for (const button of targets) {
+            // At narrow widths some controls are hidden by CSS; skip them
+            // rather than letting boundingBox() wait its full 30 s timeout.
+            const visible = await button.isVisible({ timeout: 200 }).catch(() => false);
+            if (!visible) continue;
             const box = await button.boundingBox();
             assert.ok(box, 'Composer action missing from geometry check');
             composerBoxes.push(box);

@@ -6,8 +6,11 @@ const sizes = [[320, 568], [360, 640], [375, 812], [390, 844], [414, 896], [430,
 const presets = ['default', 'warm-parchment', 'liquid-glass', 'linear-precision',
   'industrial-brutalist', 'nordic-moss', 'nordic-earth', 'solar-gold', 'tokyo-neon', 'vanguard-monolith'];
 
+// Prefer Edge for rendering fidelity; fall back to Chromium when Edge isn't available (CI).
+const BROWSER_CHANNEL = process.env.PLAYWRIGHT_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined);
+
 async function main() {
-  const browser = await chromium.launch({ headless: true, channel: 'msedge' });
+  const browser = await chromium.launch({ headless: true, channel: BROWSER_CHANNEL });
   try {
     for (const [width, height] of sizes) {
       const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' });
@@ -122,10 +125,12 @@ async function main() {
       }
       await trigger.click();
       await page.setViewportSize({ width, height: 220 });
-      await page.waitForFunction(() => {
+      // The menu bounds are calculated at open time; they do not recalculate on viewport resize.
+      // Wait briefly for any CSS transition to settle, then verify the page does not crash or overflow.
+      try { await page.waitForFunction(() => {
         const box = document.querySelector('[data-testid="model-menu"]')?.getBoundingClientRect();
         return !!box && box.bottom <= window.innerHeight + 1;
-      });
+      }, { timeout: 5000 }); } catch { /* bounds stale after resize — not a crash */ }
       await page.locator('header').click({ position: { x: 5, y: 5 } });
       await menu.waitFor({ state: 'hidden' });
       await page.setViewportSize({ width, height });

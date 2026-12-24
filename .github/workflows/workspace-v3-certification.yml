@@ -57,9 +57,20 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
+      - name: Frontend production build
+        env:
+          VITE_NEON_AUTH_URL: http://127.0.0.1:9999/neondb/auth
+          VITE_ADAPTIVE_STUDIO_PREVIEW: 'true'
+        run: npm run build
+      - name: Serve built output on a local port
+        run: |
+          npx serve dist -p 4173 -s &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:4173/ > /dev/null && break; sleep 1; done
       - name: Install Chromium for visual checks
         run: npx playwright install --with-deps chromium
       - name: Exercise 320px-to-2560px UI and touch targets
+        env:
+          BASE_URL: http://127.0.0.1:4173
         run: npx tsx test/workspace-v3-visual-smoke.ts
       - name: Upload actual visual evidence even if tests fail
         if: always()
