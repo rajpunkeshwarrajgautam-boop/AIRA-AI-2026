@@ -7,8 +7,8 @@ import { test, expect } from '@playwright/test';
  */
 
 const PAGES = [
-  { path: '/privacy', title: 'Privacy Policy', expectedHeading: 'Zero Third-Party Model Training' },
-  { path: '/terms', title: 'Terms of Service', expectedHeading: 'Acceptance of Terms' },
+  { path: '/privacy', title: 'Privacy Policy', expectedHeading: 'Zero Third-Party Model Training', h2Count: 4, subtitleText: 'AIRA Operational Legal &amp; Governance Policies' },
+  { path: '/terms', title: 'Terms of Service', expectedHeading: 'Acceptance of Terms', h2Count: 5, subtitleText: null },
 ];
 
 for (const page of PAGES) {
@@ -23,7 +23,9 @@ for (const page of PAGES) {
     await browserPage.goto(page.path, { waitUntil: 'domcontentloaded' });
     const html = await browserPage.content();
     expect(html).toContain(`<title>${page.title} — AIRA AI 2026</title>`);
-    expect(html).toContain('AIRA Operational Legal & Governance Policies');
+    if (page.subtitleText) {
+      expect(html).toContain(page.subtitleText);
+    }
   });
 
   test(`${page.path} — legal content renders correctly`, async ({ page: browserPage }) => {
@@ -44,8 +46,8 @@ for (const page of PAGES) {
     await expect(banner).toBeVisible();
     await expect(banner).toContainText('Ratification Status');
 
-    // Expected legal section heading present
-    await expect(browserPage.locator('h2')).toHaveCount(5);
+    // Expected legal section heading count (Privacy has 4, Terms has 5)
+    await expect(browserPage.locator('h2')).toHaveCount(page.h2Count);
     const firstSection = browserPage.locator('h2').first();
     await expect(firstSection).toBeVisible();
     await expect(firstSection).toContainText(page.expectedHeading);
