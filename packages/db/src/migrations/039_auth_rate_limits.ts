@@ -14,9 +14,11 @@ export async function up(knex: Knex): Promise<void> {
     table.timestamp('expires_at').notNullable()
   })
 
-  // Partial index for periodic cleanup of expired entries
+  // B-tree index on expires_at for bounded cleanup queries.
+  // Uses a regular (non-partial) index because NOW() is STABLE, not IMMUTABLE —
+  // PostgreSQL rejects partial indexes with non-immutable predicate functions.
   await knex.schema.raw(
-    "CREATE INDEX IF NOT EXISTS idx_auth_rate_limits_expires ON auth_rate_limits (expires_at) WHERE expires_at < NOW()"
+    'CREATE INDEX IF NOT EXISTS idx_auth_rate_limits_expires ON auth_rate_limits (expires_at)'
   )
 }
 

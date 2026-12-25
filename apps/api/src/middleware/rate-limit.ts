@@ -1,45 +1,35 @@
 /**
  * Rate limiting configuration for auth endpoints.
  *
- * Uses a Neon PostgreSQL-backed store (PostgresRateLimitStore) so counters are shared
- * across all Vercel serverless instances — eliminating per-instance leakage that lets
- * attackers bypass limits by rotating through cold instances.
+ * Each limiter gets its own PostgresRateLimitStore instance with a unique namespace prefix,
+ * so counters are isolated per policy while sharing the same Neon PostgreSQL table.
+ * express-rate-limit v7 validates at creation time that no Store is reused across limiters.
  */
 
 import { rateLimit } from 'express-rate-limit'
+import { db } from '../../../../packages/db/src/index.js'
 import { PostgresRateLimitStore } from './rate-limit-store.js'
 
-const store = new PostgresRateLimitStore()
+function makeLimiter (windowMs: number, max: number, namespacePrefix: string): ReturnType<typeof rateLimit> {
+  // Each limiter MUST get its own Store instance — express-rate-limit v7 throws ERR_ERL_STORE_REUSE otherwise.
+  const store = new PostgresRateLimitStore(db, `${namespacePrefix}:`)
+
+  return rateLimit({
+    windowMs,
+    max,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { error: 'Too many requests. Please try again later.' },
+    keyGenerator: (req) => req.ip ?? 'unknown',
+    store
+  })
+}
 
 /** Strict limit for sign-up (prevent account enumeration / spam). */
-export const signUpLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hour
-  max: 5,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  message: { error: 'Too many registration attempts. Please try again later.' },
-  keyGenerator: (req) => req.ip ?? 'unknown',
-  store
-})
+export const signUpLimiter = makeLimiter(60 * 60 * 1000, 5, 'signup')
 
 /** Moderate limit for sign-in (prevent brute-force without blocking legitimate users). */
-export const signInLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 20,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  message: { error: 'Too many sign-in attempts. Please try again later.' },
-  keyGenerator: (req) => req.ip ?? 'unknown',
-  store
-})
+export const signInLimiter = makeLimiter(15 * 60 * 1000, 20, 'signin')
 
 /** General auth endpoint limiter for OAuth and other flows. */
-export const authLimiter = rateLimit({
-  windowMs: 60 * 1000, // 1 minute
-  max: 30,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  message: { error: 'Too many requests. Please try again later.' },
-  keyGenerator: (req) => req.ip ?? 'unknown',
-  store
-})
+export const authLimiter = makeLimiter(60 * 1000, 30, 'auth')
