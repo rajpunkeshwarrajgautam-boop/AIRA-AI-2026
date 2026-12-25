@@ -18,7 +18,7 @@ import {
   handleBffSession,
   handleBffSignOut
 } from './bff-session.js';
-import { handleBffSignUpOtpRequest, handleBffSignUpOtpVerify } from './otp-signup.js';
+import { handleEmailOtpSignIn, handleEmailOtpSendCode } from './email-otp-handler.js';
 
 /**
  * Register the first-party BFF routes after authentication and CSRF middleware.
@@ -38,15 +38,15 @@ export function registerBffRoutes(app: Express): void {
     });
   });
 
-  // ── OTP-based sign-up (RISK-2 remediation: eliminates account enumeration) ──
-  app.post('/api/auth/sign-up/otp/request', otpRequestLimiter, (req: Request, res: Response) => {
-    handleBffSignUpOtpRequest(req, res).catch((err) => {
-      res.status(500).json({ error: err.message || 'OTP request failed' });
+  // ── Native Neon Auth Email OTP (replaces custom OTP challenge store) ──
+  app.post('/api/auth/email-otp/send-code', otpRequestLimiter, (req: Request, res: Response) => {
+    handleEmailOtpSendCode(req, res).catch((err) => {
+      res.status(500).json({ error: err.message || 'OTP code send failed' });
     });
   });
-  app.post('/api/auth/sign-up/otp/verify', otpVerifyLimiter, (req: Request, res: Response) => {
-    handleBffSignUpOtpVerify(req, res).catch((err) => {
-      res.status(500).json({ error: err.message || 'OTP verification failed' });
+  app.post('/api/auth/email-otp/sign-in', otpVerifyLimiter, (req: Request, res: Response) => {
+    handleEmailOtpSignIn(req, res).catch((err) => {
+      res.status(500).json({ error: err.message || 'OTP sign-in failed' });
     });
   });
 
