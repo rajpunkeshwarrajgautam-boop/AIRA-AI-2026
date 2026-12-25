@@ -19,9 +19,14 @@ function failClosedHandler (req: Request, res: Response, _next: NextFunction): v
   res.status(503).json({ error: 'Service unavailable. Please try again later.' })
 }
 
+/** Error handler for PostgresRateLimitStore — returns false to re-throw (fail-closed). */
+function rateLimitDbErrorHandler (_error: unknown): boolean {
+  return false // re-throw → express-rate-limit handler will return 503
+}
+
 function makeLimiter (windowMs: number, max: number, namespacePrefix: string): ReturnType<typeof rateLimit> {
   // Each limiter MUST get its own Store instance — express-rate-limit v7 throws ERR_ERL_STORE_REUSE otherwise.
-  const store = new PostgresRateLimitStore(db, `${namespacePrefix}:`, failClosedHandler)
+  const store = new PostgresRateLimitStore(db, `${namespacePrefix}:`, rateLimitDbErrorHandler)
 
   return rateLimit({
     windowMs,
