@@ -33,3 +33,9 @@ export const signInLimiter = makeLimiter(15 * 60 * 1000, 20, 'signin')
 
 /** General auth endpoint limiter for OAuth and other flows. */
 export const authLimiter = makeLimiter(60 * 1000, 30, 'auth')
+
+/** Tight limit for OTP request (prevent code spam). */
+export const otpRequestLimiter = makeLimiter(60 * 60 * 1000, 3, 'otp_req')
+
+/** Limit for OTP verify (prevent brute-force on codes). */
+export const otpVerifyLimiter = makeLimiter(60 * 60 * 1000, 10, 'otp_ver')

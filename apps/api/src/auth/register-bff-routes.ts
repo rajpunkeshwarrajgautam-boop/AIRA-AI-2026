@@ -1,5 +1,5 @@
 import type { Express, Request, Response } from 'express';
-import { signUpLimiter, signInLimiter, authLimiter } from '../middleware/rate-limit.js';
+import { signUpLimiter, signInLimiter, authLimiter, otpRequestLimiter, otpVerifyLimiter } from '../middleware/rate-limit.js';
 import {
   handleBffSignUp,
   handleBffSignIn,
@@ -18,6 +18,7 @@ import {
   handleBffSession,
   handleBffSignOut
 } from './bff-session.js';
+import { handleBffSignUpOtpRequest, handleBffSignUpOtpVerify } from './otp-signup.js';
 
 /**
  * Register the first-party BFF routes after authentication and CSRF middleware.
@@ -36,6 +37,19 @@ export function registerBffRoutes(app: Express): void {
       res.status(500).json({ error: err.message || 'BFF sign up failed' });
     });
   });
+
+  // ── OTP-based sign-up (RISK-2 remediation: eliminates account enumeration) ──
+  app.post('/api/auth/sign-up/otp/request', otpRequestLimiter, (req: Request, res: Response) => {
+    handleBffSignUpOtpRequest(req, res).catch((err) => {
+      res.status(500).json({ error: err.message || 'OTP request failed' });
+    });
+  });
+  app.post('/api/auth/sign-up/otp/verify', otpVerifyLimiter, (req: Request, res: Response) => {
+    handleBffSignUpOtpVerify(req, res).catch((err) => {
+      res.status(500).json({ error: err.message || 'OTP verification failed' });
+    });
+  });
+
   app.post('/api/auth/request-password-reset', authLimiter, (req: Request, res: Response) => {
     handleBffRequestPasswordReset(req, res).catch((err) => {
       res.status(500).json({ error: err.message || 'Password reset request failed' });

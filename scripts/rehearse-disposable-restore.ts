@@ -102,7 +102,8 @@ export const EXPECTED_MIGRATIONS = Object.freeze([
   '036_gst_invoice_compliance_snapshots.ts',
   '037_workflow_runs_workspace_id.ts',
   '038_enterprise_rbac.ts',
-  '039_auth_rate_limits.ts'
+  '039_auth_rate_limits.ts',
+  '040_otp_challenges.ts'
 ]);
 
 // ============================================================================
@@ -163,6 +164,7 @@ export const EXPECTED_TABLES = Object.freeze([
   'workspace_promo_events',
   'guest_migration_ledger',
   'auth_rate_limits',
+  'otp_challenges',
   'knex_migrations',
   'knex_migrations_lock'
 ]);
