@@ -30,19 +30,29 @@ function getTransporter(): Transporter | null {
   return transporter
 }
 
-/** Send an OTP verification code to the given email address. */
+/** Send an OTP verification code to the given email address. Throws if SMTP not configured or delivery fails. */
 export async function sendOtpEmail(to: string, code: string): Promise<void> {
   const transport = getTransporter()
   if (!transport) {
-    // SMTP not configured — log and silently skip (dev/staging may lack SMTP).
-    // In production this should never happen; a startup check enforces it.
-    return
+    throw new Error('SMTP not configured — OTP email delivery unavailable')
   }
 
-  await transport.sendMail({
-    from: EMAIL_FROM,
-    to,
-    subject: 'Verify your AIRA account',
-    text: `Your verification code is ${code}. It expires in 5 minutes.\n\nIf you didn't request this code, ignore this email.`
-  })
+  try {
+    await transport.sendMail({
+      from: EMAIL_FROM,
+      to,
+      subject: 'Verify your AIRA account',
+      text: `Your verification code is ${code}. It expires in 5 minutes.\n\nIf you didn't request this code, ignore this email.`
+    })
+  } catch (err) {
+    console.error('[sendOtpEmail] SMTP delivery failed for', to, ':', err instanceof Error ? err.message : 'unknown')
+    throw new Error(`OTP email delivery failed: ${err instanceof Error ? err.message : 'unknown'}`)
+  }
+}
+
+/** Validate that required SMTP configuration is present. Returns ok=true when configured. */
+export function validateSmtpConfig(): { ok: boolean; error?: string } {
+  if (!SMTP_HOST) return { ok: false, error: 'SMTP_HOST not configured — OTP email delivery will be unavailable' }
+  if (SMTP_PORT <= 0 || SMTP_PORT > 65535) return { ok: false, error: `Invalid SMTP_PORT: ${SMTP_PORT}` }
+  return { ok: true }
 }

@@ -1354,7 +1354,7 @@ async function handleBffOAuthCallback(req: Request, res: Response, provider: Bff
 
     res.redirect(302, `${clientOrigin}/?auth_success=1`);
   } catch (err: any) {
-    console.error('[handleBffOAuthCallback] OAuth exchange error:', err?.code || err?.message || 'unknown');
+    console.error('[handleBffOAuthCallback] OAuth exchange error:', err?.code || 'unknown');
     // Normalize all error redirects to prevent account enumeration.
     res.redirect(302, `${clientOrigin}/?auth_error=authentication_failed`);
   }

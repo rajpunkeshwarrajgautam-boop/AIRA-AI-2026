@@ -142,8 +142,13 @@ export class OtpChallengeStore {
       .onConflict('key')
       .merge({ code_hash: codeHash, expires_at: expiresAt, attempts: 0 })
 
-    // Deliver the OTP code via email (silently skips if SMTP not configured)
-    sendOtpEmail(email, code).catch(() => {})
+    // Deliver the OTP code via email — log failure but do not block OTP storage
+    try {
+      await sendOtpEmail(email.trim(), code)
+    } catch (emailErr: unknown) {
+      const msg = emailErr instanceof Error ? emailErr.message : 'unknown'
+      console.error('[OtpChallengeStore] Email delivery failed for', email, ':', msg)
+    }
 
     return code
   }
@@ -217,7 +222,13 @@ export async function handleBffSignUpOtpRequest(_req: Request, res: Response): P
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Internal server error'
     console.error('[OtpSignup] OTP request failed:', message)
-    res.status(500).json({ error: 'Failed to process verification request' })
+
+    // Distinguish SMTP configuration errors from other failures
+    if (message.includes('SMTP') || message.includes('not configured')) {
+      res.status(503).json({ error: 'Email service unavailable. Please try again later.' })
+    } else {
+      res.status(500).json({ error: 'Failed to process verification request' })
+    }
   }
 }
 
