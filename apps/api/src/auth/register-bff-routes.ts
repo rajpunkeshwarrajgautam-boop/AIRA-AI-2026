@@ -40,13 +40,13 @@ export function registerBffRoutes(app: Express): void {
 
   // ── Native Neon Auth Email OTP (replaces custom OTP challenge store) ──
   app.post('/api/auth/email-otp/send-code', otpRequestLimiter, (req: Request, res: Response) => {
-    handleEmailOtpSendCode(req, res).catch((err) => {
-      res.status(500).json({ error: err.message || 'OTP code send failed' });
+    handleEmailOtpSendCode(req, res).catch(() => {
+      res.status(503).json({ error: 'Email verification temporarily unavailable' });
     });
   });
   app.post('/api/auth/email-otp/sign-in', otpVerifyLimiter, (req: Request, res: Response) => {
-    handleEmailOtpSignIn(req, res).catch((err) => {
-      res.status(500).json({ error: err.message || 'OTP sign-in failed' });
+    handleEmailOtpSignIn(req, res).catch(() => {
+      res.status(503).json({ error: 'Verification processing failed' });
     });
   });
 

@@ -3,7 +3,6 @@ import {
   X,
   Lock,
   Mail,
-  User,
   ShieldCheck,
   CheckCircle2,
   AlertCircle,
@@ -35,14 +34,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
   const [_currentSession, setCurrentSession] = useState<NeonSessionData | null>(() => neonAuth.getCurrentSession());
 
   // Form states
-  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [recoveryToken, setRecoveryToken] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [preserveGuestData, setPreserveGuestData] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
+  const [useEmailOtp, setUseEmailOtp] = useState(false);
+  const [otpChallengeEmail, setOtpChallengeEmail] = useState<string | null>(null);
+  const [otpCode, setOtpCode] = useState('');
+  const otpRequestEpoch = useRef(0);
+  const otpCodeRef = useRef<HTMLInputElement>(null);
 
   // Direct OAuth provider linking & recovery states
   const [linkedProviders, setLinkedProviders] = useState<Array<{ provider: 'google' | 'github'; email?: string; linkedAt: number }>>([]);
@@ -147,6 +149,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
+  useEffect(() => {
+    otpRequestEpoch.current++;
+    setOtpChallengeEmail(null);
+    setOtpCode('');
+    setUseEmailOtp(false);
+  }, [isOpen, activeTab]);
+
+  useEffect(() => {
+    if (isOpen && otpChallengeEmail) otpCodeRef.current?.focus();
+  }, [isOpen, otpChallengeEmail]);
+
   // WCAG 2.4.3 Focus Mode — trap Tab/Shift+Tab inside dialog; Escape → onClose
   useFocusTrap({ isActive: isOpen, onEscape: onClose });
 
@@ -178,41 +191,149 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
     }
   };
 
-  const handleSignUp = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const resetOtpChallenge = () => {
+    otpRequestEpoch.current++;
+    setOtpChallengeEmail(null);
+    setOtpCode('');
+    setSuccessMessage(null);
+    setErrorMessage(null);
+  };
+
+  const requestOtp = async () => {
+    if (isLoading) return;
+    const target = otpChallengeEmail || email.trim();
+    const epoch = ++otpRequestEpoch.current;
     setErrorMessage(null);
     setSuccessMessage(null);
     setIsLoading(true);
-
     try {
-      if (!name.trim()) {
-        throw new Error('Please enter your full name');
-      }
-      if (!email.trim()) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target)) {
         throw new Error('Please enter a valid email address');
       }
-      if (password.length < 8) {
-        throw new Error('Password must be at least 8 characters long');
+      await neonAuth.sendOtpCode({ email: target });
+      if (epoch !== otpRequestEpoch.current) return;
+      setOtpChallengeEmail(target);
+      setOtpCode('');
+      setSuccessMessage('If delivery is available, check your email for a verification code.');
+      announce('Enter your email verification code', 'polite');
+      otpCodeRef.current?.focus();
+    } catch (err: unknown) {
+      if (epoch === otpRequestEpoch.current) {
+        setErrorMessage(err instanceof Error ? err.message : 'Could not request a code. Please try again.');
       }
-      if (password !== confirmPassword) {
-        throw new Error('Passwords do not match');
-      }
-
-      const { user } = await neonAuth.signUp({
-        name: name.trim(),
-        email: email.trim(),
-        password,
-        preserveGuestData
-      });
-      setSuccessMessage(`Account created successfully! Welcome to AIRA, ${user.name}!`);
-      announce('Account created successfully', 'polite');
-      onAuthSuccess?.(user);
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Registration failed. Please try again.');
     } finally {
       setIsLoading(false);
     }
   };
+
+  const handleOtpSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (isLoading) return;
+    if (!otpChallengeEmail) {
+      await requestOtp();
+      return;
+    }
+    if (!/^\d{6}$/.test(otpCode)) {
+      setErrorMessage('Enter the six-digit verification code.');
+      return;
+    }
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setIsLoading(true);
+    try {
+      const { user } = await neonAuth.signInWithOtp({
+        email: otpChallengeEmail,
+        code: otpCode,
+        preserveGuestData
+      });
+      resetOtpChallenge();
+      announce('Signed in successfully', 'polite');
+      onAuthSuccess?.(user);
+    } catch (err: unknown) {
+      setErrorMessage(err instanceof Error ? err.message : 'Verification failed. Request a new code and try again.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const renderEmailOtpForm = (mode: 'signin' | 'signup') => (
+    <form onSubmit={handleOtpSubmit} className="space-y-4">
+      <div>
+        <label htmlFor={mode + '-otp-email'} className="block text-xs font-semibold text-claude-text-light dark:text-white mb-1.5">
+          Email address
+        </label>
+        <div className="relative">
+          <Mail className="w-4 h-4 absolute left-3.5 top-3 text-claude-muted-light dark:text-claude-muted-dark" />
+          <input
+            id={mode + '-otp-email'}
+            ref={initialFocusRef}
+            type="email"
+            autoComplete="email"
+            required
+            readOnly={Boolean(otpChallengeEmail)}
+            disabled={isLoading}
+            value={otpChallengeEmail || email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="name@example.com"
+            className="w-full pl-10 pr-4 py-2.5 bg-claude-surface2-light dark:bg-claude-surface2-dark border border-claude-border-light dark:border-claude-border-dark rounded-xl text-xs text-claude-text-light dark:text-white outline-none focus:border-claude-terracotta transition-colors"
+          />
+        </div>
+      </div>
+      {otpChallengeEmail && (
+        <div>
+          <label htmlFor={mode + '-otp-code'} className="block text-xs font-semibold text-claude-text-light dark:text-white mb-1.5">
+            Verification code
+          </label>
+          <input
+            id={mode + '-otp-code'}
+            ref={otpCodeRef}
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={6}
+            pattern="[0-9]{6}"
+            required
+            disabled={isLoading}
+            value={otpCode}
+            onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+            className="w-full px-4 py-2.5 bg-claude-surface2-light dark:bg-claude-surface2-dark border border-claude-border-light dark:border-claude-border-dark rounded-xl text-sm tracking-widest text-claude-text-light dark:text-white outline-none focus:border-claude-terracotta"
+          />
+          <div className="flex flex-wrap justify-between gap-2 mt-2">
+            <button type="button" onClick={resetOtpChallenge} disabled={isLoading} className="text-xs font-medium text-claude-terracotta hover:underline disabled:opacity-50">
+              Change email
+            </button>
+            <button type="button" onClick={() => void requestOtp()} disabled={isLoading} className="text-xs font-medium text-claude-terracotta hover:underline disabled:opacity-50">
+              Resend code
+            </button>
+          </div>
+        </div>
+      )}
+      <div className="flex items-center space-x-2.5 pt-1">
+        <input
+          type="checkbox"
+          id={mode + '-preserve-guest'}
+          checked={preserveGuestData}
+          disabled={isLoading}
+          onChange={(e) => setPreserveGuestData(e.target.checked)}
+          className="w-4 h-4 rounded text-claude-terracotta border-claude-border-light dark:border-claude-border-dark focus:ring-claude-terracotta"
+        />
+        <label htmlFor={mode + '-preserve-guest'} className="text-xs text-claude-muted-light dark:text-claude-muted-dark select-none cursor-pointer">
+          Preserve current guest workspace conversations
+        </label>
+      </div>
+      <button
+        type="submit"
+        disabled={isLoading}
+        className="w-full py-2.5 px-4 bg-gradient-to-r from-claude-terracotta to-aira-blue hover:opacity-90 text-white font-semibold text-xs rounded-xl shadow-md transition-colors duration-150 flex items-center justify-center space-x-2 disabled:opacity-50"
+      >
+        {isLoading ? (
+          <><Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" /><span>Please wait…</span></>
+        ) : (
+          <><span>{otpChallengeEmail ? 'Verify code and continue' : 'Send verification code'}</span><ArrowRight className="w-4 h-4" /></>
+        )}
+      </button>
+    </form>
+  );
 
   const handleSocialSignIn = async (provider: 'google' | 'github') => {
     setErrorMessage(null);
@@ -437,7 +558,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
             <div className="flex border-b border-claude-border-light dark:border-claude-border-dark bg-claude-surface2-light/50 dark:bg-claude-surface2-dark/50 p-1 m-4 rounded-xl gap-1">
               <button
                 type="button"
-                onClick={() => { setActiveTab('signin'); setErrorMessage(null); }}
+                disabled={isLoading}
+                onClick={() => { resetOtpChallenge(); setActiveTab('signin'); }}
                 className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-colors duration-150 ${
                   activeTab === 'signin'
                     ? 'bg-claude-surface-light dark:bg-claude-surface-dark text-claude-terracotta dark:text-claude-terracotta shadow-sm'
@@ -448,7 +570,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
               </button>
               <button
                 type="button"
-                onClick={() => { setActiveTab('signup'); setErrorMessage(null); }}
+                disabled={isLoading}
+                onClick={() => { resetOtpChallenge(); setActiveTab('signup'); }}
                 className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-colors duration-150 ${
                   activeTab === 'signup'
                     ? 'bg-claude-surface-light dark:bg-claude-surface-dark text-claude-terracotta dark:text-claude-terracotta shadow-sm'
@@ -459,7 +582,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
               </button>
               <button
                 type="button"
-                onClick={() => { setActiveTab('recovery'); setErrorMessage(null); }}
+                disabled={isLoading}
+                onClick={() => { resetOtpChallenge(); setActiveTab('recovery'); }}
                 className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-colors duration-150 ${
                   activeTab === 'recovery'
                     ? 'bg-claude-surface-light dark:bg-claude-surface-dark text-claude-terracotta dark:text-claude-terracotta shadow-sm'
@@ -544,6 +668,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
                   </div>
                 </div>
 
+                <button
+                  type="button"
+                  disabled={isLoading}
+                  onClick={() => { resetOtpChallenge(); setPassword(''); setUseEmailOtp(!useEmailOtp); }}
+                  className="w-full py-2 text-xs font-semibold text-claude-terracotta hover:underline disabled:opacity-50"
+                >
+                  {useEmailOtp ? 'Use password instead' : 'Use an email code instead'}
+                </button>
+                {useEmailOtp ? renderEmailOtpForm('signin') : (
                 <form onSubmit={handleSignIn} className="space-y-4">
                   <div>
                     <label className="block text-xs font-semibold text-claude-text-light dark:text-white mb-1.5">
@@ -628,6 +761,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
                     )}
                   </button>
                 </form>
+                )}
               </div>
             )}
 
@@ -672,122 +806,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
                   </div>
                   <div className="relative flex justify-center text-xs">
                     <span className="bg-claude-surface-light dark:bg-claude-surface-dark px-2 text-claude-muted-light dark:text-claude-muted-dark">
-                      Or register with email credentials
+                      Or register with an email verification code
                     </span>
                   </div>
                 </div>
 
-                <form onSubmit={handleSignUp} className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-claude-text-light dark:text-white mb-1.5">
-                      Full name
-                    </label>
-                    <div className="relative">
-                      <User className="w-4 h-4 absolute left-3.5 top-3 text-claude-muted-light dark:text-claude-muted-dark" />
-                      <input
-                        ref={initialFocusRef}
-                        type="text"
-                        required
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        placeholder="Jane Doe"
-                        className="w-full pl-10 pr-4 py-2.5 bg-claude-surface2-light dark:bg-claude-surface2-dark border border-claude-border-light dark:border-claude-border-dark rounded-xl text-xs text-claude-text-light dark:text-white placeholder:text-claude-muted-light dark:placeholder:text-claude-muted-dark outline-none focus:border-claude-terracotta transition-colors"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-claude-text-light dark:text-white mb-1.5">
-                      Email address
-                    </label>
-                    <div className="relative">
-                      <Mail className="w-4 h-4 absolute left-3.5 top-3 text-claude-muted-light dark:text-claude-muted-dark" />
-                      <input
-                        type="email"
-                        required
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="name@example.com"
-                        className="w-full pl-10 pr-4 py-2.5 bg-claude-surface2-light dark:bg-claude-surface2-dark border border-claude-border-light dark:border-claude-border-dark rounded-xl text-xs text-claude-text-light dark:text-white placeholder:text-claude-muted-light dark:placeholder:text-claude-muted-dark outline-none focus:border-claude-terracotta transition-colors"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-claude-text-light dark:text-white mb-1.5">
-                      Password (min. 8 characters)
-                    </label>
-                    <div className="relative">
-                      <Lock className="w-4 h-4 absolute left-3.5 top-3 text-claude-muted-light dark:text-claude-muted-dark" />
-                      <input
-                        type={showPassword ? 'text' : 'password'}
-                        required
-                        minLength={8}
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="••••••••"
-                        className="w-full pl-10 pr-10 py-2.5 bg-claude-surface2-light dark:bg-claude-surface2-dark border border-claude-border-light dark:border-claude-border-dark rounded-xl text-xs text-claude-text-light dark:text-white placeholder:text-claude-muted-light dark:placeholder:text-claude-muted-dark outline-none focus:border-claude-terracotta transition-colors"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        className="absolute right-3.5 top-3 text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light"
-                      >
-                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-claude-text-light dark:text-white mb-1.5">
-                      Confirm password
-                    </label>
-                    <div className="relative">
-                      <Lock className="w-4 h-4 absolute left-3.5 top-3 text-claude-muted-light dark:text-claude-muted-dark" />
-                      <input
-                        type={showPassword ? 'text' : 'password'}
-                        required
-                        minLength={8}
-                        value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
-                        placeholder="••••••••"
-                        className="w-full pl-10 pr-4 py-2.5 bg-claude-surface2-light dark:bg-claude-surface2-dark border border-claude-border-light dark:border-claude-border-dark rounded-xl text-xs text-claude-text-light dark:text-white placeholder:text-claude-muted-light dark:placeholder:text-claude-muted-dark outline-none focus:border-claude-terracotta transition-colors"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex items-center space-x-2.5 pt-1">
-                    <input
-                      type="checkbox"
-                      id="signup-preserve-guest"
-                      checked={preserveGuestData}
-                      onChange={(e) => setPreserveGuestData(e.target.checked)}
-                      className="w-4 h-4 rounded text-claude-terracotta border-claude-border-light dark:border-claude-border-dark focus:ring-claude-terracotta"
-                    />
-                    <label htmlFor="signup-preserve-guest" className="text-xs text-claude-muted-light dark:text-claude-muted-dark select-none cursor-pointer">
-                      Link existing guest conversations to this new account
-                    </label>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={isLoading}
-                    className="w-full py-2.5 px-4 bg-gradient-to-r from-claude-terracotta to-aira-blue hover:opacity-90 hover:to-aira-blue text-white font-semibold text-xs rounded-xl shadow-md transition-colors duration-150 flex items-center justify-center space-x-2 disabled:opacity-50"
-                  >
-                    {isLoading ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" />
-                        <span>Creating Account…</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>Create Account with Email</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </>
-                    )}
-                  </button>
-                </form>
+                {renderEmailOtpForm('signup')}
               </div>
             )}
 

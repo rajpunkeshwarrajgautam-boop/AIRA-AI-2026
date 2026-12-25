@@ -1,57 +1,62 @@
 /**
- * Rate limiting configuration for auth endpoints.
-
- * Each limiter gets its own PostgresRateLimitStore instance with a unique namespace prefix,
- * so counters are isolated per policy while sharing the same Neon PostgreSQL table.
- * express-rate-limit v7 validates at creation time that no Store is reused across limiters.
- *
- * Fail-closed: when PostgreSQL is unavailable, all rate-limited endpoints return 503 Service Unavailable
- * rather than fail-open (allowing unrate-limited requests through).
+ * Auth rate limiters use isolated namespaces in a shared PostgreSQL store.
+ * A normal limit rejection is HTTP 429. A failed counter-store operation is
+ * HTTP 503; neither path can reach the authentication handler.
  */
-
-import type { Request, Response, NextFunction } from 'express'
+import type { RequestHandler } from 'express'
 import { rateLimit } from 'express-rate-limit'
 import { db } from '../../../../packages/db/src/index.js'
 import { PostgresRateLimitStore } from './rate-limit-store.js'
 
-/** Fail-closed custom handler — returns 503 when rate-limit store is unavailable. */
-function failClosedHandler (req: Request, res: Response, _next: NextFunction): void {
-  res.status(503).json({ error: 'Service unavailable. Please try again later.' })
-}
-
-/** Error handler for PostgresRateLimitStore — returns false to re-throw (fail-closed). */
-function rateLimitDbErrorHandler (_error: unknown): boolean {
-  return false // re-throw → express-rate-limit handler will return 503
-}
-
-function makeLimiter (windowMs: number, max: number, namespacePrefix: string): ReturnType<typeof rateLimit> {
-  // Each limiter MUST get its own Store instance — express-rate-limit v7 throws ERR_ERL_STORE_REUSE otherwise.
-  const store = new PostgresRateLimitStore(db, `${namespacePrefix}:`, rateLimitDbErrorHandler)
-
-  return rateLimit({
+export function makeLimiter (windowMs: number, max: number, namespacePrefix: string, store = new PostgresRateLimitStore(db, `${namespacePrefix}:`)): RequestHandler {
+  // Keep the historical namespace format so deploying the fix does not reset
+  // active counters. Each policy owns its own Store instance; tests can inject an isolated store.
+  const limiter = rateLimit({
     windowMs,
     max,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     message: { error: 'Too many requests. Please try again later.' },
     keyGenerator: (req) => req.ip ?? 'unknown',
-    // Fail-closed handler — when DB is down, deny all rate-limited requests (503).
-    handler: failClosedHandler,
+    passOnStoreError: false,
     store
   })
+
+  return async (req, res, next) => {
+    // express-rate-limit forwards store exceptions to next(error); its
+    // over-limit handler is NOT the store-error handler.
+    const failClosed = () => {
+      if (!res.headersSent) {
+        res.status(503).json({ error: 'Service unavailable. Please try again later.' })
+      }
+    }
+    try {
+      await limiter(req, res, (error?: unknown) => {
+        if (error) {
+          console.error('[AuthRateLimit] Counter-store operation failed')
+          failClosed()
+          return
+        }
+        next()
+      })
+    } catch {
+      console.error('[AuthRateLimit] Counter-store operation failed')
+      failClosed()
+    }
+  }
 }
 
-/** Strict limit for sign-up (prevent account enumeration / spam). */
+/** Strict limit for legacy/new sign-up. */
 export const signUpLimiter = makeLimiter(60 * 60 * 1000, 5, 'signup')
 
-/** Moderate limit for sign-in (prevent brute-force without blocking legitimate users). */
+/** Moderate limit for password sign-in. */
 export const signInLimiter = makeLimiter(15 * 60 * 1000, 20, 'signin')
 
-/** General auth endpoint limiter for OAuth and other flows. */
+/** General auth endpoint limiter. */
 export const authLimiter = makeLimiter(60 * 1000, 30, 'auth')
 
-/** Tight limit for OTP request (prevent code spam). */
+/** Tight limit for OTP request. */
 export const otpRequestLimiter = makeLimiter(60 * 60 * 1000, 3, 'otp_req')
 
-/** Limit for OTP verify (prevent brute-force on codes). */
+/** Limit for OTP verification. */
 export const otpVerifyLimiter = makeLimiter(60 * 60 * 1000, 10, 'otp_ver')

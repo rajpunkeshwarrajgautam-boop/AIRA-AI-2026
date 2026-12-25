@@ -11,7 +11,10 @@
 import './setup-disposable-db.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { db } from '../packages/db/src/index.js'
+import express from 'express'
+import { once } from 'node:events'
+import { db, closeDb } from '../packages/db/src/index.js'
+import { makeLimiter } from '../apps/api/src/middleware/rate-limit.js'
 import { PostgresRateLimitStore } from '../apps/api/src/middleware/rate-limit-store.js'
 
 const TEST_TABLE = 'auth_rate_limits'
@@ -26,12 +29,23 @@ const TABLE_DDL = `
 
 const INDEX_DDL = `CREATE INDEX IF NOT EXISTS idx_auth_rate_limits_expires ON ${TEST_TABLE} (expires_at)`
 
+let disposableVerified = false
+
 async function setupTable () {
+  // These tests delete test-table rows. Refuse every remote or non-test DB.
+  const target = new URL(process.env.DATABASE_URL || '')
+  assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(target.hostname), 'Loopback disposable DB required')
+  assert.equal(target.pathname, '/aira_test_db', 'aira_test_db required')
+  const identity = await db.raw('SELECT current_database() AS db_name, version() AS version')
+  assert.equal(identity.rows[0].db_name, 'aira_test_db')
+  assert.match(identity.rows[0].version, /PostgreSQL/i)
+  disposableVerified = true
   await db.raw(TABLE_DDL)
   await db.raw(INDEX_DDL)
 }
 
 async function clearTable () {
+  if (!disposableVerified) return
   await db(TEST_TABLE).delete()
 }
 
@@ -211,6 +225,10 @@ test.describe('RISK-1: Atomic expired-counter reset', () => {
     // Verify the row was actually updated in DB
     const row = await db(TEST_TABLE).where({ key: 'expired-key' }).first()
     assert.strictEqual(Number(row.count), 1, 'DB count should be reset to 1')
+    assert.ok(result.resetTime && result.resetTime.getTime() > now.getTime(), 'reset expiry must advance to a live window')
+    const subsequent = await store.increment('expired-key')
+    assert.equal(subsequent.totalHits, 2, 'the next request must consume the new window quota')
+    assert.equal(subsequent.resetTime?.getTime(), result.resetTime?.getTime(), 'fixed-window expiry is unchanged by another request')
   })
 
   test('cleanupExpired respects batch size and processes all rows', async () => {
@@ -248,8 +266,63 @@ test.describe('RISK-1: Atomic expired-counter reset', () => {
     const instances = Array.from({ length: 10 }, () => new PostgresRateLimitStore())
     await Promise.all(instances.map(inst => inst.increment('concurrent-expired-key')))
 
-    // Each process should see count=1 (fresh window), not increment from 99
+    // Only the first contender resets; the remaining contenders increment the new live window.
     const row = await db(TEST_TABLE).where({ key: 'concurrent-expired-key' }).first()
     assert.strictEqual(Number(row.count), 10, 'Ten concurrent increments on expired key should yield count=10 (each started fresh at 1)')
   })
+})
+
+test.describe('Auth middleware HTTP status and fail-closed behavior', () => {
+  test.before(setupTable)
+  test.after(clearTable)
+
+  async function runRequests(limiter: ReturnType<typeof makeLimiter>, requestCount: number): Promise<{ statuses: number[]; handlerCalls: number }> {
+    const app = express()
+    let handlerCalls = 0
+    app.post('/otp', limiter, (_req, res) => {
+      handlerCalls++
+      res.status(200).json({ ok: true })
+    })
+    const server = app.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    try {
+      const address = server.address()
+      assert.ok(address && typeof address !== 'string')
+      const statuses: number[] = []
+      for (let i = 0; i < requestCount; i++) {
+        const response = await fetch(`http://127.0.0.1:${address.port}/otp`, { method: 'POST' })
+        statuses.push(response.status)
+        await response.text()
+      }
+      return { statuses, handlerCalls }
+    } finally {
+      server.closeAllConnections()
+      await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
+    }
+  }
+
+  test('real PostgreSQL limit blocks the fourth request with 429 after reset', async () => {
+    const store = new PostgresRateLimitStore(db, 'http-rate-limit-regression')
+    const limiter = makeLimiter(60_000, 3, 'http-test', store)
+    await db(TEST_TABLE).insert({
+      key: 'http-rate-limit-regression:127.0.0.1',
+      count: 99,
+      expires_at: new Date(Date.now() - 60_000)
+    })
+    const result = await runRequests(limiter, 4)
+    assert.deepEqual(result.statuses, [200, 200, 200, 429])
+    assert.equal(result.handlerCalls, 3)
+  })
+
+  test('store failure blocks the request with 503 and never runs the auth handler', async () => {
+    const failedDb = { raw: async () => { throw new Error('test database offline') } }
+    const store = new PostgresRateLimitStore(failedDb as any, 'http-failure-regression')
+    const result = await runRequests(makeLimiter(60_000, 3, 'http-failure', store), 1)
+    assert.deepEqual(result.statuses, [503])
+    assert.equal(result.handlerCalls, 0)
+  })
+})
+
+test.after(async () => {
+  await closeDb()
 })

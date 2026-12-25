@@ -281,7 +281,7 @@ function getSessionSecret(): string {
   return configured;
 }
 
-function getAuthBaseUrl(): string {
+export function getAuthBaseUrl(): string {
   const configured = process.env.NEON_AUTH_BASE_URL?.trim();
   if (configured) return configured;
 
@@ -693,7 +693,7 @@ export function verifyCsrfAndOrigin(req: Request, session?: BffServerSession | n
  * Bearer credential (that pattern works only when the Better Auth bearer plugin is enabled,
  * which is not provisioned on Neon-managed instances).
  */
-async function fetchNeonJwtFromServer(
+export async function fetchNeonJwtFromServer(
   _sessionToken: string,
   upstreamCookie?: string,
   origin = 'http://localhost:5173'
@@ -983,64 +983,13 @@ export async function handleBffSignUp(req: Request, res: Response): Promise<void
     return;
   }
 
-  const baseUrl = getAuthBaseUrl();
-  const clientOrigin = (req.headers.origin as string) || (req.headers.referer as string) || 'http://localhost:5173';
-  const upstreamRes = await fetch(`${baseUrl}/sign-up/email`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Origin': clientOrigin
-    },
-    body: JSON.stringify({
-      email: String(email).trim(),
-      password: String(password),
-      name: String(name).trim()
-    })
-  });
-
-  if (!upstreamRes.ok) {
-    // Normalize ALL upstream errors identically — never leak account existence via status code or message text.
-    res.status(400).json({ error: 'Registration failed. Please try again.' });
-    return;
-  }
-
-  const upstreamCookie = upstreamRes.headers.get('set-cookie') || undefined;
-  const data = await upstreamRes.json();
-  const sessionToken = data.token;
-  const user = data.user;
-
-  const { token: jwt, expiresAt: jwtExpiresAt } = await fetchNeonJwtFromServer(sessionToken, upstreamCookie, clientOrigin);
-
-  const sessionId = generateSessionId();
-  const csrfToken = generateCsrfToken();
-  const now = Date.now();
-
-  const session: BffServerSession = {
-    id: sessionId,
-    userId: user.id,
-    email: user.email,
-    name: user.name,
-    sessionToken,
-    upstreamCookie,
-    jwt,
-    jwtExpiresAt,
-    csrfToken,
-    createdAt: now,
-    expiresAt: now + (BFF_SESSION_TTL_SECONDS * 1000),
-    lastRotatedAt: now
-  };
-
-  await bffSessionStore.set(session);
-  setBffSessionCookie(res, sessionId);
-
-  res.status(200).json({
-    status: 'AUTHENTICATED',
-    user: {
-      id: user.id,
-      email: user.email,
-      name: user.name
-    },
-    csrfToken
+  // First-party registration must prove email ownership through the native OTP
+  // flow before a session can be issued. Never call upstream password sign-up
+  // here: its different success/error outcomes reveal account existence.
+  // Retain the route so stale clients receive an explicit upgrade instruction.
+  res.status(400).json({
+    code: 'OTP_REQUIRED',
+    error: 'Registration requires email verification. Request a verification code to continue.'
   });
 }
 

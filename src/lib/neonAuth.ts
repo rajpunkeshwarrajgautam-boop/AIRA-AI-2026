@@ -800,17 +800,34 @@ export class NeonAuthClient {
 
       if (!response.ok) {
         const err = await response.json().catch(() => ({ message: 'Sign in failed' }));
-        throw new Error(err.message || `OTP sign-in failed with status ${response.status}`);
+        throw new Error(err.error || err.message || `OTP sign-in failed with status ${response.status}`);
       }
 
       const data = await response.json();
-      const user: NeonUser = data.user;
-      this.csrfToken = data.csrfToken || null;
+      if (data.status !== 'AUTHENTICATED' || typeof data.user?.id !== 'string' || !data.user.id ||
+          typeof data.csrfToken !== 'string' || !data.csrfToken) {
+        throw new Error('Verification did not establish a valid account session. Please try again.');
+      }
+
+      // Confirm the first-party HttpOnly session cookie is accepted before
+      // publishing an authenticated client state. Never trust the POST body alone.
+      const sessionResponse = await fetch(`${this.getApiBase()}/api/auth/session`, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        credentials: 'include'
+      });
+      const sessionData = sessionResponse.ok ? await sessionResponse.json() : null;
+      if (sessionData?.status !== 'AUTHENTICATED' || sessionData.user?.id !== data.user.id ||
+          typeof sessionData.csrfToken !== 'string' || !sessionData.csrfToken) {
+        throw new Error('Verification did not establish a valid account session. Please try again.');
+      }
+      const user: NeonUser = sessionData.user;
+      this.csrfToken = sessionData.csrfToken;
 
       const session: NeonSessionData = {
         user,
         token: 'bff_session',
-        csrfToken: data.csrfToken
+        csrfToken: sessionData.csrfToken
       };
 
       this.saveSession(session);
@@ -837,18 +854,21 @@ export class NeonAuthClient {
       credentials: 'include',
       body: JSON.stringify({
         email: params.email.trim(),
-        code: params.code
+        otp: params.code
       })
     });
 
     if (!response.ok) {
       const err = await response.json().catch(() => ({ message: 'OTP sign-in failed' }));
-      throw new Error(err.message || `OTP sign-in failed with status ${response.status}`);
+      throw new Error(err.error || err.message || `OTP sign-in failed with status ${response.status}`);
     }
 
     const data = await response.json();
     const user: NeonUser = data.user;
     const sessionToken: string = data.token;
+    if (typeof user?.id !== 'string' || !user.id || typeof sessionToken !== 'string' || !sessionToken) {
+      throw new Error('Verification did not establish a valid account session. Please try again.');
+    }
     const sessionCookie = response.headers.get('set-cookie') || undefined;
 
     const { token: jwt, expiresAt: jwtExpiresAt } = await this.fetchJwtToken(sessionToken, sessionCookie);
@@ -900,13 +920,16 @@ export class NeonAuthClient {
 
       if (!response.ok) {
         const err = await response.json().catch(() => ({ message: 'OTP code send failed' }));
-        throw new Error(err.message || `OTP code send failed with status ${response.status}`);
+        throw new Error(err.error || err.message || `OTP code send failed with status ${response.status}`);
       }
 
       const data = await response.json();
+      if (data.status !== 'CODE_SENT') {
+        throw new Error('Could not request a verification code. Please try again.');
+      }
       return {
         status: true,
-        message: data.message || 'A verification code has been sent to your email.'
+        message: data.message || 'A verification code has been requested.'
       };
     }
 

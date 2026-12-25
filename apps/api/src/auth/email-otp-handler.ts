@@ -1,255 +1,169 @@
 /**
- * AIRA AI 2026 — Native Neon Auth Email OTP Handler (BFF Bridge)
- *
- * Bridges Neon Auth's native /sign-in/email-otp endpoint to BFF session management.
- * Eliminates custom OTP challenge store, HMAC hashing, and manual email delivery.
- * All OTP generation, storage, replay protection, and email delivery handled by Neon Auth.
+ * First-party BFF bridge for Neon Managed Better Auth's native email OTP.
+ * Upstream owns code generation, delivery, expiry, attempts and one-time use.
+ * The browser only receives a signed opaque BFF cookie and public profile.
  */
-
 import type { Request, Response } from 'express'
 import {
   bffSessionStore,
   generateSessionId,
   generateCsrfToken,
-  BFF_SESSION_TTL_SECONDS
+  BFF_SESSION_TTL_SECONDS,
+  getAuthBaseUrl,
+  fetchNeonJwtFromServer,
+  setBffSessionCookie,
+  verifyCsrfAndOrigin,
+  type BffServerSession
 } from './bff-session.js'
+import { verifyNeonAuthToken } from './neon-auth-principal.js'
 
-// ── Helpers ────────────────────────────────────────────────────────────────
-
-function getAuthBaseUrl(): string {
-  const configured = process.env.NEON_AUTH_BASE_URL?.trim()
-  if (configured) return configured
-
-  const isStaging =
-    process.env.VERCEL_ENV === 'preview' ||
-    process.env.VERCEL_GIT_COMMIT_REF === 'staging' ||
-    process.env.AIRA_ENVIRONMENT === 'staging'
-
-  const isActualProduction =
-    process.env.VERCEL_ENV === 'production' ||
-    process.env.VERCEL_GIT_COMMIT_REF === 'prod-release' ||
-    (process.env.NODE_ENV === 'production' && !isStaging)
-
-  if (isActualProduction) {
-    throw new Error('NEON_AUTH_BASE_URL is unconfigured in production environment. Refusing to fallback to staging URL.')
-  }
-
-  throw new Error(
-    'NEON_AUTH_BASE_URL must be configured for non-production environments (staging/dev). ' +
-    'Do not rely on legacy fallback URLs.'
-  )
+const CODE_SENT = {
+  status: 'CODE_SENT',
+  message: 'If email sign-in is available, a verification code will be sent. Enter it to continue.'
 }
 
-/** Exchange an upstream Neon Auth session token for a first-party BFF cookie. */
-async function issueBffSessionFromUpstream(
-  baseUrl: string,
-  clientOrigin: string,
-  sessionToken: string,
-  upstreamCookie: string | undefined
-): Promise<{ user: { id: string; email: string; name: string }; csrfToken: string }> {
-  // Obtain JWT from Neon Auth server using the upstream session cookie
-  const jwtRes = await fetch(`${baseUrl}/token`, {
-    method: 'GET',
-    headers: {
-      Cookie: upstreamCookie || '',
-      Origin: clientOrigin
-    }
-  })
-
-  if (!jwtRes.ok) {
-    throw new Error(`Failed to obtain JWT from Neon Auth (${jwtRes.status})`)
-  }
-
-  const jwtData = await jwtRes.json()
-  if (!jwtData?.token || typeof jwtData.token !== 'string') {
-    throw new Error('Malformed JWT response from Neon Auth')
-  }
-
-  let expiresAt = Date.now() + 10 * 60 * 1000
-  try {
-    const parts = jwtData.token.split('.')
-    if (parts.length === 3) {
-      const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'))
-      if (typeof payload.exp === 'number') expiresAt = payload.exp * 1000
-    }
-  } catch { /* Default 10m */ }
-
-  // Exchange upstream session for first-party BFF cookie via Neon Auth's /token endpoint
-  const exchangeRes = await fetch(`${baseUrl}/token`, {
-    method: 'GET',
-    headers: {
-      Authorization: `Bearer ${sessionToken}`,
-      Origin: clientOrigin
-    }
-  })
-
-  if (!exchangeRes.ok) {
-    throw new Error(`BFF OAuth exchange failed (${exchangeRes.status})`)
-  }
-
-  const exchangeData = await exchangeRes.json()
-  if (exchangeData?.status !== 'AUTHENTICATED' || !exchangeData?.user?.id) {
-    throw new Error('Upstream auth response malformed')
-  }
-
-  const sessionId = generateSessionId()
-  const csrfToken = generateCsrfToken()
-  const now = Date.now()
-
-  const session = {
-    id: sessionId,
-    userId: exchangeData.user.id,
-    email: exchangeData.user.email,
-    name: exchangeData.user.name,
-    sessionToken,
-    upstreamCookie,
-    jwt: jwtData.token,
-    jwtExpiresAt: expiresAt,
-    csrfToken,
-    createdAt: now,
-    expiresAt: now + (BFF_SESSION_TTL_SECONDS * 1000),
-    lastRotatedAt: now
-  }
-
-  await bffSessionStore.set(session)
-
-  return { user: exchangeData.user, csrfToken }
+function validEmail(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const email = value.trim().toLowerCase()
+  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null
 }
 
-// ── Endpoint Handlers ────────────────────────────────────────────────────────
+/** Convert response Set-Cookie headers to the Cookie request format; do not forward attributes. */
+function upstreamSessionCookies(headers: Headers): string {
+  return headers.getSetCookie()
+    .map(cookie => cookie.split(';', 1)[0].trim())
+    .filter(Boolean)
+    .join('; ')
+}
 
-/**
- * POST /api/auth/email-otp/sign-in
- * Submit email + OTP code to Neon Auth's native sign-in endpoint.
- * On success: issue BFF session cookie and return user profile.
- */
+function clientOrigin(req: Request): string {
+  const source = req.headers.origin || req.headers.referer
+  return source ? new URL(source).origin : 'http://localhost:5173'
+}
+
+function validateRequest(req: Request, res: Response): boolean {
+  res.setHeader('Cache-Control', 'no-store')
+  if (!verifyCsrfAndOrigin(req)) {
+    res.status(403).json({ error: 'CSRF validation failed' })
+    return false
+  }
+  return true
+}
+
+/** POST /api/auth/email-otp/sign-in */
 export async function handleEmailOtpSignIn(req: Request, res: Response): Promise<void> {
-  const { email, code } = req.body || {}
+  if (!validateRequest(req, res)) return
 
-  if (!email || typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  const email = validEmail(req.body?.email)
+  const code = req.body?.code
+  const requestedName = req.body?.name
+  if (!email) {
     res.status(400).json({ error: 'Valid email address is required' })
     return
   }
-
-  if (!code || typeof code !== 'string') {
-    res.status(400).json({ error: 'Verification code is required' })
+  if (typeof code !== 'string' || !/^\d{6}$/.test(code.trim())) {
+    res.status(400).json({ error: 'Invalid verification code' })
+    return
+  }
+  if (requestedName !== undefined && (typeof requestedName !== 'string' || requestedName.trim().length > 100)) {
+    res.status(400).json({ error: 'Invalid display name' })
     return
   }
 
-  const trimmedEmail = email.trim()
-  const clientOrigin = (req.headers.origin as string) || (req.headers.referer as string) || 'http://localhost:5173'
-  const baseUrl = getAuthBaseUrl()
-
   try {
-    // Call Neon Auth native /sign-in/email-otp endpoint
+    const baseUrl = getAuthBaseUrl()
+    const origin = clientOrigin(req)
+    const name = typeof requestedName === 'string' ? requestedName.trim() : undefined
     const upstreamRes = await fetch(`${baseUrl}/sign-in/email-otp`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Origin: clientOrigin
-      },
-      body: JSON.stringify({ email: trimmedEmail, code })
+      headers: { 'Content-Type': 'application/json', Origin: origin },
+      signal: AbortSignal.timeout(10000),
+      // Better Auth expects "otp", not "code". Optional name is used on new accounts only.
+      body: JSON.stringify({ email, otp: code.trim(), ...(name ? { name } : {}) })
     })
 
     if (!upstreamRes.ok) {
-      // Return indistinguishable error — attacker cannot distinguish invalid OTP from other failures
       res.status(400).json({ error: 'Invalid verification code' })
       return
     }
 
     const data = await upstreamRes.json()
-    const sessionToken = data?.token as string
-    const user = data?.user as { id: string; email: string; name: string }
-    const upstreamCookie = upstreamRes.headers.get('set-cookie') || undefined
-
-    if (!sessionToken || !user?.id) {
-      res.status(502).json({ error: 'Upstream auth response malformed' })
+    const sessionToken = data?.token
+    const user = data?.user
+    const upstreamCookie = upstreamSessionCookies(upstreamRes.headers)
+    if (typeof sessionToken !== 'string' || !sessionToken ||
+        typeof user?.id !== 'string' || !user.id ||
+        typeof user?.email !== 'string' || user.email.trim().toLowerCase() !== email ||
+        !upstreamCookie) {
+      res.status(502).json({ error: 'Verification processing failed' })
       return
     }
 
-    // Issue BFF session from upstream Neon Auth session
-    const { user: profile, csrfToken } = await issueBffSessionFromUpstream(
-      baseUrl,
-      clientOrigin,
-      sessionToken,
-      upstreamCookie
-    )
+    // Managed Neon Auth /token requires its session cookie, not an opaque bearer
+    // token. It returns a JWT, not a second user/session profile.
+    const { token: jwt, expiresAt: jwtExpiresAt } = await fetchNeonJwtFromServer(sessionToken, upstreamCookie, origin)
+    const principal = await verifyNeonAuthToken(jwt)
+    if (principal.userId !== `neon_user_${user.id}` && principal.userId !== user.id) {
+      res.status(502).json({ error: 'Verification processing failed' })
+      return
+    }
 
-    res.status(200).json({
-      status: 'AUTHENTICATED',
-      user: { id: profile.id, email: profile.email, name: profile.name },
-      csrfToken
-    })
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Internal server error'
-    console.error('[EmailOtpHandler] OTP sign-in failed:', message)
-    res.status(500).json({ error: 'Verification processing failed' })
+    const now = Date.now()
+    const profile = { id: user.id, email: user.email, name: typeof user.name === 'string' ? user.name : '' }
+    const session: BffServerSession = {
+      id: generateSessionId(),
+      userId: profile.id,
+      email: profile.email,
+      name: profile.name,
+      sessionToken,
+      upstreamCookie,
+      jwt,
+      jwtExpiresAt,
+      csrfToken: generateCsrfToken(),
+      createdAt: now,
+      expiresAt: now + BFF_SESSION_TTL_SECONDS * 1000,
+      lastRotatedAt: now
+    }
+
+    // Persist first, then issue cookie; a failed store cannot create a browser session.
+    await bffSessionStore.set(session)
+    setBffSessionCookie(res, session.id)
+    res.status(200).json({ status: 'AUTHENTICATED', user: profile, csrfToken: session.csrfToken })
+  } catch {
+    // Do not log upstream error messages, which may contain email or credentials.
+    console.error('[EmailOtpHandler] OTP sign-in processing failed')
+    res.status(503).json({ error: 'Verification processing failed. Please request a new code and try again.' })
   }
 }
 
-/**
- * POST /api/auth/email-otp/send-code
- * Request Neon Auth to send a verification code to the given email.
- * Works for both pre-registration and existing accounts (indistinguishable response).
- */
+/** POST /api/auth/email-otp/send-code */
 export async function handleEmailOtpSendCode(req: Request, res: Response): Promise<void> {
-  const { email } = req.body || {}
+  if (!validateRequest(req, res)) return
 
-  if (!email || typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  const email = validEmail(req.body?.email)
+  if (!email) {
     res.status(400).json({ error: 'Valid email address is required' })
     return
   }
 
-  const trimmedEmail = email.trim()
-  const clientOrigin = (req.headers.origin as string) || (req.headers.referer as string) || 'http://localhost:5173'
-  const baseUrl = getAuthBaseUrl()
-
   try {
-    // Call Neon Auth native /email-otp/send-verification-otp endpoint with type "sign-in"
-    // This works for pre-registration emails per confirmed staging behavior.
+    const baseUrl = getAuthBaseUrl()
     const upstreamRes = await fetch(`${baseUrl}/email-otp/send-verification-otp`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Origin: clientOrigin
-      },
-      body: JSON.stringify({ email: trimmedEmail, type: 'sign-in' })
+      headers: { 'Content-Type': 'application/json', Origin: clientOrigin(req) },
+      signal: AbortSignal.timeout(10000),
+      body: JSON.stringify({ email, type: 'sign-in' })
     })
-
+    // Keep the response identical for existing/new addresses, including upstream
+    // address-specific rejection. Record a safe diagnostic for operators.
     if (!upstreamRes.ok) {
-      // Indistinguishable response — attacker cannot distinguish existing vs new email
-      res.status(200).json({
-        status: 'CODE_SENT',
-        message: 'A verification code has been sent. Enter it to continue.'
-      })
-      return
+      console.warn('[EmailOtpHandler] OTP send upstream rejected request', upstreamRes.status)
     }
-
-    const data = await upstreamRes.json()
-    if (data?.success) {
-      res.status(200).json({
-        status: 'CODE_SENT',
-        message: 'A verification code has been sent. Enter it to continue.'
-      })
-    } else {
-      // Fallback — treat non-success as success for enumeration prevention
-      res.status(200).json({
-        status: 'CODE_SENT',
-        message: 'A verification code has been sent. Enter it to continue.'
-      })
-    }
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Internal server error'
-
-    // Distinguish SMTP configuration errors from other failures
-    if (message.includes('SMTP') || message.includes('not configured')) {
-      res.status(503).json({ error: 'Email service unavailable. Please try again later.' })
-    } else {
-      // Indistinguishable response for enumeration prevention
-      res.status(200).json({
-        status: 'CODE_SENT',
-        message: 'A verification code has been sent. Enter it to continue.'
-      })
-    }
+    res.status(200).json(CODE_SENT)
+  } catch {
+    console.error('[EmailOtpHandler] OTP delivery service request failed')
+    // Do not claim successful delivery. The same neutral acknowledgement protects
+    // account privacy even when different addresses produce different failures.
+    res.status(200).json(CODE_SENT)
   }
 }

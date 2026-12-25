@@ -44,26 +44,22 @@ export class PostgresRateLimitStore {
   }
 
   async increment (key: string): Promise<IncrementResponse> {
-    const now = new Date()
-    // Use the limiter's configured windowMs for expiry so each policy has its own TTL.
-    const futureExpiry = new Date(now.getTime() + this._windowMs)
     const fullKey = this.namespacePrefix ? `${this.namespacePrefix}:${key}` : key
 
     try {
-      // Atomic upsert with expired-counter reset:
-      // - If the existing row's expires_at has passed, atomically reset count to 1 (fresh window).
-      // - Otherwise increment normally.
-      // - Always extend expires_at by this limiter's windowMs (not hardcoded '1 hour').
+      // Atomic fixed-window upsert using the database clock. Reset count AND
+      // expiry together; retain the window end for non-expired counters.
+      // Knex.raw uses '?' bindings (translated to PostgreSQL placeholders).
       const result = await this.client.raw(
-        `INSERT INTO auth_rate_limits (key, count, expires_at) VALUES ($1, 1, $2)
+        `INSERT INTO auth_rate_limits (key, count, expires_at)
+         VALUES (?, 1, NOW() + (? * INTERVAL '1 millisecond'))
          ON CONFLICT (key) DO UPDATE SET
-           count = CASE WHEN auth_rate_limits.expires_at < NOW() THEN 1 ELSE GREATEST(auth_rate_limits.count, 0) + 1 END,
-           expires_at = LEAST(
-             auth_rate_limits.expires_at,
-             NOW() + ($3 || ' milliseconds')::INTERVAL
-           )
+           count = CASE WHEN auth_rate_limits.expires_at <= NOW() THEN 1
+                        ELSE GREATEST(auth_rate_limits.count, 0) + 1 END,
+           expires_at = CASE WHEN auth_rate_limits.expires_at <= NOW() THEN EXCLUDED.expires_at
+                             ELSE auth_rate_limits.expires_at END
          RETURNING count, expires_at`,
-        [fullKey, futureExpiry, this._windowMs],
+        [fullKey, this._windowMs],
       )
 
       const row = result?.rows?.[0] ?? result?.[0]
@@ -109,28 +105,32 @@ export class PostgresRateLimitStore {
       .delete()
   }
 
-  /** Periodic cleanup of expired entries with bounded batch size to prevent unbounded scans on large tables. */
-  async cleanupExpired (batchSize: number = 1000): Promise<number> {
-    let totalDeleted = 0
-    let deleted: number
+  /** Sweep expired entries with bounded batch count and size. */
+  async cleanupExpired (batchSize: number = 1000, maxBatches: number = 10): Promise<number> {
+    if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 1000 ||
+        !Number.isInteger(maxBatches) || maxBatches < 1 || maxBatches > 10) {
+      throw new RangeError('Invalid rate-limit cleanup bounds')
+    }
 
-    do {
-      // Fetch expired keys first, then delete by key list - avoids LIMIT on DELETE which PG doesn't support.
+    let totalDeleted = 0
+    const cutoff = new Date()
+    for (let batch = 0; batch < maxBatches; batch++) {
       const expiredKeys = await this.client('auth_rate_limits')
         .select('key')
-        .where('expires_at', '<', new Date())
+        .where('expires_at', '<=', cutoff)
         .limit(batchSize)
 
-      deleted = 0
-      if (expiredKeys.length > 0) {
-        await this.client('auth_rate_limits')
-          .whereIn('key', expiredKeys.map(k => k.key))
-          .delete()
-        deleted = expiredKeys.length
-      }
-      totalDeleted += deleted
-    } while (deleted === batchSize)
+      if (expiredKeys.length === 0) break
+      // Recheck expiration when deleting: a racing increment may have reset a
+      // previously expired row into a live window after the SELECT.
+      const deleted = await this.client('auth_rate_limits')
+        .whereIn('key', expiredKeys.map(k => k.key))
+        .where('expires_at', '<=', cutoff)
+        .delete()
 
+      totalDeleted += deleted
+      if (expiredKeys.length < batchSize) break
+    }
     return totalDeleted
   }
 }

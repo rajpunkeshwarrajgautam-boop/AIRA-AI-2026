@@ -300,6 +300,10 @@ jobs:
         timeout-minutes: 5
         run: npx tsx --test test/unslop-entrypoint-contracts.test.tsx
 
+      - name: Native email OTP client and BFF regression
+        timeout-minutes: 5
+        run: npx tsx --test test/email-otp-client.test.ts test/native-email-otp-bff.test.ts apps/api/src/auth/legacy-signup-protection.test.ts
+
       - name: CSRF origin and token restoration regression
         timeout-minutes: 2
         run: npx tsx --test test/hotfix-csrf-origin-remediation.test.ts
@@ -699,3 +703,7 @@ jobs:
 
       - name: Payment durability, renewal idempotency, and crash recovery (T1-T10)
         run: npx tsx --test test/payment-durability-postgres.test.ts
+
+      - name: Shared auth rate limiter real PostgreSQL certification
+        timeout-minutes: 4
+        run: npx tsx --test test/rate-limit-store.test.ts
