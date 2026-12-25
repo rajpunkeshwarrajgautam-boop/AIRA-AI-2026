@@ -1,15 +1,15 @@
 /**
  * Rate limiting configuration for auth endpoints.
  *
- * Vercel serverless note: process-local memory stores are shared across all
- * requests hitting the same function instance but not across instances. This
- * provides meaningful protection in local/dev (single-process) and partial
- * protection in production until a Redis-backed store or Vercel edge rate
- * limiting is added. The limits below are conservative enough that even
- * per-instance leakage is unlikely to be exploitable at scale.
+ * Uses a Neon PostgreSQL-backed store (PostgresRateLimitStore) so counters are shared
+ * across all Vercel serverless instances — eliminating per-instance leakage that lets
+ * attackers bypass limits by rotating through cold instances.
  */
 
 import { rateLimit } from 'express-rate-limit'
+import { PostgresRateLimitStore } from './rate-limit-store.js'
+
+const store = new PostgresRateLimitStore()
 
 /** Strict limit for sign-up (prevent account enumeration / spam). */
 export const signUpLimiter = rateLimit({
@@ -17,7 +17,9 @@ export const signUpLimiter = rateLimit({
   max: 5,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
-  message: { error: 'Too many registration attempts. Please try again later.' }
+  message: { error: 'Too many registration attempts. Please try again later.' },
+  keyGenerator: (req) => req.ip ?? 'unknown',
+  store
 })
 
 /** Moderate limit for sign-in (prevent brute-force without blocking legitimate users). */
@@ -26,7 +28,9 @@ export const signInLimiter = rateLimit({
   max: 20,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
-  message: { error: 'Too many sign-in attempts. Please try again later.' }
+  message: { error: 'Too many sign-in attempts. Please try again later.' },
+  keyGenerator: (req) => req.ip ?? 'unknown',
+  store
 })
 
 /** General auth endpoint limiter for OAuth and other flows. */
@@ -35,5 +39,7 @@ export const authLimiter = rateLimit({
   max: 30,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
-  message: { error: 'Too many requests. Please try again later.' }
+  message: { error: 'Too many requests. Please try again later.' },
+  keyGenerator: (req) => req.ip ?? 'unknown',
+  store
 })

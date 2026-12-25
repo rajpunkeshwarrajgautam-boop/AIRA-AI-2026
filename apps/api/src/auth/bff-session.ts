@@ -999,14 +999,7 @@ export async function handleBffSignUp(req: Request, res: Response): Promise<void
   });
 
   if (!upstreamRes.ok) {
-    // Normalize upstream error to prevent email enumeration.
-    // Allow 409 (conflict) through as it indicates existing account — useful UX feedback.
-    if (upstreamRes.status === 409) {
-      const conflict = await upstreamRes.json().catch(() => ({}));
-      res.status(409).json({ error: conflict.message || 'An account with this email already exists.' });
-      return;
-    }
-    // All other upstream errors normalized to prevent enumeration.
+    // Normalize ALL upstream errors identically — never leak account existence via status code or message text.
     res.status(400).json({ error: 'Registration failed. Please try again.' });
     return;
   }
@@ -1359,15 +1352,11 @@ async function handleBffOAuthCallback(req: Request, res: Response, provider: Bff
     await bffSessionStore.set(session);
     setBffSessionCookie(res, sessionId);
 
-    const successParam = isNewUser ? 'signup_complete' : '1';
-    res.redirect(302, `${clientOrigin}/?auth_success=${successParam}`);
+    res.redirect(302, `${clientOrigin}/?auth_success=1`);
   } catch (err: any) {
     console.error('[handleBffOAuthCallback] OAuth exchange error:', err?.code || err?.message || 'unknown');
-    if (err?.code === 'ACCOUNT_EXISTS_CONFLICT' || err?.message?.includes('ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL')) {
-      res.redirect(302, `${clientOrigin}/?auth_error=account_exists_conflict`);
-      return;
-    }
-    res.redirect(302, `${clientOrigin}/?auth_error=exchange_failed`);
+    // Normalize all error redirects to prevent account enumeration.
+    res.redirect(302, `${clientOrigin}/?auth_error=authentication_failed`);
   }
 }
 
