@@ -281,7 +281,7 @@ function getSessionSecret(): string {
   return configured;
 }
 
-function getAuthBaseUrl(): string {
+export function getAuthBaseUrl(): string {
   const configured = process.env.NEON_AUTH_BASE_URL?.trim();
   if (configured) return configured;
 
@@ -693,7 +693,7 @@ export function verifyCsrfAndOrigin(req: Request, session?: BffServerSession | n
  * Bearer credential (that pattern works only when the Better Auth bearer plugin is enabled,
  * which is not provisioned on Neon-managed instances).
  */
-async function fetchNeonJwtFromServer(
+export async function fetchNeonJwtFromServer(
   _sessionToken: string,
   upstreamCookie?: string,
   origin = 'http://localhost:5173'
@@ -983,71 +983,13 @@ export async function handleBffSignUp(req: Request, res: Response): Promise<void
     return;
   }
 
-  const baseUrl = getAuthBaseUrl();
-  const clientOrigin = (req.headers.origin as string) || (req.headers.referer as string) || 'http://localhost:5173';
-  const upstreamRes = await fetch(`${baseUrl}/sign-up/email`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Origin': clientOrigin
-    },
-    body: JSON.stringify({
-      email: String(email).trim(),
-      password: String(password),
-      name: String(name).trim()
-    })
-  });
-
-  if (!upstreamRes.ok) {
-    // Normalize upstream error to prevent email enumeration.
-    // Allow 409 (conflict) through as it indicates existing account — useful UX feedback.
-    if (upstreamRes.status === 409) {
-      const conflict = await upstreamRes.json().catch(() => ({}));
-      res.status(409).json({ error: conflict.message || 'An account with this email already exists.' });
-      return;
-    }
-    // All other upstream errors normalized to prevent enumeration.
-    res.status(400).json({ error: 'Registration failed. Please try again.' });
-    return;
-  }
-
-  const upstreamCookie = upstreamRes.headers.get('set-cookie') || undefined;
-  const data = await upstreamRes.json();
-  const sessionToken = data.token;
-  const user = data.user;
-
-  const { token: jwt, expiresAt: jwtExpiresAt } = await fetchNeonJwtFromServer(sessionToken, upstreamCookie, clientOrigin);
-
-  const sessionId = generateSessionId();
-  const csrfToken = generateCsrfToken();
-  const now = Date.now();
-
-  const session: BffServerSession = {
-    id: sessionId,
-    userId: user.id,
-    email: user.email,
-    name: user.name,
-    sessionToken,
-    upstreamCookie,
-    jwt,
-    jwtExpiresAt,
-    csrfToken,
-    createdAt: now,
-    expiresAt: now + (BFF_SESSION_TTL_SECONDS * 1000),
-    lastRotatedAt: now
-  };
-
-  await bffSessionStore.set(session);
-  setBffSessionCookie(res, sessionId);
-
-  res.status(200).json({
-    status: 'AUTHENTICATED',
-    user: {
-      id: user.id,
-      email: user.email,
-      name: user.name
-    },
-    csrfToken
+  // First-party registration must prove email ownership through the native OTP
+  // flow before a session can be issued. Never call upstream password sign-up
+  // here: its different success/error outcomes reveal account existence.
+  // Retain the route so stale clients receive an explicit upgrade instruction.
+  res.status(400).json({
+    code: 'OTP_REQUIRED',
+    error: 'Registration requires email verification. Request a verification code to continue.'
   });
 }
 
@@ -1359,15 +1301,11 @@ async function handleBffOAuthCallback(req: Request, res: Response, provider: Bff
     await bffSessionStore.set(session);
     setBffSessionCookie(res, sessionId);
 
-    const successParam = isNewUser ? 'signup_complete' : '1';
-    res.redirect(302, `${clientOrigin}/?auth_success=${successParam}`);
+    res.redirect(302, `${clientOrigin}/?auth_success=1`);
   } catch (err: any) {
-    console.error('[handleBffOAuthCallback] OAuth exchange error:', err?.code || err?.message || 'unknown');
-    if (err?.code === 'ACCOUNT_EXISTS_CONFLICT' || err?.message?.includes('ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL')) {
-      res.redirect(302, `${clientOrigin}/?auth_error=account_exists_conflict`);
-      return;
-    }
-    res.redirect(302, `${clientOrigin}/?auth_error=exchange_failed`);
+    console.error('[handleBffOAuthCallback] OAuth exchange error:', err?.code || 'unknown');
+    // Normalize all error redirects to prevent account enumeration.
+    res.redirect(302, `${clientOrigin}/?auth_error=authentication_failed`);
   }
 }
 

@@ -251,6 +251,35 @@ test('Browser E2E: Account A -> B -> A Isolation, Provenance Migration, Active S
     });
   });
 
+  // Deterministic OTP provider double. This exercises frontend integration and
+  // actual HttpOnly browser cookie restoration, not external email delivery.
+  const otpChallenges = new Set<string>();
+  const otpFixtureCode = '908172';
+  app.post('/api/auth/email-otp/send-code', (req, res) => {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    otpChallenges.add(email);
+    res.json({ status: 'CODE_SENT', message: 'Check your email.' });
+  });
+  app.post('/api/auth/email-otp/sign-in', (req, res) => {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    if (!otpChallenges.has(email) || req.body?.code !== otpFixtureCode) {
+      res.status(400).json({ error: 'Invalid verification code' });
+      return;
+    }
+    otpChallenges.delete(email);
+    let user = usersByEmail.get(email);
+    if (!user) {
+      user = { id: 'usr_new_otp_browser', email, name: 'OTP Principal', password: '', tier: 'free' };
+      usersByEmail.set(email, user);
+      usersById.set(user.id, user);
+    }
+    const sid = 'otp_sid_' + user.id + '_' + Date.now();
+    const csrfToken = 'otp_csrf_' + user.id;
+    sessions.set(sid, { userId: user.id, csrfToken });
+    res.setHeader('Set-Cookie', 'aira_test_session=' + encodeURIComponent(sid) + '; Path=/; HttpOnly; SameSite=Lax');
+    res.json({ status: 'AUTHENTICATED', user: { id: user.id, email: user.email, name: user.name }, csrfToken });
+  });
+
   app.post('/api/auth/sign-out', (req, res) => {
     const cookies = parseCookies(req.headers.cookie);
     const sid = cookies['aira_test_session'];
@@ -625,6 +654,56 @@ test('Browser E2E: Account A -> B -> A Isolation, Provenance Migration, Active S
       0,
       'Completed Account B must keep onboarding closed across reload'
     );
+
+    // OTP UI regression with the deterministic provider double:
+    // signup without a password, invalid-code rejection, resend, email change,
+    // successful verification, reload with cookie-backed session, existing-user login.
+    await signOutViaAccountMenu(page);
+    await openAccountMenuTarget(page, '[data-testid="account-menu-signin"]');
+    await page.locator('[data-testid="account-menu-signin"]').click();
+    const dialog = page.locator('[aria-labelledby="auth-modal-title"]');
+    await dialog.getByRole('button', { name: 'Create Account', exact: true }).click();
+    await dialog.locator('#signup-otp-email').fill('new-otp@example.com');
+    await dialog.locator('#signup-preserve-guest').uncheck();
+    assert.equal(await dialog.locator('input[type="password"]').count(), 0);
+    await dialog.getByRole('button', { name: 'Send verification code' }).click();
+    await dialog.locator('#signup-otp-code').waitFor({ state: 'visible', timeout: 8000 });
+    assert.equal(await dialog.locator('#signup-otp-email').evaluate((el) => (el as HTMLInputElement).readOnly), true);
+    await dialog.locator('#signup-otp-code').fill('000000');
+    await dialog.getByRole('button', { name: 'Verify code and continue' }).click();
+    await dialog.getByText('Invalid verification code', { exact: true }).waitFor({ state: 'visible', timeout: 8000 });
+    await dialog.getByRole('button', { name: 'Resend code' }).click();
+    await dialog.getByText('If delivery is available, check your email for a verification code.', { exact: true }).waitFor({ state: 'visible', timeout: 8000 });
+    assert.equal(await dialog.locator('#signup-otp-code').inputValue(), '');
+    await dialog.getByRole('button', { name: 'Change email' }).click();
+    assert.equal(await dialog.locator('#signup-otp-code').count(), 0);
+    await dialog.locator('#signup-otp-email').fill('new-otp@example.com');
+    await dialog.getByRole('button', { name: 'Send verification code' }).click();
+    await dialog.locator('#signup-otp-code').fill(otpFixtureCode);
+    await dialog.getByRole('button', { name: 'Verify code and continue' }).click();
+    await dialog.getByRole('button', { name: 'Sign Out' }).waitFor({ state: 'visible', timeout: 10000 });
+    await page.reload({ waitUntil: 'networkidle' });
+    const otpSession = await page.evaluate(async () => {
+      const response = await fetch('/api/auth/session', { credentials: 'include' });
+      return response.json();
+    });
+    assert.equal(otpSession.status, 'AUTHENTICATED');
+    assert.equal(otpSession.user.id, 'usr_new_otp_browser');
+    await signOutViaAccountMenu(page);
+
+    await openAccountMenuTarget(page, '[data-testid="account-menu-signin"]');
+    await page.locator('[data-testid="account-menu-signin"]').click();
+    await dialog.getByRole('button', { name: 'Use an email code instead' }).click();
+    await dialog.locator('#signin-otp-email').fill('bob@example.com');
+    await dialog.getByRole('button', { name: 'Send verification code' }).click();
+    await dialog.locator('#signin-otp-code').fill(otpFixtureCode);
+    await dialog.getByRole('button', { name: 'Verify code and continue' }).click();
+    await dialog.getByRole('button', { name: 'Sign Out' }).waitFor({ state: 'visible', timeout: 10000 });
+    const existingSession = await page.evaluate(async () => {
+      const response = await fetch('/api/auth/session', { credentials: 'include' });
+      return response.json();
+    });
+    assert.equal(existingSession.user.id, 'usr_bob_browser');
   } finally {
     if (browser) await browser.close().catch(() => {});
     await new Promise<void>((resolve) => server.close(() => resolve()));

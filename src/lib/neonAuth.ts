@@ -770,6 +770,197 @@ export class NeonAuthClient {
   }
 
   /**
+   * Sign in with a one-time password (OTP) sent to the user's email.
+   * Two-step flow: first call sendOtpCode(), then call signInWithOtp().
+   */
+  public async signInWithOtp(params: {
+    email: string;
+    code: string;
+    preserveGuestData?: boolean;
+  }): Promise<{ user: NeonUser; session: NeonSessionData }> {
+    const origin = (typeof window !== 'undefined' && window.location?.origin) || 'http://localhost:5173';
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'x-aira-csrf-protection': '1'
+    };
+    if (typeof window === 'undefined') {
+      headers['Origin'] = origin;
+    }
+
+    if (this.isBffMode()) {
+      const response = await fetch(`${this.getApiBase()}/api/auth/email-otp/sign-in`, {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+        body: JSON.stringify({
+          email: params.email.trim(),
+          code: params.code
+        })
+      });
+
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({ message: 'Sign in failed' }));
+        throw new Error(err.error || err.message || `OTP sign-in failed with status ${response.status}`);
+      }
+
+      const data = await response.json();
+      if (data.status !== 'AUTHENTICATED' || typeof data.user?.id !== 'string' || !data.user.id ||
+          typeof data.csrfToken !== 'string' || !data.csrfToken) {
+        throw new Error('Verification did not establish a valid account session. Please try again.');
+      }
+
+      // Confirm the first-party HttpOnly session cookie is accepted before
+      // publishing an authenticated client state. Never trust the POST body alone.
+      const sessionResponse = await fetch(`${this.getApiBase()}/api/auth/session`, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        credentials: 'include'
+      });
+      const sessionData = sessionResponse.ok ? await sessionResponse.json() : null;
+      if (sessionData?.status !== 'AUTHENTICATED' || sessionData.user?.id !== data.user.id ||
+          typeof sessionData.csrfToken !== 'string' || !sessionData.csrfToken) {
+        throw new Error('Verification did not establish a valid account session. Please try again.');
+      }
+      const user: NeonUser = sessionData.user;
+      this.csrfToken = sessionData.csrfToken;
+
+      const session: NeonSessionData = {
+        user,
+        token: 'bff_session',
+        csrfToken: sessionData.csrfToken
+      };
+
+      this.saveSession(session);
+
+      if (params.preserveGuestData) {
+        try {
+          await this.linkGuestSessionToServer();
+        } catch (err) {
+          console.warn('Server guest linking notice:', err);
+        }
+      }
+
+      return { user, session };
+    }
+
+    // Direct Neon Auth Service Mode
+    if (!this.baseUrl) {
+      throw new Error('Neon Auth service is unconfigured in production environment (missing VITE_NEON_AUTH_URL)');
+    }
+
+    const response = await fetch(`${this.baseUrl}/sign-in/email-otp`, {
+      method: 'POST',
+      headers,
+      credentials: 'include',
+      body: JSON.stringify({
+        email: params.email.trim(),
+        otp: params.code
+      })
+    });
+
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({ message: 'OTP sign-in failed' }));
+      throw new Error(err.error || err.message || `OTP sign-in failed with status ${response.status}`);
+    }
+
+    const data = await response.json();
+    const user: NeonUser = data.user;
+    const sessionToken: string = data.token;
+    if (typeof user?.id !== 'string' || !user.id || typeof sessionToken !== 'string' || !sessionToken) {
+      throw new Error('Verification did not establish a valid account session. Please try again.');
+    }
+    const sessionCookie = response.headers.get('set-cookie') || undefined;
+
+    const { token: jwt, expiresAt: jwtExpiresAt } = await this.fetchJwtToken(sessionToken, sessionCookie);
+
+    const session: NeonSessionData = {
+      user,
+      token: sessionToken,
+      cookie: sessionCookie,
+      jwt,
+      jwtExpiresAt
+    };
+
+    this.saveSession(session);
+
+    if (params.preserveGuestData) {
+      try {
+        await this.linkGuestSessionToServer();
+      } catch (err) {
+        console.warn('Server guest linking notice:', err);
+      }
+    }
+
+    return { user, session };
+  }
+
+  /**
+   * Send an OTP code to the user's email for sign-in.
+   * Call signInWithOtp() after the user enters the received code.
+   */
+  public async sendOtpCode(params: {
+    email: string;
+  }): Promise<{ status: boolean; message: string }> {
+    const origin = (typeof window !== 'undefined' && window.location?.origin) || 'http://localhost:5173';
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'x-aira-csrf-protection': '1'
+    };
+    if (typeof window === 'undefined') {
+      headers['Origin'] = origin;
+    }
+
+    if (this.isBffMode()) {
+      const response = await fetch(`${this.getApiBase()}/api/auth/email-otp/send-code`, {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+        body: JSON.stringify({ email: params.email.trim() })
+      });
+
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({ message: 'OTP code send failed' }));
+        throw new Error(err.error || err.message || `OTP code send failed with status ${response.status}`);
+      }
+
+      const data = await response.json();
+      if (data.status !== 'CODE_SENT') {
+        throw new Error('Could not request a verification code. Please try again.');
+      }
+      return {
+        status: true,
+        message: data.message || 'A verification code has been requested.'
+      };
+    }
+
+    // Direct Neon Auth Service Mode
+    if (!this.baseUrl) {
+      throw new Error('Neon Auth service is unconfigured in production environment (missing VITE_NEON_AUTH_URL)');
+    }
+
+    const response = await fetch(`${this.baseUrl}/email-otp/send-verification-otp`, {
+      method: 'POST',
+      headers,
+      credentials: 'include',
+      body: JSON.stringify({ email: params.email.trim(), type: 'sign-in' })
+    });
+
+    if (!response.ok) {
+      // Return indistinguishable response for enumeration prevention
+      return {
+        status: true,
+        message: 'A verification code has been sent to your email.'
+      };
+    }
+
+    const data = await response.json();
+    return {
+      status: !!data.success,
+      message: data.message || 'A verification code has been sent to your email.'
+    };
+  }
+
+  /**
    * Sign in an existing user through first-party BFF gateway or direct provider.
    */
   public async signIn(params: {

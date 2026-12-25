@@ -1,0 +1,2 @@
+# GitGuardian false positives from test fixtures (not real secrets)
+apps/api/src/auth/legacy-signup-protection.test.ts

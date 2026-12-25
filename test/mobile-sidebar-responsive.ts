@@ -253,6 +253,17 @@ async function main() {
       throw new Error('Native touch swipe did not scroll sidebar: ' + JSON.stringify(geometry));
     }
     console.log('PASS native touch swipe scrollTop=' + touchTop);
+
+    // Real mobile hit testing: the portaled account menu must sit above the drawer,
+    // and the authentication modal must take over when a guest chooses sign-in.
+    await page.getByRole('button', { name: 'Sign in to account and workspace menu' }).click();
+    await page.getByTestId('account-menu-signin').click();
+    const authDialog = page.getByRole('dialog', { name: 'Account Authentication' });
+    await authDialog.waitFor({ state: 'visible', timeout: 7000 });
+    await page.getByRole('dialog', { name: 'Workspace navigation' }).waitFor({ state: 'hidden', timeout: 7000 });
+    await authDialog.getByRole('button', { name: 'Close dialog' }).click();
+    await authDialog.waitFor({ state: 'hidden', timeout: 7000 });
+    console.log('PASS mobile guest authentication entry');
   } finally {
     await browser.close();
   }

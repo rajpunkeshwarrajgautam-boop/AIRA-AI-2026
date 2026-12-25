@@ -1,5 +1,5 @@
 import type { Express, Request, Response } from 'express';
-import { signUpLimiter, signInLimiter, authLimiter } from '../middleware/rate-limit.js';
+import { signUpLimiter, signInLimiter, authLimiter, otpRequestLimiter, otpVerifyLimiter } from '../middleware/rate-limit.js';
 import {
   handleBffSignUp,
   handleBffSignIn,
@@ -18,6 +18,7 @@ import {
   handleBffSession,
   handleBffSignOut
 } from './bff-session.js';
+import { handleEmailOtpSignIn, handleEmailOtpSendCode } from './email-otp-handler.js';
 
 /**
  * Register the first-party BFF routes after authentication and CSRF middleware.
@@ -36,6 +37,19 @@ export function registerBffRoutes(app: Express): void {
       res.status(500).json({ error: err.message || 'BFF sign up failed' });
     });
   });
+
+  // ── Native Neon Auth Email OTP (replaces custom OTP challenge store) ──
+  app.post('/api/auth/email-otp/send-code', otpRequestLimiter, (req: Request, res: Response) => {
+    handleEmailOtpSendCode(req, res).catch(() => {
+      res.status(503).json({ error: 'Email verification temporarily unavailable' });
+    });
+  });
+  app.post('/api/auth/email-otp/sign-in', otpVerifyLimiter, (req: Request, res: Response) => {
+    handleEmailOtpSignIn(req, res).catch(() => {
+      res.status(503).json({ error: 'Verification processing failed' });
+    });
+  });
+
   app.post('/api/auth/request-password-reset', authLimiter, (req: Request, res: Response) => {
     handleBffRequestPasswordReset(req, res).catch((err) => {
       res.status(500).json({ error: err.message || 'Password reset request failed' });

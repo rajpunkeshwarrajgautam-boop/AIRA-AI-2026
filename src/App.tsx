@@ -1840,7 +1840,10 @@ useEffect(() => {
           activeProjectId={activeProjectId}
           onOpenProjects={() => setIsProjectsOpen(true)}
           onOpenSettings={handleOpenSettings}
-          onOpenAuth={() => setIsAuthOpen(true)}
+          onOpenAuth={() => {
+            if (window.innerWidth < 1280) setSidebarOpen(false);
+            setIsAuthOpen(true);
+          }}
           onOpenSearch={handleOpenConversationSearch}
           isOpen={sidebarOpen}
           onToggleOpen={() => setSidebarOpen(v => !v)}

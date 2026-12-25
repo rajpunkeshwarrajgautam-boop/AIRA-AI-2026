@@ -1,39 +1,62 @@
 /**
- * Rate limiting configuration for auth endpoints.
- *
- * Vercel serverless note: process-local memory stores are shared across all
- * requests hitting the same function instance but not across instances. This
- * provides meaningful protection in local/dev (single-process) and partial
- * protection in production until a Redis-backed store or Vercel edge rate
- * limiting is added. The limits below are conservative enough that even
- * per-instance leakage is unlikely to be exploitable at scale.
+ * Auth rate limiters use isolated namespaces in a shared PostgreSQL store.
+ * A normal limit rejection is HTTP 429. A failed counter-store operation is
+ * HTTP 503; neither path can reach the authentication handler.
  */
-
+import type { RequestHandler } from 'express'
 import { rateLimit } from 'express-rate-limit'
+import { db } from '../../../../packages/db/src/index.js'
+import { PostgresRateLimitStore } from './rate-limit-store.js'
 
-/** Strict limit for sign-up (prevent account enumeration / spam). */
-export const signUpLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hour
-  max: 5,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  message: { error: 'Too many registration attempts. Please try again later.' }
-})
+export function makeLimiter (windowMs: number, max: number, namespacePrefix: string, store = new PostgresRateLimitStore(db, `${namespacePrefix}:`)): RequestHandler {
+  // Keep the historical namespace format so deploying the fix does not reset
+  // active counters. Each policy owns its own Store instance; tests can inject an isolated store.
+  const limiter = rateLimit({
+    windowMs,
+    max,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { error: 'Too many requests. Please try again later.' },
+    keyGenerator: (req) => req.ip ?? 'unknown',
+    passOnStoreError: false,
+    store
+  })
 
-/** Moderate limit for sign-in (prevent brute-force without blocking legitimate users). */
-export const signInLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 20,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  message: { error: 'Too many sign-in attempts. Please try again later.' }
-})
+  return async (req, res, next) => {
+    // express-rate-limit forwards store exceptions to next(error); its
+    // over-limit handler is NOT the store-error handler.
+    const failClosed = () => {
+      if (!res.headersSent) {
+        res.status(503).json({ error: 'Service unavailable. Please try again later.' })
+      }
+    }
+    try {
+      await limiter(req, res, (error?: unknown) => {
+        if (error) {
+          console.error('[AuthRateLimit] Counter-store operation failed')
+          failClosed()
+          return
+        }
+        next()
+      })
+    } catch {
+      console.error('[AuthRateLimit] Counter-store operation failed')
+      failClosed()
+    }
+  }
+}
 
-/** General auth endpoint limiter for OAuth and other flows. */
-export const authLimiter = rateLimit({
-  windowMs: 60 * 1000, // 1 minute
-  max: 30,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  message: { error: 'Too many requests. Please try again later.' }
-})
+/** Strict limit for legacy/new sign-up. */
+export const signUpLimiter = makeLimiter(60 * 60 * 1000, 5, 'signup')
+
+/** Moderate limit for password sign-in. */
+export const signInLimiter = makeLimiter(15 * 60 * 1000, 20, 'signin')
+
+/** General auth endpoint limiter. */
+export const authLimiter = makeLimiter(60 * 1000, 30, 'auth')
+
+/** Tight limit for OTP request. */
+export const otpRequestLimiter = makeLimiter(60 * 60 * 1000, 3, 'otp_req')
+
+/** Limit for OTP verification. */
+export const otpVerifyLimiter = makeLimiter(60 * 60 * 1000, 10, 'otp_ver')
