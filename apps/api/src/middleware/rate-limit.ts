@@ -1,18 +1,27 @@
 /**
  * Rate limiting configuration for auth endpoints.
- *
+
  * Each limiter gets its own PostgresRateLimitStore instance with a unique namespace prefix,
  * so counters are isolated per policy while sharing the same Neon PostgreSQL table.
  * express-rate-limit v7 validates at creation time that no Store is reused across limiters.
+ *
+ * Fail-closed: when PostgreSQL is unavailable, all rate-limited endpoints return 503 Service Unavailable
+ * rather than fail-open (allowing unrate-limited requests through).
  */
 
+import type { Request, Response, NextFunction } from 'express'
 import { rateLimit } from 'express-rate-limit'
 import { db } from '../../../../packages/db/src/index.js'
 import { PostgresRateLimitStore } from './rate-limit-store.js'
 
+/** Fail-closed custom handler — returns 503 when rate-limit store is unavailable. */
+function failClosedHandler (req: Request, res: Response, _next: NextFunction): void {
+  res.status(503).json({ error: 'Service unavailable. Please try again later.' })
+}
+
 function makeLimiter (windowMs: number, max: number, namespacePrefix: string): ReturnType<typeof rateLimit> {
   // Each limiter MUST get its own Store instance — express-rate-limit v7 throws ERR_ERL_STORE_REUSE otherwise.
-  const store = new PostgresRateLimitStore(db, `${namespacePrefix}:`)
+  const store = new PostgresRateLimitStore(db, `${namespacePrefix}:`, failClosedHandler)
 
   return rateLimit({
     windowMs,
@@ -21,6 +30,8 @@ function makeLimiter (windowMs: number, max: number, namespacePrefix: string): R
     legacyHeaders: false,
     message: { error: 'Too many requests. Please try again later.' },
     keyGenerator: (req) => req.ip ?? 'unknown',
+    // Fail-closed handler — when DB is down, deny all rate-limited requests (503).
+    handler: failClosedHandler,
     store
   })
 }

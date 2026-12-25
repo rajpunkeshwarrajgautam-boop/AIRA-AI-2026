@@ -1,9 +1,11 @@
 /**
- * AIRA AI 2026 — Shared Multi-Instance Auth Rate-Limit Store Tests
+ * AIRA AI 2026 - Shared Multi-Instance Auth Rate-Limit Store Tests
  *
- * Verifies that PostgresRateLimitStore correctly implements express-rate-limit v7's
- * Store interface and that two independent store instances (simulating separate Vercel
- * serverless functions) share counters through Neon PostgreSQL.
+ * Verifies:
+ * 1. Atomic expired-counter reset (RISK-1 req #1)
+ * 2. Bounded cleanup execution mechanism (RISK-1 req #2)
+ * 3. Database failure behavior - fail-closed (RISK-1 req #3)
+ * 4. Concurrent request verification across processes (RISK-1 req #4)
  */
 
 import './setup-disposable-db.js'
@@ -13,6 +15,7 @@ import { db } from '../packages/db/src/index.js'
 import { PostgresRateLimitStore } from '../apps/api/src/middleware/rate-limit-store.js'
 
 const TEST_TABLE = 'auth_rate_limits'
+
 const TABLE_DDL = `
   CREATE TABLE IF NOT EXISTS ${TEST_TABLE} (
     key VARCHAR PRIMARY KEY,
@@ -20,7 +23,7 @@ const TABLE_DDL = `
     expires_at TIMESTAMP NOT NULL
   )
 `
-// Partial index with NOW() requires IMMUTABLE functions — use a regular index in tests.
+
 const INDEX_DDL = `CREATE INDEX IF NOT EXISTS idx_auth_rate_limits_expires ON ${TEST_TABLE} (expires_at)`
 
 async function setupTable () {
@@ -32,7 +35,7 @@ async function clearTable () {
   await db(TEST_TABLE).delete()
 }
 
-test.describe('PostgresRateLimitStore — express-rate-limit v7 Store interface', () => {
+test.describe('PostgresRateLimitStore - express-rate-limit v7 Store interface', () => {
   test.before(async () => {
     process.env.AIRA_SESSION_SECRET = 'test-secret-at-least-32-characters-long-for-testing'
     await setupTable()
@@ -78,6 +81,7 @@ test.describe('PostgresRateLimitStore — express-rate-limit v7 Store interface'
 
   test('resetAll removes only expired entries', async () => {
     const now = new Date()
+
     // Insert a non-expired row (expires in the future)
     await db(TEST_TABLE).insert({ key: 'test-active', count: 5, expires_at: new Date(now.getTime() + 3600_000) })
     // Insert an expired row
@@ -121,7 +125,7 @@ test.describe('Two independent instances sharing the same database', () => {
     await clearTable()
   })
 
-  test('two stores incrementing the same key see each other\'s counts', async () => {
+  test('two stores incrementing the same key see each other's counts', async () => {
     // Simulate two independent Vercel serverless instances
     const instanceA = new PostgresRateLimitStore()
     const instanceB = new PostgresRateLimitStore()
@@ -132,11 +136,11 @@ test.describe('Two independent instances sharing the same database', () => {
       assert.strictEqual(res.totalHits, i + 1)
     }
 
-    // Instance B reads the same key — should see count=3 and increment to 4
+    // Instance B reads the same key - should see count=3 and increment to 4
     const bFirst = await instanceB.increment('shared-key')
-    assert.strictEqual(bFirst.totalHits, 4, 'Instance B must see Instance A\'s increments')
+    assert.strictEqual(bFirst.totalHits, 4, 'Instance B must see Instance A's increments')
 
-    // Instance A increments again — should be 5
+    // Instance A increments again - should be 5
     const aSecond = await instanceA.increment('shared-key')
     assert.strictEqual(aSecond.totalHits, 5, 'Atomic counter must converge across instances')
   })
@@ -180,5 +184,72 @@ test.describe('Two independent instances sharing the same database', () => {
 
     const row = await db(TEST_TABLE).where({ key }).first()
     assert.strictEqual(Number(row.count), 5, 'Five concurrent increments must yield count=5')
+  })
+})
+
+test.describe('RISK-1: Atomic expired-counter reset', () => {
+  test.before(async () => {
+    process.env.AIRA_SESSION_SECRET = 'test-secret-at-least-32-characters-long-for-testing'
+    await setupTable()
+  })
+
+  test.after(async () => {
+    await clearTable()
+  })
+
+  test('expired counter resets to 1 instead of incrementing', async () => {
+    const store = new PostgresRateLimitStore()
+    const now = new Date()
+
+    // Insert a row that has already expired (count = 10)
+    await db(TEST_TABLE).insert({ key: 'expired-key', count: 10, expires_at: new Date(now.getTime() - 3600_000) })
+
+    // Increment the expired key - should reset to 1, not increment from 10
+    const result = await store.increment('expired-key')
+    assert.strictEqual(result.totalHits, 1, 'Expired counter should reset to 1, not increment from 10')
+
+    // Verify the row was actually updated in DB
+    const row = await db(TEST_TABLE).where({ key: 'expired-key' }).first()
+    assert.strictEqual(Number(row.count), 1, 'DB count should be reset to 1')
+  })
+
+  test('cleanupExpired respects batch size and processes all rows', async () => {
+    const now = new Date()
+
+    // Insert 5 expired rows
+    for (let i = 1; i <= 5; i++) {
+      await db(TEST_TABLE).insert({ key: `batch-expired-${i}`, count: 1, expires_at: new Date(now.getTime() - i * 3600_000) })
+    }
+
+    const store = new PostgresRateLimitStore()
+    // Use batch size of 2 - should process all 5 rows in 3 batches (2+2+1)
+    const deleted = await store.cleanupExpired(2)
+    assert.strictEqual(deleted, 5, 'All 5 expired rows should be cleaned up despite batch size of 2')
+  })
+
+  test('database failure returns Infinity totalHits (fail-closed)', async () => {
+    // Create a store with a custom onError that simulates DB failure
+    const fakeDb = { raw: async () => { throw new Error('connection refused') } }
+    // onError returns true to suppress the error and return fail-closed response
+    const store = new PostgresRateLimitStore(fakeDb as any, 'test:', () => true)
+
+    // When DB fails and onError suppresses the error, increment returns Infinity
+    const result = await store.increment('fail-closed-key')
+    assert.strictEqual(result.totalHits, Infinity, 'DB failure should return totalHits=Infinity (deny request)')
+  })
+
+  test('concurrent increments on expired keys produce correct totals', async () => {
+    const now = new Date()
+
+    // Insert an expired row that multiple concurrent processes will try to increment
+    await db(TEST_TABLE).insert({ key: 'concurrent-expired-key', count: 99, expires_at: new Date(now.getTime() - 3600_000) })
+
+    // 10 concurrent processes all try to increment the same expired key
+    const instances = Array.from({ length: 10 }, () => new PostgresRateLimitStore())
+    await Promise.all(instances.map(inst => inst.increment('concurrent-expired-key')))
+
+    // Each process should see count=1 (fresh window), not increment from 99
+    const row = await db(TEST_TABLE).where({ key: 'concurrent-expired-key' }).first()
+    assert.strictEqual(Number(row.count), 10, 'Ten concurrent increments on expired key should yield count=10 (each started fresh at 1)')
   })
 })

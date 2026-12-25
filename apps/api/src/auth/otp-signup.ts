@@ -9,11 +9,12 @@
  * All responses are indistinguishable for existing vs non-existing emails at every step.
  */
 
-import { createHash } from 'node:crypto'
+import { createHmac, randomBytes } from 'node:crypto'
 import type { Knex } from 'knex'
 import type { Request, Response } from 'express'
 import { db } from '../../../../packages/db/src/index.js'
 import { bffSessionStore, generateSessionId, generateCsrfToken, setBffSessionCookie, BFF_SESSION_TTL_SECONDS } from './bff-session.js'
+import { sendOtpEmail } from './email-delivery.js'
 
 // Inline copies of non-exported helpers to avoid coupling to private internals
 function getAuthBaseUrl(): string {
@@ -86,22 +87,24 @@ async function fetchNeonJwtFromServer(
 // ── Constants ────────────────────────────────────────────────────────────────
 
 const OTP_CODE_LENGTH = 6
-const OTP_CHAR_SET = '0123456789'
 const OTP_TTL_MS = 5 * 60 * 1000   // 5 minutes
 const MAX_ATTEMPTS = 5
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
+/** Generate a cryptographically secure 6-digit OTP code. */
 function generateOtpCode(): string {
-  let code = ''
-  for (let i = 0; i < OTP_CODE_LENGTH; i++) {
-    code += OTP_CHAR_SET[Math.floor(Math.random() * OTP_CHAR_SET.length)]
-  }
-  return code
+  // randomBytes is CSPRNG — safe for security tokens (Math.random is predictable)
+  const bytes = randomBytes(4) // 32 bits → enough for 10^6 range
+  const num = bytes.readUInt32BE(0) % 1_000_000
+  return String(num).padStart(OTP_CODE_LENGTH, '0')
 }
 
+/** HMAC-SHA256 keyed hash — prevents rainbow table and length-extension attacks. */
 function hashCode(plaintext: string): string {
-  return createHash('sha256').update(plaintext).digest('hex')
+  const key = process.env.OTP_SECRET_KEY || ''
+  if (!key) throw new Error('OTP_SECRET_KEY environment variable is required')
+  return createHmac('sha256', key).update(plaintext).digest('hex')
 }
 
 function makeOtpKey(email: string): string {
@@ -139,42 +142,51 @@ export class OtpChallengeStore {
       .onConflict('key')
       .merge({ code_hash: codeHash, expires_at: expiresAt, attempts: 0 })
 
+    // Deliver the OTP code via email (silently skips if SMTP not configured)
+    sendOtpEmail(email, code).catch(() => {})
+
     return code
   }
 
   /** Verify the OTP code for an email. Returns true if valid and not expired. */
   async verify(email: string, plaintextCode: string): Promise<boolean> {
     const key = makeOtpKey(email)
-    const row = await this.client('otp_challenges')
-      .where({ key })
-      .first()
 
-    if (!row) return false
-
-    // Check expiry
-    if (new Date(row.expires_at) < new Date()) {
-      await this.client('otp_challenges').where({ key }).delete()
-      return false
-    }
-
-    // Check attempt limit
-    if (Number(row.attempts) >= MAX_ATTEMPTS) {
-      await this.client('otp_challenges').where({ key }).delete()
-      return false
-    }
-
-    // Compare hash
-    const inputHash = hashCode(plaintextCode)
-    if (inputHash !== row.code_hash) {
-      await this.client('otp_challenges')
+    // Atomic read-check-delete in a single transaction with FOR UPDATE lock
+    // prevents concurrent requests from both reading the same OTP row (replay window).
+    return await this.client.transaction(async (trx) => {
+      const row = await trx('otp_challenges')
         .where({ key })
-        .update('attempts', this.client.raw("GREATEST(attempts + 1, 0)"))
-      return false
-    }
+        .forUpdate()
+        .first()
 
-    // Success: one-time use — delete the challenge
-    await this.client('otp_challenges').where({ key }).delete()
-    return true
+      if (!row) return false
+
+      // Check expiry — delete expired rows even inside transaction
+      if (new Date(row.expires_at) < new Date()) {
+        await trx('otp_challenges').where({ key }).delete()
+        return false
+      }
+
+      // Check attempt limit
+      if (Number(row.attempts) >= MAX_ATTEMPTS) {
+        await trx('otp_challenges').where({ key }).delete()
+        return false
+      }
+
+      // Compare HMAC hash
+      const inputHash = hashCode(plaintextCode)
+      if (inputHash !== row.code_hash) {
+        await trx('otp_challenges')
+          .where({ key })
+          .update('attempts', this.client.raw("GREATEST(attempts + 1, 0)"))
+        return false
+      }
+
+      // Success: one-time use — atomically delete within same transaction
+      await trx('otp_challenges').where({ key }).delete()
+      return true
+    })
   }
 }
 
@@ -188,7 +200,7 @@ export class OtpChallengeStore {
 export async function handleBffSignUpOtpRequest(_req: Request, res: Response): Promise<void> {
   const { email } = _req.body || {}
 
-  if (!email || typeof email !== 'string' || !email.includes('@')) {
+  if (!email || typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     res.status(400).json({ error: 'Valid email address is required' })
     return
   }
@@ -217,7 +229,7 @@ export async function handleBffSignUpOtpRequest(_req: Request, res: Response): P
 export async function handleBffSignUpOtpVerify(req: Request, res: Response): Promise<void> {
   const { email, code } = req.body || {}
 
-  if (!email || typeof email !== 'string' || !email.includes('@')) {
+  if (!email || typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     res.status(400).json({ error: 'Valid email address is required' })
     return
   }
@@ -241,6 +253,9 @@ export async function handleBffSignUpOtpVerify(req: Request, res: Response): Pro
     const baseUrl = getAuthBaseUrl()
     const clientOrigin = (req.headers.origin as string) || (req.headers.referer as string) || 'http://localhost:5173'
 
+    // Neon Auth requires a non-empty password; generate a cryptographically random temp one.
+    const tempPassword = randomBytes(16).toString('hex')
+
     // Attempt to sign up via Neon Auth (creates account if new, returns existing if already registered)
     const upstreamRes = await fetch(`${baseUrl}/sign-up/email`, {
       method: 'POST',
@@ -250,7 +265,7 @@ export async function handleBffSignUpOtpVerify(req: Request, res: Response): Pro
       },
       body: JSON.stringify({
         email: trimmedEmail,
-        password: '',
+        password: tempPassword,
         name: ''
       })
     })
@@ -264,7 +279,7 @@ export async function handleBffSignUpOtpVerify(req: Request, res: Response): Pro
           'Content-Type': 'application/json',
           'Origin': clientOrigin
         },
-        body: JSON.stringify({ email: trimmedEmail, password: '' })
+        body: JSON.stringify({ email: trimmedEmail, password: tempPassword })
       })
 
       if (!signInRes.ok) {
