@@ -312,7 +312,7 @@ export const AccountMenuDropdown: React.FC<AccountMenuDropdownProps> = ({
       tabIndex={-1}
       aria-orientation="vertical"
       aria-label="Account and user settings menu"
-      className="fixed rounded-2xl bg-claude-surface-light dark:bg-stone-900 border border-claude-border-light dark:border-white/10 shadow-lg overflow-hidden z-[100] text-claude-text-light dark:text-white backdrop-blur-xl outline-none"
+      className="fixed rounded-2xl bg-claude-surface-light dark:bg-stone-900 border border-claude-border-light dark:border-white/10 shadow-lg overflow-hidden z-[10002] text-claude-text-light dark:text-white backdrop-blur-xl outline-none"
       style={{
         left: menuPosition?.left ?? 12,
         bottom: menuPosition?.bottom,
