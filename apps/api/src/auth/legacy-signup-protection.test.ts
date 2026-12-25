@@ -49,7 +49,7 @@ test.describe('handleBffSignUp — field validation', () => {
     const handleBffSignUp = mod.handleBffSignUp
     const { res, captured } = createMockResponse()
 
-    await handleBffSignUp(createMockRequest({ password: 'pass123', name: 'Test' }) as Request, res as Response)
+    await handleBffSignUp(createMockRequest({ password: 'testpw_abc123', name: 'Test' }) as Request, res as Response)
 
     assert.strictEqual(captured.status, 400, 'missing email should return HTTP 400')
     assert(
@@ -73,7 +73,7 @@ test.describe('handleBffSignUp — field validation', () => {
     const handleBffSignUp = mod.handleBffSignUp
     const { res, captured } = createMockResponse()
 
-    await handleBffSignUp(createMockRequest({ email: 'test@example.com', password: 'pass123' }) as Request, res as Response)
+    await handleBffSignUp(createMockRequest({ email: 'test@example.com', password: 'testpw_abc123' }) as Request, res as Response)
 
     assert.strictEqual(captured.status, 400, 'missing name should return HTTP 400')
   })
@@ -94,7 +94,7 @@ test.describe('handleBffSignUp — field validation', () => {
     const { res, captured } = createMockResponse()
 
     await handleBffSignUp(
-      createMockRequest({ email: '', password: 'pass123', name: 'Test' }) as Request,
+      createMockRequest({ email: '', password: 'testpw_abc123', name: 'Test' }) as Request,
       res as Response
     )
 
@@ -120,7 +120,7 @@ test.describe('handleBffSignUp — field validation', () => {
     const { res, captured } = createMockResponse()
 
     await handleBffSignUp(
-      createMockRequest({ email: 'test@example.com', password: 'pass123', name: '' }) as Request,
+      createMockRequest({ email: 'test@example.com', password: 'testpw_abc123', name: '' }) as Request,
       res as Response
     )
 
