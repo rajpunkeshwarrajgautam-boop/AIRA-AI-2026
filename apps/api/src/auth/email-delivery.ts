@@ -3,6 +3,7 @@
  * Uses nodemailer with SMTP transport configured via environment variables.
  */
 
+import type { Transporter } from 'nodemailer'
 import nodemailer from 'nodemailer'
 
 const SMTP_HOST = process.env.SMTP_HOST || ''
@@ -12,10 +13,10 @@ const SMTP_USER = process.env.SMTP_USER || ''
 const SMTP_PASS = process.env.SMTP_PASS || ''
 const EMAIL_FROM = process.env.EMAIL_FROM || 'noreply@aira-ai.com'
 
-let transporter: nodemailer.Transporter | null = null
+let transporter: Transporter | null = null
 
 /** Lazily create the SMTP transport. Returns null if no SMTP is configured. */
-function getTransporter(): nodemailer.Transporter | null {
+function getTransporter(): Transporter | null {
   if (transporter) return transporter
   if (!SMTP_HOST) return null
 
