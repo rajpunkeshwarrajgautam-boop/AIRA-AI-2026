@@ -101,11 +101,12 @@ export const EXPECTED_MIGRATIONS = Object.freeze([
   '035_subscription_cancellation_and_invoice_outbox.ts',
   '036_gst_invoice_compliance_snapshots.ts',
   '037_workflow_runs_workspace_id.ts',
-  '038_enterprise_rbac.ts'
+  '038_enterprise_rbac.ts',
+  '039_auth_rate_limits.ts'
 ]);
 
 // ============================================================================
-// 2. Authoritative Table Catalog (53 Total Tables: 51 Application + 2 Knex)
+// 2. Authoritative Table Catalog (54 Total Tables: 52 Application + 2 Knex)
 // ============================================================================
 export const EXPECTED_TABLES = Object.freeze([
   'agents',
@@ -161,6 +162,7 @@ export const EXPECTED_TABLES = Object.freeze([
   'billing_invoice_reconciliation_outbox',
   'workspace_promo_events',
   'guest_migration_ledger',
+  'auth_rate_limits',
   'knex_migrations',
   'knex_migrations_lock'
 ]);
