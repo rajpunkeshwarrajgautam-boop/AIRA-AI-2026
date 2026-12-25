@@ -125,7 +125,7 @@ test.describe('Two independent instances sharing the same database', () => {
     await clearTable()
   })
 
-  test('two stores incrementing the same key see each other's counts', async () => {
+  test('two stores sharing a key converge on the same count', async () => {
     // Simulate two independent Vercel serverless instances
     const instanceA = new PostgresRateLimitStore()
     const instanceB = new PostgresRateLimitStore()
@@ -138,7 +138,7 @@ test.describe('Two independent instances sharing the same database', () => {
 
     // Instance B reads the same key - should see count=3 and increment to 4
     const bFirst = await instanceB.increment('shared-key')
-    assert.strictEqual(bFirst.totalHits, 4, 'Instance B must see Instance A's increments')
+    assert.strictEqual(bFirst.totalHits, 4, "Instance B must see Instance A's increments")
 
     // Instance A increments again - should be 5
     const aSecond = await instanceA.increment('shared-key')
