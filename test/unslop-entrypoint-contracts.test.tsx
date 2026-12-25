@@ -21,6 +21,8 @@ test('extracted BFF registration preserves the exact first-party route surface',
   assert.deepEqual(registered, [
     'POST /api/auth/sign-in',
     'POST /api/auth/sign-up',
+    'POST /api/auth/sign-up/otp/request',
+    'POST /api/auth/sign-up/otp/verify',
     'POST /api/auth/request-password-reset',
     'POST /api/auth/oauth-exchange',
     'POST /api/auth/oauth/google/start',
