@@ -56,7 +56,7 @@ try {
           id: 'stage-scroll-' + i,
           role: i % 2 === 0 ? 'user' : 'assistant',
           content: i === 47
-            ? 'Final display math: \\[n_s=\\frac{120f}{P}\\]'
+            ? 'Final display math: \\[n_s={120f \\over P}\\]'
             : 'Staging fixture ' + i + ' ' + 'Content for long chat scroll. '.repeat(25),
           timestamp: Date.now() + i
         }));
