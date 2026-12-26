@@ -25,7 +25,7 @@ async function main() {
         };
         localStorage.setItem('aira_conversations_v1', JSON.stringify([conversation]));
         localStorage.setItem('aira_active_chat_id_v1', conversation.id);
-        localStorage.setItem('aira_settings_v1', JSON.stringify({ theme: 'light', aestheticPreset: 'default' }));
+        localStorage.setItem('aira_settings_v1', JSON.stringify({ theme: 'light', aestheticPreset: 'default', activeModel: 'aira-auto', extendedThinking: true }));
       });
       const page = await context.newPage();
       const errors: string[] = [];
@@ -34,11 +34,14 @@ async function main() {
       await page.locator('main textarea').waitFor();
       assert.equal(await page.locator('.aira-prose').count(), 0, 'Root must show welcome, not saved messages');
       assert.equal(await page.locator('main textarea').inputValue(), '');
+      // Existing guest settings may contain Auto; the first render must be usable without manual selection.
+      assert.match(await page.locator('[aria-haspopup="listbox"]').innerText(), /Aira Fast/, 'Guest default must be an entitled model');
       const history = await page.evaluate(() => localStorage.getItem('aira_conversations_v1'));
       for (let visit = 0; visit < 2; visit++) {
         await page.reload();
         await page.locator('main textarea').waitFor();
         assert.equal(await page.locator('.aira-prose').count(), 0, 'Root reload must show welcome when no chat is active');
+        assert.match(await page.locator('[aria-haspopup="listbox"]').innerText(), /Aira Fast/, 'Guest reload must retain safe effective model');
         assert.equal(await page.evaluate(() => localStorage.getItem('aira_conversations_v1')), history,
           'Reload changes history or creates an empty conversation');
       }
@@ -134,6 +137,20 @@ async function main() {
       await page.locator('header').click({ position: { x: 5, y: 5 } });
       await menu.waitFor({ state: 'hidden' });
       await page.setViewportSize({ width, height });
+      if (width === 320) {
+        // Assert the actual browser request before any manual model selection.
+        await page.route('**/api/chat/stream', route => route.fulfill({
+          status: 200, contentType: 'text/event-stream',
+          body: 'event: content_delta\ndata: {"text":"GUEST_MODEL_FIXTURE_OK"}\n\nevent: done\ndata: [DONE]\n\n',
+        }));
+        const requestPromise = page.waitForRequest(req => req.url().endsWith('/api/chat/stream') && req.method() === 'POST');
+        await page.locator('main textarea').fill('Reply exactly GUEST_MODEL_FIXTURE_OK.');
+        await page.getByRole('button', { name: 'Send message' }).click();
+        const payload = (await requestPromise).postDataJSON();
+        assert.equal(payload.model, 'aira-fast', 'Guest chat request must use the entitled model');
+        assert.equal(payload.extendedThinking, false, 'Guest request must not enable reasoning boosts');
+        await page.getByText('GUEST_MODEL_FIXTURE_OK', { exact: true }).waitFor();
+      }
       await trigger.click();
       await menu.getByRole('option', { name: /Aira Fast/ }).click();
       await menu.waitFor({ state: 'hidden' });
