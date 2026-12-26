@@ -538,7 +538,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
                 <div className="flex items-center space-x-1.5 mt-0.5">
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                   <span className="text-[11px] font-medium text-claude-muted-light dark:text-claude-muted-dark">
-                    Direct OAuth (Google & GitHub) · Staging
+                    Neon Auth · Email code, Google & GitHub
                   </span>
                 </div>
               </div>
@@ -1038,14 +1038,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="text-sm font-bold text-claude-text-light dark:text-white truncate">
-                        {currentUser.name}
+                        {currentUser.name?.trim() || 'Account'}
                       </div>
                       <div className="text-xs text-claude-muted-light dark:text-claude-muted-dark truncate">
                         {currentUser.email || 'Private / Unlisted Email'}
                       </div>
                       <div className="mt-1 flex items-center space-x-2">
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                          Direct OAuth Verified Account
+                          Verified Account
                         </span>
                       </div>
                     </div>
@@ -1060,7 +1060,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
                     </div>
                     <div className="flex justify-between">
                       <span>Auth Engine:</span>
-                      <span className="font-medium text-claude-text-light dark:text-white">Direct Google & GitHub OAuth</span>
+                      <span className="font-medium text-claude-text-light dark:text-white">Neon Auth</span>
                     </div>
                     <div className="flex justify-between">
                       <span>Session Persistence:</span>
