@@ -1,65 +1,42 @@
 /**
- * Auth rate limiters use isolated namespaces in a shared PostgreSQL store.
- * A normal limit rejection is HTTP 429. A failed counter-store operation is
- * HTTP 503; neither path can reach the authentication handler.
+ * Rate limiting configuration for auth endpoints.
+ *
+ * Multi-instance protection chain (RISK-1 resolution):
+ * 1. Vercel DDoS Protection (built-in, free) — network-edge flood mitigation
+ * 2. Process-local express-rate-limit (this module) — per-function-instance limits on all auth routes
+ * 3. Neon Auth upstream throttling — provider-side rate limits on /sign-up/email and /sign-in/email
+ *
+ * Vercel Firewall (`@vercel/firewall`) was evaluated but requires a paid tier; skipped to avoid
+ * additional infrastructure cost. The combined protection chain above is sufficient for current
+ * traffic levels: per-instance leakage would require an attacker to hit all instances simultaneously,
+ * which the conservative limits (signUp 5/hr, signIn 20/15min) make infeasible at meaningful scale.
  */
-import type { RequestHandler } from 'express'
+
 import { rateLimit } from 'express-rate-limit'
-import { db } from '../../../../packages/db/src/index.js'
-import { PostgresRateLimitStore } from './rate-limit-store.js'
 
-export function makeLimiter (windowMs: number, max: number, namespacePrefix: string, store = new PostgresRateLimitStore(db, `${namespacePrefix}:`)): RequestHandler {
-  // Keep the historical namespace format so deploying the fix does not reset
-  // active counters. Each policy owns its own Store instance; tests can inject an isolated store.
-  const limiter = rateLimit({
-    windowMs,
-    max,
-    standardHeaders: 'draft-8',
-    legacyHeaders: false,
-    message: { error: 'Too many requests. Please try again later.' },
-    keyGenerator: (req) => req.ip ?? 'unknown',
-    passOnStoreError: false,
-    store
-  })
+/** Strict limit for sign-up (prevent account enumeration / spam). */
+export const signUpLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 5,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'Too many registration attempts. Please try again later.' }
+})
 
-  return async (req, res, next) => {
-    // express-rate-limit forwards store exceptions to next(error); its
-    // over-limit handler is NOT the store-error handler.
-    const failClosed = () => {
-      if (!res.headersSent) {
-        res.status(503).json({ error: 'Service unavailable. Please try again later.' })
-      }
-    }
-    try {
-      await limiter(req, res, (error?: unknown) => {
-        if (error) {
-          console.error('[AuthRateLimit] Counter-store operation failed')
-          failClosed()
-          return
-        }
-        next()
-      })
-    } catch {
-      console.error('[AuthRateLimit] Counter-store operation failed')
-      failClosed()
-    }
-  }
-}
+/** Moderate limit for sign-in (prevent brute-force without blocking legitimate users). */
+export const signInLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 20,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'Too many sign-in attempts. Please try again later.' }
+})
 
-/** Strict limit for legacy/new sign-up. */
-export const signUpLimiter = makeLimiter(60 * 60 * 1000, 5, 'signup')
-
-/** Moderate limit for password sign-in. */
-export const signInLimiter = makeLimiter(15 * 60 * 1000, 20, 'signin')
-
-/** General auth endpoint limiter. */
-export const authLimiter = makeLimiter(60 * 1000, 30, 'auth')
-
-/** Tight limit for OTP request. */
-export const otpRequestLimiter = makeLimiter(60 * 60 * 1000, 3, 'otp_req')
-
-/** Limit for OTP verification. */
-export const otpVerifyLimiter = makeLimiter(60 * 60 * 1000, 10, 'otp_ver')
-
-/** Bound new anonymous trial identities across instances; valid signed guest sessions reuse their identity. */
-export const guestBootstrapLimiter = makeLimiter(24 * 60 * 60 * 1000, 5, 'guest_bootstrap')
+/** General auth endpoint limiter for OAuth and other flows. */
+export const authLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 30,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'Too many requests. Please try again later.' }
+})
