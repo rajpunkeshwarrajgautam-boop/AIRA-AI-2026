@@ -1,5 +1,5 @@
 import type { Express, Request, Response } from 'express';
-import { signUpLimiter, signInLimiter, authLimiter, otpRequestLimiter, otpVerifyLimiter } from '../middleware/rate-limit.js';
+import { signUpLimiter, signInLimiter, authLimiter, otpRequestLimiter, otpVerifyLimiter, guestBootstrapLimiter } from '../middleware/rate-limit.js';
 import {
   handleBffSignUp,
   handleBffSignIn,
@@ -133,7 +133,12 @@ export function registerBffRoutes(app: Express): void {
       res.status(200).json({ status: 'ANONYMOUS', user: null });
     });
   });
-  app.post('/api/auth/session', (req, res) => {
+  app.post('/api/auth/session', (req, res, next) => {
+    // A valid existing principal does not mint a new trial identity and need not
+    // consume the creation budget. The session handler still verifies the cookie.
+    if ((req as any).user?.id || (req as any).managedIdentity || req.headers.authorization) return next();
+    return guestBootstrapLimiter(req, res, next);
+  }, (req, res) => {
     // POST explicitly establishes a chat-only signed guest session; GET never mints one.
     handleBffSession(req, res, true).catch(() => {
       res.setHeader('Cache-Control', 'no-store');
