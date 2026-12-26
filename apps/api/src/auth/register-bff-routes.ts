@@ -134,10 +134,10 @@ export function registerBffRoutes(app: Express): void {
     });
   });
   app.post('/api/auth/session', (req, res) => {
-    // Guest session bootstrap: same behaviour as GET — return ANONYMOUS when no BFF cookie exists.
-    handleBffSession(req, res).catch(() => {
+    // POST explicitly establishes a chat-only signed guest session; GET never mints one.
+    handleBffSession(req, res, true).catch(() => {
       res.setHeader('Cache-Control', 'no-store');
-      res.status(200).json({ status: 'ANONYMOUS', user: null });
+      res.status(503).json({ error: 'Session bootstrap temporarily unavailable' });
     });
   });
   app.post('/api/auth/sign-out', (req: Request, res: Response) => {
