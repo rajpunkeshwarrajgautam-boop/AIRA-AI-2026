@@ -269,7 +269,7 @@ test('Browser E2E: Account A -> B -> A Isolation, Provenance Migration, Active S
     otpChallenges.delete(email);
     let user = usersByEmail.get(email);
     if (!user) {
-      user = { id: 'usr_new_otp_browser', email, name: 'OTP Principal', password: '', tier: 'free' };
+      user = { id: 'usr_new_otp_browser', email, name: '', password: '', tier: 'free' };
       usersByEmail.set(email, user);
       usersById.set(user.id, user);
     }
@@ -277,7 +277,7 @@ test('Browser E2E: Account A -> B -> A Isolation, Provenance Migration, Active S
     const csrfToken = 'otp_csrf_' + user.id;
     sessions.set(sid, { userId: user.id, csrfToken });
     res.setHeader('Set-Cookie', 'aira_test_session=' + encodeURIComponent(sid) + '; Path=/; HttpOnly; SameSite=Lax');
-    res.json({ status: 'AUTHENTICATED', user: { id: user.id, email: user.email, name: user.name }, csrfToken });
+    res.json({ status: 'AUTHENTICATED', user: { id: user.id, email: user.email, name: user.name || undefined }, csrfToken });
   });
 
   app.post('/api/auth/sign-out', (req, res) => {
@@ -682,6 +682,8 @@ test('Browser E2E: Account A -> B -> A Isolation, Provenance Migration, Active S
     await dialog.locator('#signup-otp-code').fill(otpFixtureCode);
     await dialog.getByRole('button', { name: 'Verify code and continue' }).click();
     await dialog.getByRole('button', { name: 'Sign Out' }).waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByText('Welcome! Sync active.', { exact: true }).waitFor({ state: 'visible', timeout: 8000 });
+    await dialog.getByText('Verified Account', { exact: true }).waitFor({ state: 'visible', timeout: 8000 });
     await page.reload({ waitUntil: 'networkidle' });
     const otpSession = await page.evaluate(async () => {
       const response = await fetch('/api/auth/session', { credentials: 'include' });

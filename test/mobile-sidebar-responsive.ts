@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright';
+import { chromium, type BrowserContext } from 'playwright';
 
 const VIEWPORTS = [
   [320, 568], [360, 640], [375, 667], [390, 844], [430, 932],
@@ -13,14 +13,15 @@ const channel: 'msedge' | undefined = (process.env.PLAYWRIGHT_CHANNEL as 'msedge
 
 async function main() {
   const browser = await chromium.launch({ headless: true, channel });
+  // Wheel input uses a pointer-capable browser context; mobile touch input is
+  // tested independently below. Each viewport gets a fresh page and React tree.
   const context = await browser.newContext({
     viewport: { width: 320, height: 568 },
-    isMobile: true,
-    hasTouch: true,
     reducedMotion: 'reduce',
   });
-  // Seed actual app storage before React mounts; do not mock sidebar DOM.
-  await context.addInitScript(() => {
+  async function seed(context: BrowserContext) {
+    // Seed actual app storage before React mounts; do not mock sidebar DOM.
+    await context.addInitScript(() => {
     const now = Date.now();
     const conversations = Array.from({ length: 110 }, (_, i) => ({
       id: 'sidebar-fixture-' + i,
@@ -33,14 +34,16 @@ async function main() {
     }));
     localStorage.setItem('aira_conversations_v1', JSON.stringify(conversations));
     localStorage.setItem('aira_active_chat_id_v1', conversations[0].id);
-  });
-  const page = await context.newPage();
+    });
+  }
+  await seed(context);
   const errors: string[] = [];
-  page.on('pageerror', e => errors.push(e.message));
 
   try {
     for (const [width, height] of VIEWPORTS) {
       const label = width + 'x' + height;
+      const page = await context.newPage();
+      page.on('pageerror', e => errors.push(e.message));
       await page.setViewportSize({ width, height });
       await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 25_000 });
       // Textarea proves React has hydrated; conversation list items live inside the drawer portal.
@@ -62,7 +65,7 @@ async function main() {
           const drawer = document.querySelector('[data-testid="sidebar-drawer"]');
           if (!drawer) return false;
           const box = drawer.getBoundingClientRect();
-          return box.left > -1 && box.right > Math.min(window.innerWidth, 150);
+          return box.left >= -1 && Math.abs(box.right - window.innerWidth) <= 1 && box.width > 150;
         }, undefined, { timeout: 5000 });
       }
       if (width < 1280) {
@@ -83,21 +86,38 @@ async function main() {
         assert(metrics.scrollHeight > metrics.clientHeight + 200,
           label + ' sidebar has no usable history scroll range: ' + JSON.stringify(metrics));
 
-        const regionBounds = (await scrollSurface.boundingBox())!;
-        assert(regionBounds?.height > 35, label + ' sidebar scroll region is too short');
-        await page.mouse.move(
-          regionBounds.x + Math.min(regionBounds.width / 2, 145),
-          regionBounds.y + Math.min(regionBounds.height / 2, Math.max(12, regionBounds.height - 12)),
-        );
-        await page.mouse.wheel(0, 60_000);
-        await page.waitForTimeout(200);
-        let down = await scrollSurface.evaluate(el => el.scrollTop);
-        if (down <= 100) {
-          // Retry only as a user would: another wheel gesture after the animation settles.
-          await page.waitForTimeout(500);
-          await page.mouse.wheel(0, 60_000);
-          await page.waitForTimeout(250);
-          down = await scrollSurface.evaluate(el => el.scrollTop);
+        // Use actual wheel input over the visible scroll surface. A giant wheel
+        // delta can be coalesced/dropped by Chromium while the drawer is entering.
+        // Re-target after layout shifts and wait for each scroll to be applied.
+        let down = 0;
+        for (let gesture = 0; gesture < 30; gesture++) {
+          const point = await scrollSurface.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            const top = Math.max(r.top, 0);
+            const bottom = Math.min(r.bottom, window.innerHeight);
+            const left = Math.max(r.left, 0);
+            const right = Math.min(r.right, window.innerWidth);
+            if (bottom - top < 35 || right - left < 20) return null;
+            for (const fx of [0.5, 0.25, 0.75]) {
+              for (const fy of [0.5, 0.3, 0.7]) {
+                const x = left + (right - left) * fx;
+                const y = top + (bottom - top) * fy;
+                const hit = document.elementFromPoint(x, y);
+                if (hit && el.contains(hit)) return { x, y };
+              }
+            }
+            return null;
+          });
+          if (point) {
+            await page.mouse.move(point.x, point.y);
+            await page.mouse.wheel(0, 900);
+          }
+          await page.waitForTimeout(120);
+          const position = await scrollSurface.evaluate(el => ({
+            top: el.scrollTop, max: el.scrollHeight - el.clientHeight,
+          }));
+          down = position.top;
+          if (down >= position.max - 2) break;
         }
         if (down <= 100) {
           const diagnostic = await page.evaluate(() => {
@@ -211,10 +231,19 @@ async function main() {
 
       assert(!horizontalOverflow, label + ' document has unwanted horizontal overflow');
       assert.equal(errors.length, 0, label + ' unhandled errors: ' + errors.join(' | '));
+      await page.close();
     }
 
     // Browser-native touch swipe, not a synthetic scrollTop mutation.
-    await page.setViewportSize({ width: 360, height: 640 });
+    const touchContext = await browser.newContext({
+      viewport: { width: 360, height: 640 },
+      isMobile: true,
+      hasTouch: true,
+      reducedMotion: 'reduce',
+    });
+    await seed(touchContext);
+    const page = await touchContext.newPage();
+    page.on('pageerror', e => errors.push(e.message));
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Open sidebar navigation' }).click();
     // Touch scroll must target the drawer only after its translated entrance
@@ -223,7 +252,7 @@ async function main() {
       const sidebar = document.querySelector('[data-testid="sidebar-drawer"]');
       if (!sidebar) return false;
       const r = sidebar.getBoundingClientRect();
-      return r.left > -1 && r.right > 150;
+      return r.left >= -1 && Math.abs(r.right - window.innerWidth) <= 1 && r.width > 150;
     }, undefined, { timeout: 5000 });
     await page.waitForTimeout(300);
     const scroll = page.getByTestId('sidebar-scroll-region');
@@ -231,7 +260,7 @@ async function main() {
     const x = bounds.x + bounds.width / 2;
     const from = bounds.y + bounds.height - 20;
     const to = bounds.y + 25;
-    const client = await context.newCDPSession(page);
+    const client = await touchContext.newCDPSession(page);
     await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: from }] });
     for (let i = 1; i <= 8; i++) {
       await client.send('Input.dispatchTouchEvent', {
@@ -263,6 +292,7 @@ async function main() {
     await page.getByRole('dialog', { name: 'Workspace navigation' }).waitFor({ state: 'hidden', timeout: 7000 });
     await authDialog.getByRole('button', { name: 'Close dialog' }).click();
     await authDialog.waitFor({ state: 'hidden', timeout: 7000 });
+    assert.equal(errors.length, 0, 'Unhandled mobile errors: ' + errors.join(' | '));
     console.log('PASS mobile guest authentication entry');
   } finally {
     await browser.close();

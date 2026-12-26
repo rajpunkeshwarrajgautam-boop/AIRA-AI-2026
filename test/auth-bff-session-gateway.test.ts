@@ -23,6 +23,7 @@ import {
   verifyCsrfAndOrigin,
   createBffSessionMiddleware,
   handleBffSignIn,
+  handleBffSession,
   handleBffSignOut,
   bffSessionStore,
   BffServerSession,
@@ -32,6 +33,7 @@ import {
   BFF_COOKIE_NAME_DEV,
 } from "../apps/api/src/auth/bff-session.js";
 import { clearJwksCacheForTesting } from "../apps/api/src/auth/neon-auth-principal.js";
+import { createSessionAuthMiddleware, SESSION_COOKIE_NAME } from "../apps/api/src/auth/session-auth.js";
 
 // Setup test signing keys for EdDSA mock verification
 const { publicKey, privateKey } = generateKeyPairSync("ed25519");
@@ -823,6 +825,60 @@ async function testServerlessBffSessionPruning() {
   console.log("  ✓ Serverless BFF session pruning & timer protection verified");
 }
 
+async function testGuestBootstrapBoundary() {
+  const makeResponse = () => {
+    const headers = new Map<string, unknown>();
+    let statusCode = 0;
+    let body: unknown;
+    const res = {
+      setHeader(name: string, value: unknown) { headers.set(name.toLowerCase(), value); return this; },
+      status(code: number) { statusCode = code; return this; },
+      json(value: unknown) { body = value; return this; },
+    } as any;
+    return { res, headers, status: () => statusCode, body: () => body };
+  };
+  const headers = { 'sec-fetch-site': 'same-origin', 'x-aira-csrf-protection': '1' };
+  const anonymous = makeResponse();
+  await handleBffSession({ method: 'GET', headers } as any, anonymous.res);
+  assert.equal(anonymous.status(), 200);
+  assert.equal(anonymous.headers.has('set-cookie'), false, 'GET must not issue guest cookie');
+
+  const guest = makeResponse();
+  await handleBffSession({ method: 'POST', headers } as any, guest.res, true);
+  assert.equal(guest.status(), 200);
+  assert.deepEqual(guest.body(), { status: 'ANONYMOUS', user: null });
+  const setCookie = String(guest.headers.get('set-cookie'));
+  assert.match(setCookie, new RegExp('^' + SESSION_COOKIE_NAME + '='));
+  assert.match(setCookie, /HttpOnly/i);
+  const cookie = setCookie.split(';')[0];
+  const nextRequest = { headers: { cookie } } as any;
+  await new Promise<void>((resolve, reject) => {
+    createSessionAuthMiddleware()(nextRequest, makeResponse().res, err => err ? reject(err) : resolve());
+  });
+  assert.equal(nextRequest.user.isGuest, true);
+  assert.deepEqual(nextRequest.user.scopes, ['chat:write']);
+  assert.deepEqual(nextRequest.user.roles, ['guest_user']);
+
+  const repeat = makeResponse();
+  await handleBffSession({ method: 'POST', headers: { ...headers, cookie }, user: nextRequest.user } as any, repeat.res, true);
+  assert.equal(repeat.status(), 200);
+  assert.equal(repeat.headers.has('set-cookie'), false, 'fresh signed guest cookie must be reused');
+
+  const crossSite = makeResponse();
+  await handleBffSession({ method: 'POST', headers: { ...headers, 'sec-fetch-site': 'cross-site' } } as any, crossSite.res, true);
+  assert.equal(crossSite.status(), 403);
+  assert.equal(crossSite.headers.has('set-cookie'), false);
+
+  const staleAuth = makeResponse();
+  await handleBffSession({ method: 'POST', headers: { ...headers, cookie: BFF_COOKIE_NAME_DEV + '=invalid' } } as any, staleAuth.res, true);
+  assert.equal(staleAuth.headers.has('set-cookie'), false, 'invalid BFF cookie must not silently downgrade to guest');
+
+  const bearer = makeResponse();
+  await handleBffSession({ method: 'POST', headers: { ...headers, authorization: 'Bearer invalid' } } as any, bearer.res, true);
+  assert.equal(bearer.headers.has('set-cookie'), false, 'bearer requests must not bootstrap guest');
+  console.log('  ✓ POST guest bootstrap, chat-only principal, reuse, CSRF, and no authentication downgrade verified');
+}
+
 async function main() {
   console.log(
     "\n=== AIRA AI 2026 — FIRST-PARTY BFF SESSION SECURITY SUITE ===\n",
@@ -837,8 +893,9 @@ async function main() {
     await testBffSignOutRevocation();
     await testProductionFailClosedProviderUrl();
     await testServerlessBffSessionPruning();
+    await testGuestBootstrapBoundary();
 
-    console.log("\nALL 8 FIRST-PARTY BFF SESSION SECURITY CHECKS PASSED!\n");
+    console.log("\nALL 9 FIRST-PARTY BFF SESSION SECURITY CHECKS PASSED!\n");
     process.exit(0);
   } catch (err) {
     console.error("\nFAILED BFF SESSION SECURITY CHECK:", err);

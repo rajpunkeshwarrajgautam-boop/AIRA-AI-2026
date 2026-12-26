@@ -16,6 +16,7 @@ import { db } from '../../../../packages/db/src/index.js';
 import { resolveDeploymentEnvironment } from '../../../../packages/contracts/src/deployment-environment.js';
 import { verifyNeonAuthToken, ManagedPrincipal } from './neon-auth-principal.js';
 import { directOAuthService, verifyFirstPartyJwt, signFirstPartyJwt, OAuthUserProfile } from './direct-oauth.js';
+import { ensureAuthenticatedSession } from './session-auth.js';
 
 export const BFF_COOKIE_NAME_PROD = '__Host-aira_auth_session';
 export const BFF_COOKIE_NAME_DEV = 'aira_auth_session';
@@ -1416,11 +1417,28 @@ export async function handleBffRecoveryGuidance(req: Request, res: Response): Pr
 /**
  * BFF Endpoint: GET /api/auth/session
  */
-export async function handleBffSession(req: Request, res: Response): Promise<void> {
+export async function handleBffSession(req: Request, res: Response, bootstrapGuest = false): Promise<void> {
   const session = await readBffSessionFromCookie(req);
   res.setHeader('Cache-Control', 'no-store');
 
   if (!session) {
+    // POST is the explicit unsigned-browser bootstrap. GET remains read-only.
+    // Never downgrade a cookie-bearing authenticated or bearer request to guest.
+    const cookies = parseCookies(req.headers.cookie);
+    const user = (req as any).user;
+    const canBootstrapGuest = bootstrapGuest && req.method === 'POST' &&
+      !cookies[BFF_COOKIE_NAME_PROD] && !cookies[BFF_COOKIE_NAME_DEV] &&
+      !req.headers.authorization && !(req as any).managedIdentity &&
+      (!user || user.isGuest === true);
+    if (canBootstrapGuest) {
+      if (!verifyCsrfAndOrigin(req)) {
+        res.status(403).json({ error: 'CSRF validation failed' });
+        return;
+      }
+      // Reuse/refresh the existing signed environment-bound, chat-only cookie.
+      // No BFF authenticated identity, token or privileged scope is issued.
+      ensureAuthenticatedSession(req, res);
+    }
     res.status(200).json({ status: 'ANONYMOUS', user: null });
     return;
   }

@@ -686,7 +686,7 @@ export function createBillingRoutes(): Router {
       isSandbox,
       internationalUsdEnabled: isSandbox || isInternationalUsdBillingEnabled()
     });
-    if (!providerDecision.allowed) {
+    if (providerDecision.allowed === false) {
       return res.status(providerDecision.code === 'UNSUPPORTED_INTERNATIONAL_GATEWAY' ? 400 : 503).json({
         error: providerDecision.code,
         message: providerDecision.message

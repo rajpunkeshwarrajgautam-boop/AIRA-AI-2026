@@ -988,7 +988,7 @@ export class PaymentGatewayService {
   ): Promise<string> {
     const opts = typeof yearOrOptions === 'object' && yearOrOptions !== null
       ? yearOrOptions
-      : { now: yearOrOptions > 10000 ? yearOrOptions : Date.now(), isSandbox: false };
+      : { now: typeof yearOrOptions === 'number' && yearOrOptions > 10000 ? yearOrOptions : Date.now(), isSandbox: false };
     return await this.allocateDocumentSerial({
       trx,
       kind: 'invoice',
@@ -1006,7 +1006,7 @@ export class PaymentGatewayService {
   ): Promise<string> {
     const opts = typeof yearOrOptions === 'object' && yearOrOptions !== null
       ? yearOrOptions
-      : { now: yearOrOptions > 10000 ? yearOrOptions : Date.now(), isSandbox: false };
+      : { now: typeof yearOrOptions === 'number' && yearOrOptions > 10000 ? yearOrOptions : Date.now(), isSandbox: false };
     return await this.allocateDocumentSerial({
       trx,
       kind: 'credit_note',
@@ -3585,7 +3585,7 @@ export class PaymentGatewayService {
       isSandbox,
       internationalUsdEnabled: isSandbox || isInternationalUsdBillingEnabled()
     });
-    if (!providerDecision.allowed) {
+    if (providerDecision.allowed === false) {
       if (providerDecision.code === 'UNSUPPORTED_INTERNATIONAL_GATEWAY') {
         throw new Error(`VALIDATION_ERROR: ${providerDecision.code} — ${providerDecision.message}`);
       }

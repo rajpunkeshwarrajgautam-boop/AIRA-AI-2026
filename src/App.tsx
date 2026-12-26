@@ -2344,7 +2344,8 @@ useEffect(() => {
           isOpen={isAuthOpen}
           onClose={() => setIsAuthOpen(false)}
           onAuthSuccess={(user) => {
-            setToastMessage(`Welcome, ${user.name}! Sync active.`);
+            const displayName = user.name?.trim();
+            setToastMessage(displayName ? `Welcome, ${displayName}! Sync active.` : 'Welcome! Sync active.');
           }}
         />
 

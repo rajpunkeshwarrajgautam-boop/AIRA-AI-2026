@@ -60,3 +60,6 @@ export const otpRequestLimiter = makeLimiter(60 * 60 * 1000, 3, 'otp_req')
 
 /** Limit for OTP verification. */
 export const otpVerifyLimiter = makeLimiter(60 * 60 * 1000, 10, 'otp_ver')
+
+/** Bound new anonymous trial identities across instances; valid signed guest sessions reuse their identity. */
+export const guestBootstrapLimiter = makeLimiter(24 * 60 * 60 * 1000, 5, 'guest_bootstrap')
