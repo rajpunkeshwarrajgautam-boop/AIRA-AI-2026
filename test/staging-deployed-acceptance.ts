@@ -49,6 +49,8 @@ try {
       }
       const input = page.locator('main textarea').first();
       await input.waitFor({ state: 'visible', timeout: 25000 });
+      // Inject fixture data into localStorage, then do a full reload so React's lazy
+      // state initializer (useState(() => loadConversations(...))) picks it up on mount.
       await page.evaluate(() => {
         const messages = Array.from({ length: 48 }, (_, i) => ({
           id: 'stage-scroll-' + i,
@@ -66,12 +68,17 @@ try {
       });
       const chatUrl = new URL(parsed.toString());
       chatUrl.searchParams.set('c', 'staging-deployed-fixture');
-      await page.goto(chatUrl.toString(), { waitUntil: 'domcontentloaded' });
-      // Wait for the chat scroll region to appear (React rehydration complete) before
+      // Full reload ensures React's lazy state initializer reads the fixture from localStorage.
+      await page.reload({ waitUntil: 'domcontentloaded', timeout: 45000 });
+
+      // Wait for the chat scroll region to appear (React hydration complete) before
       // checking for specific content — domcontentloaded fires before React renders.
       const region = page.locator('[data-testid="chat-scroll-region"]');
       await region.waitFor({ state: 'visible', timeout: 15000 });
-      await page.getByText('Final display math', { exact:false }).waitFor({timeout:25000});
+
+      // Wait for KaTeX to render (the actual DOM output) then verify the text is present.
+      await page.waitForSelector('.katex', { timeout: 25000 });
+      await page.getByText('Final display math', { exact:false }).waitFor({timeout:10000});
       const before = await region.evaluate(el => ({height:el.clientHeight, scrollHeight:el.scrollHeight}));
       assert.ok(before.scrollHeight > before.height + 100, 'Long chat must overflow in staging');
       await region.evaluate(el => { el.scrollTop=0; });
