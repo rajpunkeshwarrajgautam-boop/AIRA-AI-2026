@@ -451,8 +451,8 @@ html.force-reduced-motion .aira-v3-starter { animation: none !important; transit
   .aira-v3-intro h1 { font-size: clamp(1.55rem, 7.5vw, 1.85rem); }
   .aira-v3-starters { gap: 5px; margin-top: 2px; }
   .aira-v3-starter { padding-inline: 10px; }
-  .aira-v3-intro-tones { gap: 0; overflow: hidden; }
-  .aira-v3-intro-tones button { padding-inline: 4px; font-size: 10px; min-height: 32px; }
+  /* Hide tone selector at <=359px — already inside <details> for expandable access */
+  .aira-v3-intro-tones { display: none; }
   .aira-v3-shell .aira-composer textarea { min-height: 80px; line-height: 1.45; }
 }
 @media (prefers-reduced-motion: reduce) {
