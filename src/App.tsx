@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { PanelLeft, Layers, Bookmark, Share2, Check, FolderGit2, Bot } from 'lucide-react';
+import { PanelLeft, Layers, Bookmark, Share2, Check, FolderGit2, Bot, User, LogIn } from 'lucide-react';
 import type { Conversation, Message, Artifact, Attachment, Project, AppSettings, WorkspaceMode } from './types';
 import {
   loadConversations, saveConversations, saveActiveChatId,
@@ -607,8 +607,15 @@ useEffect(() => {
   useEffect(() => {
     if (typeof window !== 'undefined' && window.location?.search) {
       const urlParams = new URLSearchParams(window.location.search);
-      if (urlParams.get('auth_error')) {
+      const authError = urlParams.get('auth_error');
+      // Open AuthModal for known OAuth errors BEFORE session restore runs.
+      // Session restoration must NOT swallow visible error states — process the error first,
+      // then clean up the URL to prevent repeated modal opening on refresh.
+      if (authError) {
         setIsAuthOpen(true);
+        // Remove auth_error from URL after reading it (prevents redirect loops)
+        const newUrl = window.location.pathname + window.location.hash;
+        window.history.replaceState(null, '', newUrl);
       }
     }
     neonAuth.restoreSession()
@@ -2013,6 +2020,19 @@ useEffect(() => {
             )}
             {activeConversation && <button type="button" aria-label={activeConversation.isPinned ? "Remove bookmark" : "Bookmark conversation"} onClick={() => handleToggleStar(activeConversation.id)} className="min-h-10 min-w-10 flex items-center justify-center p-2 rounded-lg hover:bg-claude-surface2-light dark:hover:bg-white/5 active:scale-95 transition-transform duration-150 motion-reduce:transition-none" title={activeConversation.isPinned ? 'Remove bookmark' : 'Bookmark conversation'}><Bookmark className={`w-4 h-4 ${activeConversation.isPinned ? 'fill-aira-blue text-aira-blue' : 'text-claude-muted-light dark:text-claude-muted-dark'}`} /></button>}
             <button type="button" aria-label={sharedCopied ? "Conversation link copied" : "Share conversation"} onClick={handleShare} className="min-h-10 min-w-10 flex items-center justify-center p-2 rounded-lg hover:bg-claude-surface2-light dark:hover:bg-white/5">{sharedCopied ? <Check className="w-4 h-4 text-emerald-400" /> : <Share2 className="w-4 h-4 text-claude-muted-light dark:text-claude-muted-dark" />}</button>
+            {/* Visible auth entry points for unauthenticated users */}
+            {!currentUserId && (
+              <>
+                <button type="button" onClick={() => setIsAuthOpen(true)} className="flex min-h-10 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-claude-border-light dark:border-claude-border-dark hover:bg-claude-surface2-light dark:hover:bg-white/5 transition-colors" title="Sign in to AIRA">
+                  <LogIn className="w-3.5 h-3.5 text-claude-text-light dark:text-claude-text-dark" />
+                  <span className="hidden sm:inline text-claude-text-light dark:text-claude-text-dark">Sign In</span>
+                </button>
+                <button type="button" onClick={() => setIsAuthOpen(true)} className="flex min-h-10 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-aira-blue hover:bg-aira-blue/90 text-white transition-colors shadow-sm" title="Create AIRA account">
+                  <User className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Sign Up</span>
+                </button>
+              </>
+            )}
           </div>
         </header>
 

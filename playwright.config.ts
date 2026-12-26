@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: 'test',
-  testMatch: ['**/e2e-genui-modal.spec.ts', '**/e2e-legal-pages.spec.ts'],
+  testMatch: ['**/e2e-genui-modal.spec.ts', '**/e2e-legal-pages.spec.ts', '**/e2e-defect-remediation.spec.ts'],
   timeout: 60000,
   expect: { timeout: 15000 },
   fullyParallel: false,
