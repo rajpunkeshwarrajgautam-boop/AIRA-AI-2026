@@ -1193,7 +1193,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
               <span>Ed25519 Cryptographically Bound</span>
             </span>
-            <span className="font-mono text-[10px]">v2026.2.0</span>
+            <div className="flex items-center gap-2">
+              <a href="/privacy" target="_blank" rel="noopener noreferrer" className="hover:text-claude-text-light dark:hover:text-white transition-colors underline-offset-2 hover:underline">Privacy</a>
+              <span className="text-claude-border-light dark:text-claude-border-dark">·</span>
+              <a href="/terms" target="_blank" rel="noopener noreferrer" className="hover:text-claude-text-light dark:hover:text-white transition-colors underline-offset-2 hover:underline">Terms</a>
+            </div>
           </div>
         </motion.div>
       </div>

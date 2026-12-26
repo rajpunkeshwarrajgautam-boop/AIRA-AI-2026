@@ -19,6 +19,8 @@ import { directOAuthService, verifyFirstPartyJwt, signFirstPartyJwt, OAuthUserPr
 import { ensureAuthenticatedSession } from './session-auth.js';
 
 export const BFF_COOKIE_NAME_PROD = '__Host-aira_auth_session';
+// Dev cookie omits __Host- prefix because localhost cannot set __Host-* cookies (browser restriction).
+// NEVER ship dev naming to production — the __Host- prefix enforces path=/, Secure, and first-party-only.
 export const BFF_COOKIE_NAME_DEV = 'aira_auth_session';
 export const BFF_SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
 
@@ -746,6 +748,10 @@ export async function fetchNeonJwtFromServer(
  */
 export function createBffSessionMiddleware(sessionStore: BffSessionStore = bffSessionStore) {
   return async (req: Request, res: Response, next: NextFunction) => {
+    // Default authentication state — explicitly false until verified identity proves otherwise.
+    // This safety net ensures downstream handlers never assume auth when no session exists.
+    (req as any).authenticated = false;
+
     // If bearer token or another principal already set, allow it to continue
     if ((req as any).managedIdentity) {
       return next();
@@ -1200,7 +1206,23 @@ async function handleBffOAuthCallback(req: Request, res: Response, provider: Bff
   const code = req.query.code as string | undefined;
   const stateQuery = req.query.state as string | undefined;
   const queryFlowId = (req.query.flowId as string | undefined) || stateQuery;
-  const errorParam = (req.query.error as string | undefined) || (req.query.error_description as string | undefined);
+
+  // Allowlisted OAuth error codes — never reflect arbitrary upstream provider content.
+  // This prevents open redirect and phishing via crafted error messages from compromised providers.
+  const ALLOWED_OAUTH_ERRORS: Record<string, true> = {
+    access_denied: true,
+    interaction_required: true,
+    interaction_expired: true,
+    login_required: true,
+    nonce_invalid: true,
+    no_session_in_cookie: true,
+    oidc_error: true,
+    popup_closed: true,
+    server_error: true,
+    session_not_found: true,
+    slow_down: true,
+    temp_unavailable: true,
+  };
 
   const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
   let clientOrigin = '';
@@ -1213,11 +1235,22 @@ async function handleBffOAuthCallback(req: Request, res: Response, provider: Bff
   }
 
   // Handle OAuth provider error (e.g. user cancelled login)
-  if (errorParam) {
-    console.warn(`[handleBffOAuthCallback] OAuth provider (${provider}) returned error:`, errorParam);
+  // Only allowlisted codes are reflected — never pass raw upstream content to prevent phishing.
+  const rawError = req.query.error as string | undefined;
+  if (rawError && ALLOWED_OAUTH_ERRORS[rawError]) {
+    console.warn(`[handleBffOAuthCallback] OAuth provider (${provider}) returned error: ${rawError}`);
     directOAuthService.clearFlowCookie(res, isProd);
     clearBffOAuthFlowCookie(res);
-    res.redirect(302, `${clientOrigin}/?auth_error=${encodeURIComponent(errorParam)}`);
+    res.redirect(302, `${clientOrigin}/?auth_error=${encodeURIComponent(rawError)}`);
+    return;
+  }
+
+  // Unknown or unlisted error — sanitize to a safe generic code
+  if (rawError) {
+    console.warn(`[handleBffOAuthCallback] OAuth provider (${provider}) returned unrecognized error, sanitizing`);
+    directOAuthService.clearFlowCookie(res, isProd);
+    clearBffOAuthFlowCookie(res);
+    res.redirect(302, `${clientOrigin}/?auth_error=oidc_error`);
     return;
   }
 
