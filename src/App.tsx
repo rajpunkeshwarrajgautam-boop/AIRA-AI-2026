@@ -84,6 +84,7 @@ import {
 } from './utils/featureDiscovery';
 import type { Announcement } from '../packages/contracts/src/index';
 import { isGuestPrincipal, type PlanTier } from './types/commercial-types';
+import { resolveGuestChatOptions } from './lib/guestChatOptions';
 import { parseBillingSummary, type EntitlementResolutionState } from './lib/accountBillingTruth';
 import { neonAuth, authenticatedApiFetch } from './lib/neonAuth';
 import { dispatchRunApproval } from './utils/approvalDispatch';
@@ -293,6 +294,13 @@ function App() {
 
   const [entitlementState, setEntitlementState] = useState<EntitlementResolutionState>(() => neonAuth.getCurrentUser() ? 'pending' : 'guest');
   const [userTier, setUserTier] = useState<PlanTier>(() => neonAuth.getCurrentUser() ? 'free' : 'guest');
+  // Derive the usable model from the current identity; keep stored account preferences intact.
+  // The identity check closes the render gap during sign-out before tier reconciliation.
+  const effectiveChatSettings: AppSettings = {
+    ...settings,
+    ...resolveGuestChatOptions(settings.activeModel, settings.extendedThinking,
+      isGuestPrincipal(currentUserId) || userTier === 'guest'),
+  };
 
   const handleTriggerUpgrade = useCallback((trigger: string) => {
     setUpgradeModalTrigger(trigger);
@@ -633,6 +641,9 @@ useEffect(() => {
 
       // Identity transition boundary: immediately isolate and purge prior account in-memory state
       if (nextUserId !== currentUserId) {
+        const guestIdentity = isGuestPrincipal(nextUserId);
+        setUserTier(guestIdentity ? 'guest' : 'free');
+        setEntitlementState(guestIdentity ? 'guest' : 'pending');
         if (activeAbortControllerRef.current) {
           activeAbortControllerRef.current.abort();
           activeAbortControllerRef.current = null;
@@ -1376,9 +1387,9 @@ useEffect(() => {
       role: 'assistant',
       content: '',
       timestamp: Date.now(),
-      modelUsed: settings.activeModel,
+      modelUsed: effectiveChatSettings.activeModel,
       isStreaming: true,
-      thinking: settings.extendedThinking ? { text: '', isStreaming: true } : undefined,
+      thinking: effectiveChatSettings.extendedThinking ? { text: '', isStreaming: true } : undefined,
       artifacts: [],
     };
 
@@ -1515,8 +1526,8 @@ useEffect(() => {
       await streamAIResponse(
         rawText,
         history,
-        settings.activeModel,
-        settings,
+        effectiveChatSettings.activeModel,
+        effectiveChatSettings,
         attachments,
         {
           onThinkingChunk: chunk => {
@@ -2040,7 +2051,7 @@ useEffect(() => {
                   workspaceMode={workspaceMode}
                   conversations={conversations}
                   activeProject={currentProject}
-                  extendedThinking={settings.extendedThinking}
+                  extendedThinking={effectiveChatSettings.extendedThinking}
                   onSelectChat={handleSelectChat}
                 />
               }
@@ -2124,10 +2135,10 @@ useEffect(() => {
             onSendMessage={handleSendMessage}
             repairDraft={repairDraft}
             isLoading={isLoading}
-            currentModel={settings.activeModel}
+            currentModel={effectiveChatSettings.activeModel}
             onSelectModel={model => updateSettings({ activeModel: model })}
             onToggleThinking={enabled => updateSettings({ extendedThinking: enabled })}
-            extendedThinking={settings.extendedThinking}
+            extendedThinking={effectiveChatSettings.extendedThinking}
             workspaceMode={workspaceMode}
             onWorkspaceModeChange={handleSelectWorkspaceMode}
             userTier={userTier}
@@ -2184,7 +2195,7 @@ useEffect(() => {
               workspaceMode={workspaceMode}
               activeAgentPrompt={activeAgentPrompt}
               onActivePromptConsumed={() => setActiveAgentPrompt(undefined)}
-              model={settings.activeModel}
+              model={effectiveChatSettings.activeModel}
               onPreviewAvailable={() => {
                 showToast('Live sandboxed preview ready in workspace.');
               }}

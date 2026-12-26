@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { resolveGuestChatOptions } from '../src/lib/guestChatOptions.js';
 import assert from 'node:assert/strict';
 import type { Request, Response } from 'express';
 import { randomUUID } from 'node:crypto';
@@ -245,3 +246,13 @@ test('P0 Regression 8: environment resolution detects staging accurately without
 });
 
 
+
+
+test('guest default and persisted restricted models resolve to permitted Fast, without changing authenticated preference', () => {
+  for (const model of ['aira-auto', 'aira-deep', 'aira-pro'] as const) {
+    assert.deepEqual(resolveGuestChatOptions(model, true, true), { activeModel: 'aira-fast', extendedThinking: false });
+    assert.deepEqual(resolveGuestChatOptions(model, true, false), { activeModel: model, extendedThinking: true });
+  }
+  assert.deepEqual(resolveGuestChatOptions('aira-fast', false, true), { activeModel: 'aira-fast', extendedThinking: false });
+  assert.deepEqual(resolveGuestChatOptions('claude-3-5-haiku', true, true), { activeModel: 'claude-3-5-haiku', extendedThinking: false });
+});
