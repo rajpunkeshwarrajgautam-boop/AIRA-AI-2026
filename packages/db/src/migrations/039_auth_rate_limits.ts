@@ -8,11 +8,13 @@
 import type { Knex } from 'knex'
 
 export async function up(knex: Knex): Promise<void> {
-  await knex.schema.createTable('auth_rate_limits', (table) => {
-    table.string('key').primary().collate('default')
-    table.integer('count').notNullable().unsigned().defaultTo(1)
-    table.timestamp('expires_at').notNullable()
-  })
+  if (!(await knex.schema.hasTable('auth_rate_limits'))) {
+    await knex.schema.createTable('auth_rate_limits', (table) => {
+      table.string('key').primary().collate('default')
+      table.integer('count').notNullable().unsigned().defaultTo(1)
+      table.timestamp('expires_at').notNullable()
+    })
+  }
 
   // B-tree index on expires_at for bounded cleanup queries.
   // Uses a regular (non-partial) index because NOW() is STABLE, not IMMUTABLE —
