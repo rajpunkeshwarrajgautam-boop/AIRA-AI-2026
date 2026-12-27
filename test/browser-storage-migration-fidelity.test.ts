@@ -301,8 +301,9 @@ test('2. QuotaExceededError recovery (evicts workspace synced blobs aira_workspa
   mockStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify({ theme: 'dark' }));
   mockStorage.setItem('aira_workspace_synced_v1_ephemeral_1', 'Z'.repeat(50000));
   mockStorage.setItem('aira_workspace_synced_v1_ephemeral_2', 'W'.repeat(50000));
+  mockStorage.setItem('aira_workspace_synced_v1_ephemeral_3', 'X'.repeat(50000));
 
-  assert.equal(mockStorage.length, 5);
+  assert.equal(mockStorage.length, 6);
 
   // Force QuotaExceededError on next conversation save
   mockStorage.shouldFailOnKey = 'aira_conversations_user_u_quota';
