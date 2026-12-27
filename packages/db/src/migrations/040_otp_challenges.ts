@@ -15,7 +15,7 @@ export async function up(knex: Knex): Promise<void> {
     await knex.schema.createTable('otp_challenges', (table) => {
       table.string('key').primary().collate('default')
       table.string('code_hash', 64).notNullable()
-      table.timestamp('expires_at').notNullable()
+      table.timestamp('expires_at', { useTz: true }).notNullable()
       table.integer('attempts').notNullable().unsigned().defaultTo(0)
     })
 

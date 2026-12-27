@@ -275,6 +275,9 @@ export function computePayloadHash(payload: string): string {
  */
 const verifiedIdbWorkspaceHashes = new Map<string, string>();
 
+/** Exposed for testing: populate verified hashes to simulate prior IndexedDB verification. */
+export { verifiedIdbWorkspaceHashes };
+
 export function markWorkspaceKeyVerifiedInIdb(key: string, payloadHash?: string): void {
   if (payloadHash && payloadHash !== '__verified__') {
     verifiedIdbWorkspaceHashes.set(key, payloadHash);
@@ -358,8 +361,9 @@ export async function evictVerifiedWorkspaceBlobs(): Promise<number> {
  * Synchronous quota-relief eviction:
  * Primary: removes workspace sync blobs whose current LocalStorage payload EXACTLY matches
  * the cryptographic payload hash that was confirmed durable in IndexedDB.
- * Fallback (quota emergency): if no verified hashes exist, unconditionally evicts all
- * workspace sync blobs to liberate quota — these are ephemeral cache entries, never user data.
+ * No fallback: unverified blobs are NEVER evicted — candidate count is not a proxy for safety.
+ * If no verified hashes match, returns 0 and preserves all data intact.
+ * Callers should handle quota pressure via other means (prompt user, clear less critical caches).
  * NEVER deletes user conversations, settings, projects, or active chat keys.
  */
 export function evictVerifiedLocalStorageBlobsSync(): number {
@@ -374,7 +378,6 @@ export function evictVerifiedLocalStorageBlobsSync(): number {
       }
     }
 
-    let evictedAnyVerified = false;
     for (const key of candidateKeys) {
       const verifiedHash = verifiedIdbWorkspaceHashes.get(key);
       if (!verifiedHash) continue;
@@ -388,19 +391,13 @@ export function evictVerifiedLocalStorageBlobsSync(): number {
       if (computePayloadHash(currentRaw) === verifiedHash) {
         localStorage.removeItem(key);
         freedCount++;
-        evictedAnyVerified = true;
       }
     }
 
-    // Quota emergency fallback: if no verified blobs were evicted but quota is exceeded,
-    // unconditionally remove all remaining workspace sync blobs to liberate space.
-    // These are ephemeral cache entries — never user data.
-    if (!evictedAnyVerified) {
-      for (const key of candidateKeys) {
-        localStorage.removeItem(key);
-        freedCount++;
-      }
-    }
+    // Quota emergency fallback REMOVED (security fix):
+    // Never evict unverified blobs based on candidate count. Quantity is not a proxy for safety —
+    // an unverified blob may contain user data that has NOT been durably persisted elsewhere.
+    // Only verified hashes prove the payload survives in IndexedDB and can be safely removed from localStorage.
   } catch {
     // Non-blocking cleanup
   }
@@ -725,8 +722,13 @@ export async function hydrateStorageFromIndexedDb(userId?: string): Promise<Stor
 
       const hasIdbConvs = Array.isArray(idbData);
       const hasLocalConvs = typeof localStorage !== 'undefined' && localStorage.getItem(key) !== null;
-      if (hasIdbConvs || hasLocalConvs || localConvs.length > 0) {
+      // Track whether all sources were empty before reconciliation.
+      const allSourcesEmpty = !hasIdbConvs && !hasLocalConvs && localConvs.length === 0;
+      if (!allSourcesEmpty) {
         reconciledConvs = reconcileConversations(localConvs, idbData || []);
+
+        // Sources had data — persist the reconciliation result regardless of length.
+        // If all conversations were filtered (deleted/tombstoned), empty array is valid.
         inMemoryConversations.set(key, reconciledConvs);
 
         await idbSet(STORES.CONVERSATIONS, key, reconciledConvs);

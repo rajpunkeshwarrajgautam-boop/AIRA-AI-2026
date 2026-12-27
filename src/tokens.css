@@ -6,7 +6,7 @@
   --space-sm: 12px;
   --space-md: 16px;
   --space-lg: 24px;
-  --space-xl: 40px;
+  --space-xl: 32px;
   --space-2xl: 64px;
   --space-3xl: 96px;
   --space-4xl: 144px;
@@ -1013,4 +1013,18 @@ html.dark[data-theme="vanguard-monolith"],
   --v3-panel-max: 760px;
   --v3-panel-default: 480px;
   --v3-focus-outline: var(--color-focus);
+}
+
+/* AdminRBACModal design token aliases */
+.admin-rbac-modal {
+  --modal-label-text: #334155;
+  --modal-border: var(--border-color);
+  --modal-slate400: #cbd5e1;
+  --modal-text-muted: var(--text-muted);
+  --modal-bg-surface: var(--bg-main);
+  --modal-primary-blue: #3b82f6;
+  --modal-danger-red: #dc2626;
+  --modal-danger-bg: #fee2e2;
+  --modal-secondary-bg: #f1f5f9;
+  --modal-secondary-text: #475569;
 }

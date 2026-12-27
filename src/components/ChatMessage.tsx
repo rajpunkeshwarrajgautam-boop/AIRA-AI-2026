@@ -465,7 +465,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
                   type="button"
                   onClick={handleCopy}
                   whileTap={reducedMotion ? undefined : { scale: 0.94 }}
-                  className={`flex items-center gap-1.5 rounded-[9px] px-2 py-1.5 text-[11px] font-medium transition-colors ${
+                  className={`flex items-center gap-1.5 rounded-sm px-2 py-1.5 text-[11px] font-medium transition-colors ${
                     copied
                       ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
                       : 'hover:bg-claude-surface2-light hover:text-claude-text-light dark:hover:bg-claude-surface2-dark dark:hover:text-white'
@@ -489,7 +489,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
                   type="button"
                   onClick={handleRichCopy}
                   whileTap={reducedMotion ? undefined : { scale: 0.94 }}
-                  className="flex items-center gap-1.5 rounded-[9px] px-2 py-1.5 text-[11px] font-medium transition-colors hover:bg-claude-surface2-light hover:text-claude-text-light dark:hover:bg-claude-surface2-dark dark:hover:text-white"
+                  className="flex items-center gap-1.5 rounded-sm px-2 py-1.5 text-[11px] font-medium transition-colors hover:bg-claude-surface2-light hover:text-claude-text-light dark:hover:bg-claude-surface2-dark dark:hover:text-white"
                   aria-label="Copy as Rich Text"
                   title="Copy formatted text, tables and math for compatible editors"
                 >
@@ -513,7 +513,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
                     type="button"
                     onClick={onRetry}
                     whileTap={reducedMotion ? undefined : { scale: 0.94 }}
-                    className="flex items-center gap-1.5 rounded-[9px] px-2 py-1.5 text-[11px] font-medium transition-colors hover:bg-claude-surface2-light hover:text-claude-text-light dark:hover:bg-claude-surface2-dark dark:hover:text-white"
+                    className="flex items-center gap-1.5 rounded-sm px-2 py-1.5 text-[11px] font-medium transition-colors hover:bg-claude-surface2-light hover:text-claude-text-light dark:hover:bg-claude-surface2-dark dark:hover:text-white"
                     title="Retry response"
                   >
                     <RotateCw className="h-3.5 w-3.5" />

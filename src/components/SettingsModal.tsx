@@ -5,16 +5,16 @@ import {
   type CurrentSubscriptionPaymentMethod
 } from '../lib/accountBillingTruth';
 
-import React, { useEffect, useRef, useState, useCallback, useMemo, useSyncExternalStore } from 'react';
-import { 
-  Settings, 
-  X, 
-  Check, 
-  Download, 
-  Upload, 
-  Brain, 
-  User, 
-  Sliders, 
+import React, { useEffect, useRef, useState, useCallback, useSyncExternalStore } from 'react';
+import {
+  Settings,
+  X,
+  Check,
+  Download,
+  Upload,
+  Brain,
+  User,
+  Sliders,
   ShieldCheck,
   Palette,
   FileCode2,
@@ -27,11 +27,6 @@ import {
   Zap,
   Clock,
   ArrowRight,
-  AlertTriangle,
-  ChevronRight,
-  Info,
-  CheckCircle2,
-  TrendingUp,
   Shield,
   Lightbulb,
   Globe,

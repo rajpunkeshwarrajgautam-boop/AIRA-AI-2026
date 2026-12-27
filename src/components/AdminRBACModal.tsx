@@ -50,7 +50,7 @@ function RoleCard({ role, onUpdate, onRemove, isRemovable }: RoleCardProps) {
   };
 
   return (
-    <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: 16, marginBottom: 12 }}>
+    <div style={{ border: "1px solid var(--modal-border)", borderRadius: 8, padding: 16, marginBottom: 12 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         {editing ? (
           <input
@@ -59,7 +59,7 @@ function RoleCard({ role, onUpdate, onRemove, isRemovable }: RoleCardProps) {
             onBlur={handleSave}
             onKeyDown={(e) => { if (e.key === 'Enter') handleSave(); }}
             autoFocus
-            style={{ fontSize: 16, fontWeight: 600, border: '1px solid #cbd5e1', borderRadius: 4, padding: '2px 8px' }}
+            style={{ fontSize: 16, fontWeight: 600, border: "1px solid var(--modal-slate400)", borderRadius: 4, padding: '2px 8px' }}
           />
         ) : (
           <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>{role.displayName}</h3>
@@ -77,7 +77,7 @@ function RoleCard({ role, onUpdate, onRemove, isRemovable }: RoleCardProps) {
           )}
         </div>
       </div>
-      <p style={{ margin: '4px 0', color: '#64748b', fontSize: 13 }}>{role.description}</p>
+      <p style={{ margin: '4px 0', color: "var(--modal-text-muted)", fontSize: 13 }}>{role.description}</p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 8 }}>
         {role.capabilityScopes.map((cap) => (
           <span key={cap} style={styles.badge}>
@@ -206,7 +206,7 @@ interface AuditLogViewerProps {
 function AuditLogViewer({ workspaceId }: AuditLogViewerProps) {
   // Read-only audit log viewer — data would come from API in production.
   return (
-    <div style={{ color: '#64748b', fontSize: 14, padding: 24, textAlign: 'center' }}>
+    <div style={{ color: "var(--modal-text-muted)", fontSize: 14, padding: 24, textAlign: 'center' }}>
       <p>Audit logs are read-only and accessible to auditors.</p>
       <p style={{ fontSize: 13 }}>API endpoint: GET /api/enterprise/audit?workspace_id={workspaceId}</p>
     </div>
@@ -220,16 +220,16 @@ const styles: Record<string, React.CSSProperties> = {
     position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000
   },
   modal: {
-    background: '#fff', borderRadius: 12, width: 'min(640px, 92vw)', maxHeight: '85vh', overflow: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.3)'
+    background: "var(--modal-bg-surface)", borderRadius: 12, width: 'min(640px, 92vw)', maxHeight: '85vh', overflow: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.3)'
   },
-  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 24px', borderBottom: '1px solid #e2e8f0' },
-  tabRow: { display: 'flex', gap: 0, borderBottom: '1px solid #e2e8f0' },
-  badge: { fontSize: 11, background: '#f1f5f9', color: '#475569', borderRadius: 4, padding: '2px 8px', fontFamily: 'monospace' },
-  label: { display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 4, color: '#334155' },
-  input: { width: '100%', padding: '8px 12px', border: '1px solid #cbd5e1', borderRadius: 6, fontSize: 14, boxSizing: 'border-box' as const },
-  primaryBtn: { background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 6, padding: '8px 16px', cursor: 'pointer', fontWeight: 500 },
-  secondaryBtn: { background: '#f1f5f9', color: '#475569', border: '1px solid #e2e8f0', borderRadius: 6, padding: '6px 12px', cursor: 'pointer' },
-  dangerBtn: { background: '#fee2e2', color: '#dc2626', border: 'none', borderRadius: 6, padding: '6px 12px', cursor: 'pointer', fontWeight: 500 }
+  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 24px', borderBottom: "1px solid var(--modal-border)" },
+  tabRow: { display: 'flex', gap: 0, borderBottom: "1px solid var(--modal-border)" },
+  badge: { fontSize: 11, background: "var(--modal-secondary-bg)", color: '#475569', borderRadius: 4, padding: '2px 8px', fontFamily: 'monospace' },
+  label: { display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 4, color: "var(--modal-label-text)" },
+  input: { width: '100%', padding: '8px 12px', border: "1px solid var(--modal-slate400)", borderRadius: 6, fontSize: 14, boxSizing: 'border-box' as const },
+  primaryBtn: { background: "var(--modal-primary-blue)", color: "var(--modal-bg-surface)", border: 'none', borderRadius: 6, padding: '8px 16px', cursor: 'pointer', fontWeight: 500 },
+  secondaryBtn: { background: "var(--modal-secondary-bg)", color: '#475569', border: "1px solid var(--modal-border)", borderRadius: 6, padding: '6px 12px', cursor: 'pointer' },
+  dangerBtn: { background: "var(--modal-danger-bg)", color: "var(--modal-danger-red)", border: 'none', borderRadius: 6, padding: '6px 12px', cursor: 'pointer', fontWeight: 500 }
 };
 
 // ── Main Modal Component ──────────────────────────────────────────────────
@@ -269,7 +269,7 @@ export function AdminRBACModal({ workspaceId, onClose, onRoleUpdate }: AdminRBAC
         {/* Header */}
         <div style={styles.header}>
           <h2 style={{ margin: 0, fontSize: 18 }}>Enterprise Admin</h2>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: '#64748b' }}>&times;</button>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: "var(--modal-text-muted)" }}>&times;</button>
         </div>
 
         {/* Tabs */}
@@ -279,7 +279,7 @@ export function AdminRBACModal({ workspaceId, onClose, onRoleUpdate }: AdminRBAC
               key={tab.key}
               onClick={() => setActiveTab(tab.key)}
               style={{
-                padding: '10px 20px', border: 'none', borderBottom: activeTab === tab.key ? '2px solid #3b82f6' : '2px solid transparent',
+                padding: '10px 20px', border: 'none', borderBottom: activeTab === tab.key ? '2px solid var(--modal-primary-blue)' : '2px solid transparent',
                 background: 'none', cursor: 'pointer', fontWeight: activeTab === tab.key ? 600 : 400, color: activeTab === tab.key ? '#1e40af' : '#64748b', fontSize: 14
               }}
             >
@@ -292,7 +292,7 @@ export function AdminRBACModal({ workspaceId, onClose, onRoleUpdate }: AdminRBAC
         <div style={{ padding: 24 }}>
           {activeTab === 'roles' && (
             <>
-              <p style={{ color: '#64748b', fontSize: 14, marginBottom: 16 }}>Manage roles and their capability scopes for this workspace.</p>
+              <p style={{ color: "var(--modal-text-muted)", fontSize: 14, marginBottom: 16 }}>Manage roles and their capability scopes for this workspace.</p>
               {roles.map((role) => (
                 <RoleCard key={role.id} role={role} onUpdate={handleRoleUpdate} isRemovable={!role.isSystemRole} />
               ))}
@@ -301,7 +301,7 @@ export function AdminRBACModal({ workspaceId, onClose, onRoleUpdate }: AdminRBAC
 
           {activeTab === 'members' && (
             <>
-              <p style={{ color: '#64748b', fontSize: 14, marginBottom: 16 }}>Manage workspace members and their roles.</p>
+              <p style={{ color: "var(--modal-text-muted)", fontSize: 14, marginBottom: 16 }}>Manage workspace members and their roles.</p>
               {members.map((m) => (
                 <MemberRow key={m.email} email={m.email} role={m.role} state={m.state} onRoleChange={() => {}} onRemove={() => {}} />
               ))}
@@ -310,7 +310,7 @@ export function AdminRBACModal({ workspaceId, onClose, onRoleUpdate }: AdminRBAC
 
           {activeTab === 'sso' && (
             <>
-              <p style={{ color: '#64748b', fontSize: 14, marginBottom: 16 }}>Configure SSO identity providers for this workspace.</p>
+              <p style={{ color: "var(--modal-text-muted)", fontSize: 14, marginBottom: 16 }}>Configure SSO identity providers for this workspace.</p>
               <SsoConfigForm onSubmit={async () => ({ success: true, data: {} as unknown as SsoProviderConfig })} loading={false} />
             </>
           )}

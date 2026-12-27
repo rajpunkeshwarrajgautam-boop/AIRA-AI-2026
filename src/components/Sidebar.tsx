@@ -86,7 +86,7 @@ const ThemeToggle = ({ theme, onChange }: { theme: 'light' | 'dark' | 'system', 
   ] as const;
 
   return (
-    <div className="flex items-center gap-0.5 bg-claude-surface-light dark:bg-claude-surface-dark p-1 rounded-[10px] border border-claude-border-light dark:border-claude-border-dark relative overflow-hidden">
+    <div className="flex items-center gap-0.5 bg-claude-surface-light dark:bg-claude-surface-dark p-1 rounded-md border border-claude-border-light dark:border-claude-border-dark relative overflow-hidden">
       {options.map(({ id, icon: Icon }) => (
         <button
           key={id}
@@ -94,7 +94,7 @@ const ThemeToggle = ({ theme, onChange }: { theme: 'light' | 'dark' | 'system', 
           aria-label={`Use ${id} theme`}
           aria-pressed={theme === id}
           onClick={() => onChange(id)}
-          className={`relative min-h-10 min-w-10 p-2 rounded-[8px] flex items-center justify-center transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-claude-terracotta ${
+          className={`relative min-h-10 min-w-10 p-2 rounded-sm flex items-center justify-center transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-claude-terracotta ${
             theme === id 
               ? 'text-claude-onAccent'
               : 'text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light dark:hover:text-white'
@@ -104,7 +104,7 @@ const ThemeToggle = ({ theme, onChange }: { theme: 'light' | 'dark' | 'system', 
           {theme === id && (
             <motion.div
               layoutId="theme-active-pill"
-              className="absolute inset-0 bg-claude-terracotta-hover rounded-[8px]"
+              className="absolute inset-0 bg-claude-terracotta-hover rounded-sm"
               transition={{ type: "spring", stiffness: 400, damping: 25 }}
             />
           )}
@@ -571,7 +571,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onClick={() => setIsAccountMenuOpen(prev => !prev)}
                   className="flex w-full min-w-0 items-center space-x-2.5 p-2 rounded-xl hover:bg-claude-surface-light dark:hover:bg-claude-surface-dark border border-claude-border-light/60 dark:border-claude-border-dark/60 transition-transform duration-150 motion-reduce:transition-none text-left active:scale-[0.98]"
                 >
-                  <div className="w-7 h-7 rounded-[8px] bg-claude-terracotta-hover text-claude-onAccent font-semibold text-xs flex items-center justify-center flex-shrink-0 overflow-hidden">
+                  <div className="w-7 h-7 rounded-sm bg-claude-terracotta-hover text-claude-onAccent font-semibold text-xs flex items-center justify-center flex-shrink-0 overflow-hidden">
                     {neonUser?.image ? (
                       <img src={neonUser.image} alt={neonUser.name || 'User'} className="w-full h-full object-cover" />
                     ) : neonUser ? (
