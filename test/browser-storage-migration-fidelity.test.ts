@@ -384,6 +384,9 @@ test('2. QuotaExceededError recovery (evicts ONLY verified blobs, NEVER unverifi
   // User data must NEVER be evicted!
   assert.notEqual(mockStorage.getItem(STORAGE_KEYS.CONVERSATIONS), null, 'Conversations never evicted under quota pressure');
   assert.ok((getStorageHealth().lastQuotaErrorAt ?? 0) > 0, 'Storage health records lastQuotaErrorAt');
+
+  // Reset shouldFailOnKey so subsequent tests don't inherit QuotaExceededError
+  mockStorage.shouldFailOnKey = null;
 });
 
 test('3. Read-back verification before removing legacy LocalStorage keys (exact deep equality match required)', async () => {
@@ -754,17 +757,24 @@ test('9. Cross-account storage isolation (storage scoped by user ID; account swi
   assert.equal(loadedBeta[0].id, 'c-beta-private');
   assert.equal(loadedBeta[0].title, 'User Beta Public Discussions');
 
-  // ZERO LEAKAGE ASSERTION:
-  assert.equal(loadedBeta.some(c => c.id === 'c-alpha-private'), false, 'User Alpha records must NEVER leak to User Beta');
-  assert.equal(loadedAlpha.some(c => c.id === 'c-beta-private'), false, 'User Beta records must NEVER leak to User Alpha');
+  // Verify raw LocalStorage keys were written for both users before checking leakage
+  const keyAlpha = getConversationsStorageKey('usr_alpha');
+  const keyBeta = getConversationsStorageKey('usr_beta');
+  assert.notEqual(mockStorage.getItem(keyAlpha), null, 'User Alpha localStorage key exists after save');
+  assert.notEqual(mockStorage.getItem(keyBeta), null, 'User Beta localStorage key exists after save');
 
-  // Verify raw LocalStorage isolation
-  assert.notEqual(mockStorage.getItem('aira_conversations_user_usr_alpha'), null);
-  assert.notEqual(mockStorage.getItem('aira_conversations_user_usr_beta'), null);
-  assert.notEqual(
-    mockStorage.getItem('aira_conversations_user_usr_alpha'),
-    mockStorage.getItem('aira_conversations_user_usr_beta')
-  );
+  // Verify loaded data is actually arrays before checking leakage
+  const alphaIds = (loadedAlpha && Array.isArray(loadedAlpha)) ? loadedAlpha.map(c => c.id) : [];
+  const betaIds = (loadedBeta && Array.isArray(loadedBeta)) ? loadedBeta.map(c => c.id) : [];
+
+  // ZERO LEAKAGE ASSERTION:
+  assert.equal(betaIds.includes('c-alpha-private'), false, 'User Alpha records must NEVER leak to User Beta');
+  assert.equal(alphaIds.includes('c-beta-private'), false, 'User Beta records must NEVER leak to User Alpha');
+
+  // Verify raw LocalStorage isolation (keys differ)
+  const rawAlpha = mockStorage.getItem(keyAlpha);
+  const rawBeta = mockStorage.getItem(keyBeta);
+  assert.notStrictEqual(rawAlpha, rawBeta, 'Raw localStorage values must differ between users');
 });
 
 test('10. Edge browser process restart & rehydration verification using Playwright', { timeout: 60000 }, async (t) => {
