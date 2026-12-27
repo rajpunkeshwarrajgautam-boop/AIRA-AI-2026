@@ -1929,7 +1929,7 @@ useEffect(() => {
                     sidebarOpenAnchorRef.current = document.activeElement as HTMLElement | null;
                     setSidebarOpen(true);
                   }}
-                  className="min-h-10 min-w-10 flex items-center justify-center p-2 -ml-1 rounded-lg text-claude-muted-light dark:text-claude-muted-dark hover:bg-claude-surface2-light dark:hover:bg-claude-surface2-dark transition-colors touch-manipulation"
+                  className="min-h-[44px] min-w-10 flex items-center justify-center p-2 -ml-1 rounded-lg text-claude-muted-light dark:text-claude-muted-dark hover:bg-claude-surface2-light dark:hover:bg-claude-surface2-dark transition-colors touch-manipulation"
                   title="Open sidebar"
                   aria-label="Open sidebar navigation"
                 >
@@ -1969,7 +1969,7 @@ useEffect(() => {
                     }
                   }
                 }}
-                className={`flex min-h-10 min-w-10 items-center justify-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
+                className={`flex min-h-[44px] min-w-10 items-center justify-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
                   isStudioOpen
                     ? 'bg-aira-blue text-white'
                     : 'bg-aira-blue/10 text-aira-blue dark:text-aira-silver hover:bg-aira-blue/20'
@@ -1983,7 +1983,7 @@ useEffect(() => {
             {(isLoading || isBuilderBusy) && (
               <button
                 onClick={handleCancelExecution}
-                className="flex min-h-10 min-w-10 items-center justify-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-rose-500 hover:bg-rose-500/10 active:scale-95 transition-transform duration-150 motion-reduce:transition-none"
+                className="flex min-h-[44px] min-w-10 items-center justify-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-rose-500 hover:bg-rose-500/10 active:scale-95 transition-transform duration-150 motion-reduce:transition-none"
                 title="Cancel active execution"
               >
                 Cancel
@@ -2005,7 +2005,7 @@ useEffect(() => {
                     }
                   }
                 }}
-                className={`flex min-h-10 min-w-10 items-center justify-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
+                className={`flex min-h-[44px] min-w-10 items-center justify-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
                   isStudioOpen
                     ? 'bg-aira-blue text-white shadow-sm'
                     : 'hover:bg-claude-surface2-light dark:hover:bg-white/5 text-claude-text-light dark:text-claude-text-dark'
@@ -2018,16 +2018,16 @@ useEffect(() => {
                 <span className="hidden md:inline">Artifact Studio</span>
               </button>
             )}
-            {activeConversation && <button type="button" aria-label={activeConversation.isPinned ? "Remove bookmark" : "Bookmark conversation"} onClick={() => handleToggleStar(activeConversation.id)} className="min-h-10 min-w-10 flex items-center justify-center p-2 rounded-lg hover:bg-claude-surface2-light dark:hover:bg-white/5 active:scale-95 transition-transform duration-150 motion-reduce:transition-none" title={activeConversation.isPinned ? 'Remove bookmark' : 'Bookmark conversation'}><Bookmark className={`w-4 h-4 ${activeConversation.isPinned ? 'fill-aira-blue text-aira-blue' : 'text-claude-muted-light dark:text-claude-muted-dark'}`} /></button>}
-            <button type="button" aria-label={sharedCopied ? "Conversation link copied" : "Share conversation"} onClick={handleShare} className="min-h-10 min-w-10 flex items-center justify-center p-2 rounded-lg hover:bg-claude-surface2-light dark:hover:bg-white/5">{sharedCopied ? <Check className="w-4 h-4 text-emerald-400" /> : <Share2 className="w-4 h-4 text-claude-muted-light dark:text-claude-muted-dark" />}</button>
+            {activeConversation && <button type="button" aria-label={activeConversation.isPinned ? "Remove bookmark" : "Bookmark conversation"} onClick={() => handleToggleStar(activeConversation.id)} className="min-h-[44px] min-w-10 flex items-center justify-center p-2 rounded-lg hover:bg-claude-surface2-light dark:hover:bg-white/5 active:scale-95 transition-transform duration-150 motion-reduce:transition-none" title={activeConversation.isPinned ? 'Remove bookmark' : 'Bookmark conversation'}><Bookmark className={`w-4 h-4 ${activeConversation.isPinned ? 'fill-aira-blue text-aira-blue' : 'text-claude-muted-light dark:text-claude-muted-dark'}`} /></button>}
+            <button type="button" aria-label={sharedCopied ? "Conversation link copied" : "Share conversation"} onClick={handleShare} className="min-h-[44px] min-w-10 flex items-center justify-center p-2 rounded-lg hover:bg-claude-surface2-light dark:hover:bg-white/5">{sharedCopied ? <Check className="w-4 h-4 text-emerald-400" /> : <Share2 className="w-4 h-4 text-claude-muted-light dark:text-claude-muted-dark" />}</button>
             {/* Visible auth entry points for unauthenticated users */}
             {!currentUserId && (
               <>
-                <button type="button" onClick={() => setIsAuthOpen(true)} className="flex min-h-10 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-claude-border-light dark:border-claude-border-dark hover:bg-claude-surface2-light dark:hover:bg-white/5 transition-colors" title="Sign in to AIRA">
+                <button type="button" onClick={() => setIsAuthOpen(true)} className="flex min-h-[44px] items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-claude-border-light dark:border-claude-border-dark hover:bg-claude-surface2-light dark:hover:bg-white/5 transition-colors" title="Sign in to AIRA">
                   <LogIn className="w-3.5 h-3.5 text-claude-text-light dark:text-claude-text-dark" />
                   <span className="hidden sm:inline text-claude-text-light dark:text-claude-text-dark">Sign In</span>
                 </button>
-                <button type="button" onClick={() => setIsAuthOpen(true)} className="flex min-h-10 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-aira-blue hover:bg-aira-blue/90 text-white transition-colors shadow-sm" title="Create AIRA account">
+                <button type="button" onClick={() => setIsAuthOpen(true)} className="flex min-h-[44px] items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-aira-blue hover:bg-aira-blue/90 text-white transition-colors shadow-sm" title="Create AIRA account">
                   <User className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Sign Up</span>
                 </button>
