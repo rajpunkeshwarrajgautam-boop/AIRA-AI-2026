@@ -76,8 +76,33 @@ try {
       const region = page.locator('[data-testid="chat-scroll-region"]');
       await region.waitFor({ state: 'visible', timeout: 15000 });
 
+      // Diagnostic: check if messages are rendered and whether markdown/KaTeX is present.
+      // This catches the root cause before timing out on .katex alone.
+      const diag = await page.evaluate(() => {
+        const proseEls = document.querySelectorAll('.aira-prose');
+        let lastProseContent = '';
+        if (proseEls.length > 0) {
+          lastProseContent = (proseEls[proseEls.length - 1] as HTMLElement).innerHTML.substring(0, 3000);
+        }
+        return { hasKatexClass: /katex/.test(lastProseContent), proseLength: lastProseContent.length };
+      });
+
       // Wait for KaTeX to render (the actual DOM output) then verify the text is present.
-      await page.waitForSelector('.katex', { timeout: 25000 });
+      try {
+        await page.waitForSelector('.katex', { timeout: 25000 });
+      } catch (err) {
+        const evidence = await page.evaluate(() => {
+          const proseEls = document.querySelectorAll('.aira-prose');
+          return Array.from(proseEls).map((el, i) => ({
+            index: i,
+            innerHTML: (el as HTMLElement).innerHTML.substring(0, 1500),
+            textContent: (el as HTMLElement).textContent?.substring(0, 200),
+          }));
+        });
+        throw new Error(
+          `.katex not found after 25s. Diagnostics: ${JSON.stringify(diag)}. Evidence length: ${evidence.length} prose elements`
+        );
+      }
       await page.getByText('Final display math', { exact:false }).waitFor({timeout:10000});
       const before = await region.evaluate(el => ({height:el.clientHeight, scrollHeight:el.scrollHeight}));
       assert.ok(before.scrollHeight > before.height + 100, 'Long chat must overflow in staging');
