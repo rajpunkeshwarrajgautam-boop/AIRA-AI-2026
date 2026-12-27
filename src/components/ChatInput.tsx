@@ -208,7 +208,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                       type="button"
                       aria-label={`Remove ${attachment.name}`}
                       onClick={() => setAttachments(previous => previous.filter(item => item.id !== attachment.id))}
-                      className="flex min-h-[44px] min-w-10 shrink-0 items-center justify-center rounded-md text-claude-muted-light transition-colors hover:bg-red-50 hover:text-red-500 dark:text-claude-muted-dark dark:hover:bg-red-500/10"
+                      className="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-md text-claude-muted-light transition-colors hover:bg-red-50 hover:text-red-500 dark:text-claude-muted-dark dark:hover:bg-red-500/10"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -245,7 +245,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               onClick={() => fileInputRef.current?.click()}
               aria-label="Attach documents or images"
               title="Add documents or images"
-              className="flex min-h-[44px] min-w-10 shrink-0 items-center justify-center rounded-sm p-2 text-claude-muted-light transition-colors hover:bg-claude-surface2-light hover:text-claude-text-light dark:text-claude-muted-dark dark:hover:bg-claude-surface2-dark dark:hover:text-white"
+              className="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-sm p-2 text-claude-muted-light transition-colors hover:bg-claude-surface2-light hover:text-claude-text-light dark:text-claude-muted-dark dark:hover:bg-claude-surface2-dark dark:hover:text-white"
             >
               <Paperclip className="h-4 w-4" />
             </motion.button>
@@ -256,7 +256,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 type="button"
                 onClick={() => onWorkspaceModeChange('chat')}
                 aria-pressed={workspaceMode === 'chat'}
-                className={`min-h-[44px] flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-[11px] font-semibold transition-colors duration-150 ${
+                className={`min-h-10 flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-[11px] font-semibold transition-colors duration-150 ${
                   workspaceMode === 'chat'
                     ? 'bg-aira-blue text-white shadow-sm'
                     : 'text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light dark:hover:text-white'
@@ -281,7 +281,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   onWorkspaceModeChange('agent');
                 }}
                 aria-pressed={workspaceMode === 'agent'}
-                className={`min-h-[44px] flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-[11px] font-semibold transition-colors duration-150 ${
+                className={`min-h-10 flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-[11px] font-semibold transition-colors duration-150 ${
                   workspaceMode === 'agent'
                     ? 'bg-aira-blue text-white shadow-sm'
                     : 'text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light dark:hover:text-white'
@@ -314,7 +314,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   setShowModeMenu(false);
                 }}
                 aria-expanded={showStyleMenu}
-                className="flex min-h-[44px] items-center gap-1.5 rounded-sm px-2.5 py-1.5 text-[11px] font-medium text-claude-muted-light transition-colors hover:bg-claude-surface2-light dark:text-claude-muted-dark dark:hover:bg-claude-surface2-dark"
+                className="flex min-h-10 items-center gap-1.5 rounded-sm px-2.5 py-1.5 text-[11px] font-medium text-claude-muted-light transition-colors hover:bg-claude-surface2-light dark:text-claude-muted-dark dark:hover:bg-claude-surface2-dark"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
                 <span>{styleMode}</span>

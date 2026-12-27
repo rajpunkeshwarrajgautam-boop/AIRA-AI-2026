@@ -177,7 +177,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
             });
           }
         }}
-        className="group flex min-h-[44px] min-w-0 max-w-full items-center gap-1 sm:gap-2 rounded-xl px-1.5 sm:px-2.5 py-1.5 text-left transition-colors hover:bg-claude-surface2-light dark:hover:bg-claude-surface2-dark"
+        className="group flex min-h-10 min-w-0 max-w-full items-center gap-1 sm:gap-2 rounded-xl px-1.5 sm:px-2.5 py-1.5 text-left transition-colors hover:bg-claude-surface2-light dark:hover:bg-claude-surface2-dark"
       >
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-claude-terracotta/10 text-claude-accentInk">
           <ActiveIcon className="h-3.5 w-3.5" />

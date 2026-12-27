@@ -94,7 +94,7 @@ const ThemeToggle = ({ theme, onChange }: { theme: 'light' | 'dark' | 'system', 
           aria-label={`Use ${id} theme`}
           aria-pressed={theme === id}
           onClick={() => onChange(id)}
-          className={`relative min-h-[44px] min-w-10 p-2 rounded-sm flex items-center justify-center transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-claude-terracotta ${
+          className={`relative min-h-10 min-w-10 p-2 rounded-sm flex items-center justify-center transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-claude-terracotta ${
             theme === id 
               ? 'text-claude-onAccent'
               : 'text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light dark:hover:text-white'
@@ -347,7 +347,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onClick={() => handleSelectChatMobile(c.id)}
             aria-current={activeChatId === c.id ? 'page' : undefined}
             aria-label={`Open conversation: ${c.title}`}
-            className="flex min-h-[44px] min-w-0 flex-1 items-center rounded-md px-1.5 text-left text-[13px] font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-claude-terracotta"
+            className="flex min-h-10 min-w-0 flex-1 items-center rounded-md px-1.5 text-left text-[13px] font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-claude-terracotta"
           >
             <MessageSquareText className="mr-2.5 h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
             <span className="min-w-0 flex-1 truncate">{c.title}</span>
@@ -402,7 +402,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <div className="font-serif font-normal text-[24px] tracking-tight text-claude-text-light dark:text-claude-text-dark leading-none">Aira</div>
                 </div>
               </div>
-              <button type="button" aria-label="Close sidebar navigation" onClick={handleClose} className="min-h-[44px] min-w-10 flex items-center justify-center p-2 rounded-lg text-claude-muted-light dark:text-claude-muted-dark hover:bg-claude-surface-light dark:hover:bg-claude-surface-dark hover:text-claude-text-light dark:hover:text-claude-text-dark transition-colors" title="Close sidebar">
+              <button type="button" aria-label="Close sidebar navigation" onClick={handleClose} className="min-h-10 min-w-10 flex items-center justify-center p-2 rounded-lg text-claude-muted-light dark:text-claude-muted-dark hover:bg-claude-surface-light dark:hover:bg-claude-surface-dark hover:text-claude-text-light dark:hover:text-claude-text-dark transition-colors" title="Close sidebar">
                 <PanelLeftClose className="w-4 h-4" />
               </button>
             </div>
@@ -422,7 +422,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="px-3.5 pt-2 pb-1 space-y-1">
             <button
               onClick={() => { onOpenProjects(); handleClose(); }}
-              className={`w-full min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13px] font-semibold transition-colors duration-150 ${activeProjectId ? 'bg-claude-surface-light dark:bg-claude-surface-dark text-claude-text-light dark:text-white shadow-sm border border-claude-border-light dark:border-claude-border-dark' : 'text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light dark:hover:text-white hover:bg-claude-surface-light dark:hover:bg-claude-surface-dark border border-transparent'}`}
+              className={`w-full min-h-10 flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13px] font-semibold transition-colors duration-150 ${activeProjectId ? 'bg-claude-surface-light dark:bg-claude-surface-dark text-claude-text-light dark:text-white shadow-sm border border-claude-border-light dark:border-claude-border-dark' : 'text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light dark:hover:text-white hover:bg-claude-surface-light dark:hover:bg-claude-surface-dark border border-transparent'}`}
             >
               <span className="flex items-center gap-2.5">
                 <FolderGit2 className="w-4 h-4 text-claude-accentInk" />
@@ -453,7 +453,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenSearch(searchQuery)}
-                className="absolute left-1 z-10 inline-flex items-center justify-center min-h-[44px] min-w-10 sm:min-h-8 sm:min-w-8 rounded-md p-1.5 text-claude-muted-light transition-colors hover:text-claude-accentInk dark:text-claude-muted-dark"
+                className="absolute left-1 z-10 inline-flex items-center justify-center min-h-10 min-w-10 sm:min-h-8 sm:min-w-8 rounded-md p-1.5 text-claude-muted-light transition-colors hover:text-claude-accentInk dark:text-claude-muted-dark"
                 title="Search all conversation content"
                 aria-label="Search all conversation content"
               >
@@ -523,7 +523,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 type="button"
                 data-testid="sidebar-plan-badge"
                 onClick={() => onOpenSettings('plan')}
-                className="w-full min-h-[44px] flex items-center justify-between px-3 py-2 rounded-xl bg-claude-surface2-light/60 dark:bg-white/[0.04] border border-claude-border-light/60 dark:border-white/10 hover:border-claude-terracotta/40 transition-colors duration-150 text-left group"
+                className="w-full min-h-10 flex items-center justify-between px-3 py-2 rounded-xl bg-claude-surface2-light/60 dark:bg-white/[0.04] border border-claude-border-light/60 dark:border-white/10 hover:border-claude-terracotta/40 transition-colors duration-150 text-left group"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <span className={`w-2 h-2 rounded-full shrink-0 ${
@@ -672,7 +672,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   type="button"
                   aria-label="Open settings"
                   onClick={() => onOpenSettings('general')}
-                  className="min-h-[44px] min-w-10 sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center p-2 rounded-xl hover:bg-claude-surface-light dark:hover:bg-claude-surface-dark border border-claude-border-light/60 dark:border-claude-border-dark/60 text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light transition-colors duration-150"
+                  className="min-h-10 min-w-10 sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center p-2 rounded-xl hover:bg-claude-surface-light dark:hover:bg-claude-surface-dark border border-claude-border-light/60 dark:border-claude-border-dark/60 text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light transition-colors duration-150"
                   title="Settings"
                 >
                   <Settings className="w-4 h-4" />

@@ -393,11 +393,20 @@ export function evictVerifiedLocalStorageBlobsSync(): number {
     }
 
     // Quota emergency fallback: if no verified blobs were evicted but quota is exceeded,
-    // unconditionally remove all remaining workspace sync blobs to liberate space.
-    // These are ephemeral cache entries — never user data.
-    if (!evictedAnyVerified) {
+    // only remove remaining workspace sync blobs when there are enough candidates to justify
+    // the risk (minimum 3 unverified blobs) — prevents accidental data loss from a single
+    // stale cache entry that may have diverged legitimately.
+    if (!evictedAnyVerified && candidateKeys.length >= 3) {
       for (const key of candidateKeys) {
         localStorage.removeItem(key);
+        freedCount++;
+      }
+    } else if (!evictedAnyVerified && candidateKeys.length > 0) {
+      // Fewer than 3 candidates: only evict the oldest entries to free partial quota
+      // without risking total workspace cache loss.
+      const safeToEvict = Math.max(1, Math.floor(candidateKeys.length / 2));
+      for (let i = 0; i < safeToEvict; i++) {
+        localStorage.removeItem(candidateKeys[i]);
         freedCount++;
       }
     }
