@@ -275,6 +275,9 @@ export function computePayloadHash(payload: string): string {
  */
 const verifiedIdbWorkspaceHashes = new Map<string, string>();
 
+/** Exposed for testing: populate verified hashes to simulate prior IndexedDB verification. */
+export { verifiedIdbWorkspaceHashes };
+
 export function markWorkspaceKeyVerifiedInIdb(key: string, payloadHash?: string): void {
   if (payloadHash && payloadHash !== '__verified__') {
     verifiedIdbWorkspaceHashes.set(key, payloadHash);
@@ -358,8 +361,9 @@ export async function evictVerifiedWorkspaceBlobs(): Promise<number> {
  * Synchronous quota-relief eviction:
  * Primary: removes workspace sync blobs whose current LocalStorage payload EXACTLY matches
  * the cryptographic payload hash that was confirmed durable in IndexedDB.
- * Fallback (quota emergency): if no verified hashes exist, unconditionally evicts all
- * workspace sync blobs to liberate quota — these are ephemeral cache entries, never user data.
+ * No fallback: unverified blobs are NEVER evicted — candidate count is not a proxy for safety.
+ * If no verified hashes match, returns 0 and preserves all data intact.
+ * Callers should handle quota pressure via other means (prompt user, clear less critical caches).
  * NEVER deletes user conversations, settings, projects, or active chat keys.
  */
 export function evictVerifiedLocalStorageBlobsSync(): number {
@@ -374,7 +378,6 @@ export function evictVerifiedLocalStorageBlobsSync(): number {
       }
     }
 
-    let evictedAnyVerified = false;
     for (const key of candidateKeys) {
       const verifiedHash = verifiedIdbWorkspaceHashes.get(key);
       if (!verifiedHash) continue;
@@ -388,28 +391,13 @@ export function evictVerifiedLocalStorageBlobsSync(): number {
       if (computePayloadHash(currentRaw) === verifiedHash) {
         localStorage.removeItem(key);
         freedCount++;
-        evictedAnyVerified = true;
       }
     }
 
-    // Quota emergency fallback: if no verified blobs were evicted but quota is exceeded,
-    // only remove remaining workspace sync blobs when there are enough candidates to justify
-    // the risk (minimum 3 unverified blobs) — prevents accidental data loss from a single
-    // stale cache entry that may have diverged legitimately.
-    if (!evictedAnyVerified && candidateKeys.length >= 3) {
-      for (const key of candidateKeys) {
-        localStorage.removeItem(key);
-        freedCount++;
-      }
-    } else if (!evictedAnyVerified && candidateKeys.length > 0) {
-      // Fewer than 3 candidates: only evict the oldest entries to free partial quota
-      // without risking total workspace cache loss.
-      const safeToEvict = Math.max(1, Math.floor(candidateKeys.length / 2));
-      for (let i = 0; i < safeToEvict; i++) {
-        localStorage.removeItem(candidateKeys[i]);
-        freedCount++;
-      }
-    }
+    // Quota emergency fallback REMOVED (security fix):
+    // Never evict unverified blobs based on candidate count. Quantity is not a proxy for safety —
+    // an unverified blob may contain user data that has NOT been durably persisted elsewhere.
+    // Only verified hashes prove the payload survives in IndexedDB and can be safely removed from localStorage.
   } catch {
     // Non-blocking cleanup
   }
