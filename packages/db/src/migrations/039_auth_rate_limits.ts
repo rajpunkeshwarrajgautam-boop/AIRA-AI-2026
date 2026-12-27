@@ -12,7 +12,7 @@ export async function up(knex: Knex): Promise<void> {
     await knex.schema.createTable('auth_rate_limits', (table) => {
       table.string('key').primary().collate('default')
       table.integer('count').notNullable().unsigned().defaultTo(1)
-      table.timestamp('expires_at').notNullable()
+      table.timestamp('expires_at', { useTz: true }).notNullable()
     })
   }
 
