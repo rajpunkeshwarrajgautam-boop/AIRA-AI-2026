@@ -71,6 +71,13 @@ try {
       // Full reload ensures React's lazy state initializer reads the fixture from localStorage.
       await page.reload({ waitUntil: 'domcontentloaded', timeout: 45000 });
 
+      // Capture console errors during load/hydration for diagnostic evidence.
+      const consoleErrors: string[] = [];
+      page.on('console', msg => {
+        if (msg.type() === 'error') consoleErrors.push(msg.text());
+      });
+      await page.evaluate(() => { (window as any).__consoleErrors = []; });
+
       // Wait for the chat scroll region to appear (React hydration complete) before
       // checking for specific content — domcontentloaded fires before React renders.
       const region = page.locator('[data-testid="chat-scroll-region"]');
@@ -100,7 +107,9 @@ try {
           }));
         });
         throw new Error(
-          `.katex not found after 25s. Diagnostics: ${JSON.stringify(diag)}. Evidence length: ${evidence.length} prose elements`
+          `.katex not found after 25s. Diagnostics: ${JSON.stringify(diag)}. ` +
+          `Evidence (${evidence.length} prose elements): ${JSON.stringify(evidence).substring(0, 3000)}. ` +
+          `Console errors: ${JSON.stringify(consoleErrors.slice(-10)).substring(0, 1000)}`
         );
       }
       await page.getByText('Final display math', { exact:false }).waitFor({timeout:10000});
