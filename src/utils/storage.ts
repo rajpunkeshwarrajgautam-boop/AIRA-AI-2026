@@ -730,21 +730,17 @@ export async function hydrateStorageFromIndexedDb(userId?: string): Promise<Stor
       if (!allSourcesEmpty) {
         reconciledConvs = reconcileConversations(localConvs, idbData || []);
 
-        // If reconciliation produced zero conversations and no source had data,
-        // bail out — do not overwrite React's initial state with an empty array.
-        if (reconciledConvs.length === 0 && allSourcesEmpty) {
-          reconciledConvs = null;
-        } else {
-          inMemoryConversations.set(key, reconciledConvs);
+        // Sources had data — persist the reconciliation result regardless of length.
+        // If all conversations were filtered (deleted/tombstoned), empty array is valid.
+        inMemoryConversations.set(key, reconciledConvs);
 
-          await idbSet(STORES.CONVERSATIONS, key, reconciledConvs);
+        await idbSet(STORES.CONVERSATIONS, key, reconciledConvs);
 
-          if (typeof localStorage !== 'undefined') {
-            try {
-              localStorage.setItem(key, JSON.stringify(reconciledConvs));
-            } catch {
-              // Swallowed on quota
-            }
+        if (typeof localStorage !== 'undefined') {
+          try {
+            localStorage.setItem(key, JSON.stringify(reconciledConvs));
+          } catch {
+            // Swallowed on quota
           }
         }
       }

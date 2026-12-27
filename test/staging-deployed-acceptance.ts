@@ -62,21 +62,38 @@ try {
         }));
         const chat = { id:'staging-deployed-fixture', title:'Deployed staging acceptance',
           createdAt:Date.now(), updatedAt:Date.now(), messages };
+
+        // Always write to guest key. Also detect active user session and write to the
+        // user-scoped key so React picks up fixtures regardless of auth state.
         localStorage.setItem('aira_conversations_v1', JSON.stringify([chat]));
         localStorage.setItem('aira_active_chat_id_v1', chat.id);
         sessionStorage.setItem('aira_active_chat_session', chat.id);
+
+        const sessionRaw = localStorage.getItem('aira_neon_auth_session_v1');
+        if (sessionRaw) {
+          try {
+            const parsed = JSON.parse(sessionRaw);
+            if (parsed && parsed.user && parsed.user.id) {
+              const userKey = 'aira_conversations_user_' + parsed.user.id;
+              localStorage.setItem(userKey, JSON.stringify([chat]));
+              localStorage.setItem('aira_active_chat_id_v1', chat.id);
+            }
+          } catch {}
+        }
       });
       const chatUrl = new URL(parsed.toString());
       chatUrl.searchParams.set('c', 'staging-deployed-fixture');
-      // Full reload ensures React's lazy state initializer reads the fixture from localStorage.
-      await page.reload({ waitUntil: 'domcontentloaded', timeout: 45000 });
 
-      // Capture console errors during load/hydration for diagnostic evidence.
+      // Capture console errors during load/hydration BEFORE navigation.
       const consoleErrors: string[] = [];
       page.on('console', msg => {
         if (msg.type() === 'error') consoleErrors.push(msg.text());
       });
       await page.evaluate(() => { (window as any).__consoleErrors = []; });
+
+      // Full reload ensures React's lazy state initializer reads the fixture from localStorage.
+      // Navigate to chatUrl (with c= parameter) so the app loads the correct conversation.
+      await page.goto(chatUrl.toString(), { waitUntil: 'domcontentloaded', timeout: 45000 });
 
       // Wait for the chat scroll region to appear (React hydration complete) before
       // checking for specific content — domcontentloaded fires before React renders.
@@ -98,6 +115,33 @@ try {
       try {
         await page.waitForSelector('.katex', { timeout: 25000 });
       } catch (err) {
+        const deepDiagnostics = await page.evaluate(() => {
+          const proseEls = document.querySelectorAll('.aira-prose');
+          // Check whether ANY KaTeX-related class exists in the DOM at all.
+          const allKatexRelated = Array.from(document.querySelectorAll('[class*="katex"]'));
+          // Check if assistant messages exist (role=assistant or aria-label containing "Aira").
+          const messageDivs = document.querySelectorAll('[data-message-index]');
+          // Check for any math-related elements.
+          const mathEls = Array.from(document.querySelectorAll('.aira-math-block, .aira-math-embedded'));
+          // Capture localStorage state to detect if fixture data was overwritten by async hydration.
+          const convRaw = localStorage.getItem('aira_conversations_v1');
+          let convData: unknown = null;
+          try { convData = JSON.parse(convRaw || '[]'); } catch {}
+          return {
+            proseCount: proseEls.length,
+            hasProseContent: proseEls.length > 0 ? (proseEls[proseEls.length - 1] as HTMLElement).innerHTML.substring(0, 3000) : '',
+            katexClassInAnyElement: allKatexRelated.length,
+            messageCount: messageDivs.length,
+            mathBlockCount: mathEls.length,
+            localStorageConvCount: Array.isArray(convData) ? convData.length : -1,
+            localStorageActiveChatId: localStorage.getItem('aira_active_chat_id_v1'),
+            proseElements: Array.from(proseEls).map((el, i) => ({
+              index: i,
+              innerHTML: (el as HTMLElement).innerHTML.substring(0, 1500),
+              textContent: (el as HTMLElement).textContent?.substring(0, 200),
+            })),
+          };
+        });
         const evidence = await page.evaluate(() => {
           const proseEls = document.querySelectorAll('.aira-prose');
           return Array.from(proseEls).map((el, i) => ({
@@ -108,6 +152,7 @@ try {
         });
         throw new Error(
           `.katex not found after 25s. Diagnostics: ${JSON.stringify(diag)}. ` +
+          `Deep diagnostics: ${JSON.stringify(deepDiagnostics).substring(0, 3000)}. ` +
           `Evidence (${evidence.length} prose elements): ${JSON.stringify(evidence).substring(0, 3000)}. ` +
           `Console errors: ${JSON.stringify(consoleErrors.slice(-10)).substring(0, 1000)}`
         );
