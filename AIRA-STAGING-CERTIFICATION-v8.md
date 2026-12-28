@@ -193,24 +193,39 @@ Both migrations use consistent idempotency patterns. Safe to run multiple times 
 
 ## Production Promotion Sequence
 
-### Step 1: Merge staging to main
+### Step 1: Merge staging to prod-release (NOT main)
+
+**Production release branch is `prod-release`, not `main`.** Do not use direct protected branch pushes. Use PR workflow:
+
 ```bash
-git checkout main
-git merge origin/staging --no-ff -m "Merge PR #243 series into main"
-git push origin main
+git checkout origin/staging
+gh pr create --base prod-release --head corrective-hydration-and-security \
+  --title "chore(release): promote staging to prod-release" \
+  --body "Promote all verified fixes from staging to production release branch."
+# Await owner authorization before merging.
 ```
 
-### Step 2: Verify production CI passes
-Check GitHub Actions for all checks passing on the merge commit.
+### Step 2: Verify production CI passes on the PR merge commit
+Check GitHub Actions for all checks passing on the merge commit into `prod-release`.
 
-### Step 3: Execute migrations on production Neon database
+### Step 3: Execute migrations on production Neon database (NOT yet executed)
+
+> **WARNING**: Migrations have NOT been executed on production. They are idempotent and safe to run, but execution is a manual OWNER action.
+
 ```sql
 -- Run via Knex migrate-up or Vercel post-deploy hook
 npm run db:migrate -- --env production
 ```
-Migrations 039 + 040 are idempotent and safe to execute. Migration 029 is irreversible (down() throws) — verify outbox row counts before execution:
+
+**Migration status:**
+| Migration | Status | Notes |
+|-----------|--------|-------|
+| 029 `workflow_run_id` column + repair logic | READY ✅ (idempotent hasTable guard) | IRREVERSIBLE — down() throws. Verify outbox row counts before execution: |
+| 039 `auth_rate_limits` | READY ✅ (hasTable guard) | Safe to run multiple times |
+| 040 `otp_challenges` | READY ✅ (hasTable guard) | Safe to run multiple times |
+
 ```sql
--- Rows that will be REPAIRED:
+-- Rows that will be REPAIRED by migration 029:
 SELECT count(*) FROM approval_resumption_outbox o
 WHERE state IN ('APPROVED_UNCLAIMED', 'CLAIMED_NOT_DISPATCHED', 'RECOVERABLY_FAILED')
   AND target_type IS DISTINCT FROM 'WORKFLOW' OR workflow_run_id IS NULL;
@@ -251,17 +266,19 @@ If rollback is absolutely required:
 ## Final Verdict: GO WITH CONDITIONS
 
 **Conditions for production promotion:**
-1. ✅ All branch-introduced defects remediated (storage.ts logic bug, migration 039 idempotency, quota eviction vulnerability HIGH-1, test isolation leaks, migration 029 authorization invariant)
+1. ✅ All branch-introduced defects remediated (storage.ts logic bug, migration 039 idempotency, quota eviction vulnerability HIGH-1, test isolation leaks, migration 029 authorization invariant + fencing-token subquery fix)
 2. ✅ TypeScript compiles clean (`tsc --noEmit` passes)
 3. ✅ CI regression suite: ALL PASSING (Fast CI, PostgreSQL 18, static-and-security, browser-viewport, Semantic Search, Payment durability, GitGuardian, Vercel)
 4. ✅ E2E viewport testing: 36/36 checks PASS across all breakpoints
 5. ⏳ P1-P2 operational prerequisites require OWNER dashboard access before production merge
-6. ⏳ Migration 039 + 040 must be executed on production Neon database (ready, just needs execution)
+6. ⏳ Migration 029 + 039 + 040 must be executed on production Neon database (ready, NOT yet executed — idempotent guards in place)
 
 **Pre-existing issues requiring separate tracking:**
 - HIGH-2 (OTP existing-user auth): Partially remediated with magic-link fallback; extra step for OAuth-only users but authentication not broken
 - C1-C3: Touch targets, hardcoded colors, space-xl alignment — follow-up issues do not block promotion
 - 25 GitHub Dependabot vulnerabilities on default branch: Requires triage in separate session
+
+**Production merge target**: `prod-release` (NOT `main`). Use PR workflow — no direct protected branch pushes.
 
 ---
 
