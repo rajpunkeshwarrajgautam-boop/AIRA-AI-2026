@@ -15,8 +15,12 @@ export async function up(knex: Knex): Promise<void> {
 }
 
 export async function down(knex: Knex): Promise<void> {
-  await knex.schema.alterTable('workflow_runs', (table) => {
-    table.dropIndex(['workspace_id', 'principal_id'], 'idx_workflow_runs_workspace_principal');
-    table.dropColumn('workspace_id');
-  });
+  // Drop index before column (PostgreSQL requirement).
+  // IF EXISTS makes both operations idempotent on partial rollback.
+  await knex.schema.raw('DROP INDEX IF EXISTS idx_workflow_runs_workspace_principal');
+  if (await knex.schema.hasColumn('workflow_runs', 'workspace_id')) {
+    await knex.schema.alterTable('workflow_runs', (table) => {
+      table.dropColumn('workspace_id');
+    });
+  }
 }
