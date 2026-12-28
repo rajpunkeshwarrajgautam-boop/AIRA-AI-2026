@@ -24,10 +24,14 @@ const TEST_TAG = `cert_m29_${randomUUID().replace(/-/g, '')}`;
 
 async function main() {
   const runId = `${TEST_TAG}_run`;
-  const requestId = `${TEST_TAG}_req`;
-  const callId = `${TEST_TAG}_call`;
   const stepId1 = 'step_alpha';
   const stepId2 = 'step_beta';
+
+  // Migration 029 CTE line 50 requires tc.id = 'call_step_' || wr.pending_approval_step_id.
+  // Conditions r.pending_approval->>'runId' = o.run_id AND r.pending_approval->'toolCall'->>'id' = tc.id
+  // force runId = requestId = callStepId (all converge to the same value).
+  const callStepId = 'call_step_' + stepId1;
+
   const now = Date.now();
 
   // Scoped cleanup: only rows whose IDs start with our unique test tag.
@@ -41,9 +45,31 @@ async function main() {
   try {
     // ===== Fixture setup =====
 
-    // Create parent run in WAITING_FOR_APPROVAL state
     const principalId = `${TEST_TAG}_principal`;
     const workspaceId = `${TEST_TAG}_workspace`;
+
+    // Create tool_call FIRST so FK constraint on approvals.tool_call_id is satisfied.
+    await db('tool_calls').insert({
+      id: callStepId,
+      run_id: runId,
+      tool: 'test_tool',
+      arguments: JSON.stringify({}),
+      status: 'PENDING',
+      started_at: now,
+    });
+
+    // Create approval request — status must match outbox.decision (ALLOW_ONCE).
+    await db('approvals').insert({
+      id: callStepId,       // requestId = callStepId per CTE convergence
+      run_id: runId,
+      tool_call_id: callStepId,
+      status: 'ALLOW_ONCE',
+      permission_level: 'WRITE',
+      risk: 'medium',
+      argument_fingerprint: JSON.stringify({}),
+      resolved_by: principalId, // required by CTE condition a.resolved_by = o.principal_id
+      created_at: now,
+    });
 
     await db('runs').insert({
       id: runId,
@@ -55,32 +81,20 @@ async function main() {
       state: 'WAITING_FOR_APPROVAL',
       execution_checkpoint: 'WAITING_FOR_APPROVAL',
       pending_approval: JSON.stringify({
-        id: requestId,
-        runId,
-        toolCall: { id: callId, name: 'test_tool', arguments: {} },
+        id: callStepId,     // matches approval.id per CTE r.pending_approval->>'id' = a.id
+        runId: callStepId,  // matches o.run_id (runId) per CTE r.pending_approval->>'runId' = o.run_id
+        toolCall: { id: callStepId, name: 'test_tool', arguments: {} },
         permissionLevel: 'WRITE'
       }),
       createdAt: now,
       updatedAt: now,
     });
 
-    // Create approval request with PENDING status
-    await db('approvals').insert({
-      id: requestId,
-      run_id: runId,
-      tool_call_id: callId,
-      status: 'PENDING',
-      permission_level: 'WRITE',
-      risk: 'medium',
-      argument_fingerprint: JSON.stringify({}),
-      created_at: now,
-    });
-
     // Create outbox row in valid state for repair (APPROVED_UNCLAIMED)
     const outboxId = `${TEST_TAG}_outbox`;
     await db('approval_resumption_outbox').insert({
       id: outboxId,
-      approval_id: requestId,
+      approval_id: callStepId,
       run_id: runId,
       principal_id: principalId,
       workspace_id: workspaceId,
@@ -94,21 +108,6 @@ async function main() {
       created_at: now,
       updated_at: now,
     });
-
-    // Create tool_call row matching approval requirements
-    await db('tool_calls').insert({
-      id: callId,
-      run_id: runId,
-      tool: 'test_tool',
-      arguments: JSON.stringify({}),
-      status: 'PENDING',
-      started_at: now,
-    }).onConflict('id').ignore();
-
-    // Update approval to match outbox decision (required by CTE condition a.status = o.decision)
-    await db('approvals')
-      .where({ id: requestId })
-      .update({ status: 'ALLOW_ONCE', resolved_by: principalId });
 
     // ===== TEST 1: Two workflow_runs with SAME pending_approval_step_id =====
     // The predicate should count only ONE distinct step, so repair SHOULD succeed.
