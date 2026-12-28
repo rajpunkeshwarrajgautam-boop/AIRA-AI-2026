@@ -1,5 +1,5 @@
 import type { Conversation } from '../types';
-import { neonAuth, authenticatedApiFetch } from '../lib/neonAuth';
+import { authenticatedApiFetch } from '../lib/neonAuth';
 
 export interface ConversationSearchResult {
   conversationId: string;
@@ -228,8 +228,7 @@ export async function fetchAllConversationsFromServer(): Promise<Conversation[]>
       headers: { Accept: 'application/json' }
     }, 15000);
     if (!response.ok) {
-      console.warn('[fetchAllConversationsFromServer] response not ok:', response.status);
-      return [];
+      throw new Error(`fetchAllConversations failed (${response.status})`);
     }
 
     const body = await response.json() as {
