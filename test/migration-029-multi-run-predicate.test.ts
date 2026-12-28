@@ -123,10 +123,12 @@ async function main() {
       created_at: now, updated_at: now,
     });
 
-    // Two workflow_runs rows sharing the SAME run_id and SAME pending_approval_step_id
+    // Two workflow_runs rows sharing the SAME run_id and SAME pending_approval_step_id.
+    // Both reference the same workflow_definition (FK + NOT NULL constraint).
+    const wfDefId = `${TEST_TAG}_wf_def`;
     await db('workflow_runs').insert([
-      { id: wfRunId1, workflow_id: null as any, run_id: runId, principal_id: principalId, session_id: `${TEST_TAG}_sess_1`, state: 'WAITING_FOR_APPROVAL', step_states: '{}', step_outputs: '{}', step_attempts: '{}', pending_approval_step_id: stepId1, created_at: now, updated_at: now },
-      { id: wfRunId2, workflow_id: null as any, run_id: runId, principal_id: principalId, session_id: `${TEST_TAG}_sess_2`, state: 'WAITING_FOR_APPROVAL', step_states: '{}', step_outputs: '{}', step_attempts: '{}', pending_approval_step_id: stepId1, created_at: now, updated_at: now },
+      { id: wfRunId1, workflow_id: wfDefId, run_id: runId, principal_id: principalId, session_id: `${TEST_TAG}_sess_1`, state: 'WAITING_FOR_APPROVAL', step_states: '{}', step_outputs: '{}', step_attempts: '{}', pending_approval_step_id: stepId1, created_at: now, updated_at: now },
+      { id: wfRunId2, workflow_id: wfDefId, run_id: runId, principal_id: principalId, session_id: `${TEST_TAG}_sess_2`, state: 'WAITING_FOR_APPROVAL', step_states: '{}', step_outputs: '{}', step_attempts: '{}', pending_approval_step_id: stepId1, created_at: now, updated_at: now },
     ]);
 
     // Create matching workflow_steps for both rows (required by JOIN condition)
@@ -171,7 +173,7 @@ async function main() {
     await db('workflow_runs').where({ id: wfRunId2 }).del();
     const wfRunId3 = `${TEST_TAG}_wf_3`;
     await db('workflow_runs').insert({
-      id: wfRunId3, workflow_id: null as any, run_id: runId, principal_id: principalId, session_id: `${TEST_TAG}_sess_3`,
+      id: wfRunId3, workflow_id: wfDefId, run_id: runId, principal_id: principalId, session_id: `${TEST_TAG}_sess_3`,
       state: 'WAITING_FOR_APPROVAL', step_states: '{}', step_outputs: '{}', step_attempts: '{}', pending_approval_step_id: stepId2,
       created_at: now, updated_at: now,
     });
@@ -265,7 +267,7 @@ async function main() {
 
     const wfRunId5 = `${TEST_TAG}_wf_5`;
     await db('workflow_runs').insert({
-      id: wfRunId5, workflow_id: null as any, run_id: runId, principal_id: principalId, session_id: `${TEST_TAG}_sess_5`,
+      id: wfRunId5, workflow_id: wfDefId, run_id: runId, principal_id: principalId, session_id: `${TEST_TAG}_sess_5`,
       state: 'COMPLETED', step_states: '{}', step_outputs: '{}', step_attempts: '{}', pending_approval_step_id: stepId1,
       created_at: now, updated_at: now,
     });
