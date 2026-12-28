@@ -43,34 +43,12 @@ async function main() {
   await db('runs').where('id', runId).del();
 
   try {
-    // ===== Fixture setup =====
+    // ===== Fixture setup (FK-safe insert order) =====
 
     const principalId = `${TEST_TAG}_principal`;
     const workspaceId = `${TEST_TAG}_workspace`;
 
-    // Create tool_call FIRST so FK constraint on approvals.tool_call_id is satisfied.
-    await db('tool_calls').insert({
-      id: callStepId,
-      run_id: runId,
-      tool: 'test_tool',
-      arguments: JSON.stringify({}),
-      status: 'PENDING',
-      started_at: now,
-    });
-
-    // Create approval request — status must match outbox.decision (ALLOW_ONCE).
-    await db('approvals').insert({
-      id: callStepId,       // requestId = callStepId per CTE convergence
-      run_id: runId,
-      tool_call_id: callStepId,
-      status: 'ALLOW_ONCE',
-      permission_level: 'WRITE',
-      risk: 'medium',
-      argument_fingerprint: JSON.stringify({}),
-      resolved_by: principalId, // required by CTE condition a.resolved_by = o.principal_id
-      created_at: now,
-    });
-
+    // 1. Create the `runs` row FIRST — FK target for tool_calls.run_id and approvals.run_id.
     await db('runs').insert({
       id: runId,
       principal_id: principalId,
@@ -90,7 +68,31 @@ async function main() {
       updatedAt: now,
     });
 
-    // Create outbox row in valid state for repair (APPROVED_UNCLAIMED)
+    // 2. Create tool_call — FK satisfied by runs row above.
+    await db('tool_calls').insert({
+      id: callStepId,
+      run_id: runId,
+      tool: 'test_tool',
+      arguments: JSON.stringify({}),
+      status: 'PENDING',
+      started_at: now,
+    });
+
+    // 3. Create approval request — FK satisfied by tool_calls row above;
+    //    status must match outbox.decision (ALLOW_ONCE).
+    await db('approvals').insert({
+      id: callStepId,       // requestId = callStepId per CTE convergence
+      run_id: runId,
+      tool_call_id: callStepId,
+      status: 'ALLOW_ONCE',
+      permission_level: 'WRITE',
+      risk: 'medium',
+      argument_fingerprint: JSON.stringify({}),
+      resolved_by: principalId, // required by CTE condition a.resolved_by = o.principal_id
+      created_at: now,
+    });
+
+    // 4. Create outbox row in valid state for repair (APPROVED_UNCLAIMED)
     const outboxId = `${TEST_TAG}_outbox`;
     await db('approval_resumption_outbox').insert({
       id: outboxId,
