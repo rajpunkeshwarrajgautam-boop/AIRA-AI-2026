@@ -59,8 +59,8 @@ async function main() {
       state: 'WAITING_FOR_APPROVAL',
       execution_checkpoint: 'WAITING_FOR_APPROVAL',
       pending_approval: JSON.stringify({
-        id: callStepId,     // matches approval.id per CTE r.pending_approval->>'id' = a.id
-        runId: callStepId,  // matches o.run_id (runId) per CTE r.pending_approval->>'runId' = o.run_id
+        id: callStepId,     // matches a.id per CTE r.pending_approval->>'id' = a.id (line 47)
+        runId: runId,       // matches o.run_id per CTE r.pending_approval->>'runId' = o.run_id (line 48)
         toolCall: { id: callStepId, name: 'test_tool', arguments: {} },
         permissionLevel: 'WRITE'
       }),
