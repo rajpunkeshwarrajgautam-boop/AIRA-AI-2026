@@ -23,6 +23,19 @@ function respond<T>(res: express.Response, success: boolean, data?: T, error?: s
   res.status(success ? 200 : 400).json({ success, data, error, meta });
 }
 
+/** Sanitize errors before exposing to clients.
+ * Logs full details server-side for diagnostics; returns only user-safe messages. */
+function sanitizeError(err: unknown, fallback: string): { clientMessage: string } {
+  if (err instanceof AuthorizationError) {
+    return { clientMessage: err.message }; // Authz errors are already safe
+  }
+  if (err instanceof Error) {
+    console.error('[EnterpriseAdmin] Unhandled error:', err.message, err.stack);
+    return { clientMessage: fallback };
+  }
+  return { clientMessage: typeof err === 'string' ? fallback : fallback };
+}
+
 // ── Roles CRUD ─────────────────────────────────────────────────────────────
 
 async function getRoles(workspaceId: string) {
@@ -305,7 +318,7 @@ export function createEnterpriseAdminRoutes() {
       const roles = await getRoles(workspaceId);
       return respond(res, true, roles);
     } catch (err: unknown) {
-      return respond(res, false, undefined, err instanceof Error ? err.message : 'Failed to fetch roles');
+      return respond(res, false, undefined, sanitizeError(err, 'Failed to fetch roles').clientMessage);
     }
   });
 
@@ -321,7 +334,7 @@ export function createEnterpriseAdminRoutes() {
       const caps = await getRoleCapabilities(workspaceId, (role as any).id);
       return respond(res, true, { ...role, capabilities: caps });
     } catch (err: unknown) {
-      return respond(res, false, undefined, err instanceof Error ? err.message : 'Failed to fetch role');
+      return respond(res, false, undefined, sanitizeError(err, 'Failed to fetch role').clientMessage);
     }
   });
 
@@ -332,7 +345,8 @@ export function createEnterpriseAdminRoutes() {
 
       const parsed = CreateRoleRequestSchema.safeParse(req.body);
       if (!parsed.success) {
-        return respond(res, false, undefined, `Invalid request: ${parsed.error.message}`);
+        console.error('[EnterpriseAdmin] Validation error:', JSON.stringify((parsed as any).error?.issues ?? parsed.error.message));
+        return respond(res, false, undefined, 'Invalid request. Please check your input and try again.');
       }
 
       const role = await createRole(workspaceId, parsed.data);
@@ -346,7 +360,7 @@ export function createEnterpriseAdminRoutes() {
 
       return respond(res, true, role);
     } catch (err: unknown) {
-      return respond(res, false, undefined, err instanceof Error ? err.message : 'Failed to create role');
+      return respond(res, false, undefined, sanitizeError(err, 'Failed to create role').clientMessage);
     }
   });
 
@@ -361,7 +375,8 @@ export function createEnterpriseAdminRoutes() {
 
       const parsed = UpdateRoleRequestSchema.safeParse(req.body);
       if (!parsed.success) {
-        return respond(res, false, undefined, `Invalid request: ${parsed.error.message}`);
+        console.error('[EnterpriseAdmin] Validation error:', JSON.stringify((parsed as any).error?.issues ?? parsed.error.message));
+        return respond(res, false, undefined, 'Invalid request. Please check your input and try again.');
       }
 
       const role = await updateRole(workspaceId, roleId, parsed.data);
@@ -375,7 +390,7 @@ export function createEnterpriseAdminRoutes() {
 
       return respond(res, true, role);
     } catch (err: unknown) {
-      return respond(res, false, undefined, err instanceof Error ? err.message : 'Failed to update role');
+      return respond(res, false, undefined, sanitizeError(err, 'Failed to update role').clientMessage);
     }
   });
 
@@ -404,7 +419,7 @@ export function createEnterpriseAdminRoutes() {
 
       return respond(res, true, { deleted: roleId });
     } catch (err: unknown) {
-      return respond(res, false, undefined, err instanceof Error ? err.message : 'Failed to delete role');
+      return respond(res, false, undefined, sanitizeError(err, 'Failed to delete role').clientMessage);
     }
   });
 
@@ -417,7 +432,7 @@ export function createEnterpriseAdminRoutes() {
       const members = await getMembers(workspaceId);
       return respond(res, true, members);
     } catch (err: unknown) {
-      return respond(res, false, undefined, err instanceof Error ? err.message : 'Failed to fetch members');
+      return respond(res, false, undefined, sanitizeError(err, 'Failed to fetch members').clientMessage);
     }
   });
 
@@ -431,7 +446,7 @@ export function createEnterpriseAdminRoutes() {
       if (!member) return respond(res, false, undefined, 'Member not found');
       return respond(res, true, member);
     } catch (err: unknown) {
-      return respond(res, false, undefined, err instanceof Error ? err.message : 'Failed to fetch member');
+      return respond(res, false, undefined, sanitizeError(err, 'Failed to fetch member').clientMessage);
     }
   });
 
@@ -442,7 +457,8 @@ export function createEnterpriseAdminRoutes() {
 
       const parsed = InviteMemberRequestSchema.safeParse(req.body);
       if (!parsed.success) {
-        return respond(res, false, undefined, `Invalid request: ${parsed.error.message}`);
+        console.error('[EnterpriseAdmin] Validation error:', JSON.stringify((parsed as any).error?.issues ?? parsed.error.message));
+        return respond(res, false, undefined, 'Invalid request. Please check your input and try again.');
       }
 
       const result = await inviteMember(workspaceId, { email: parsed.data.email, roleId: parsed.data.roleId });
@@ -456,7 +472,7 @@ export function createEnterpriseAdminRoutes() {
 
       return respond(res, true, result);
     } catch (err: unknown) {
-      return respond(res, false, undefined, err instanceof Error ? err.message : 'Failed to invite member');
+      return respond(res, false, undefined, sanitizeError(err, 'Failed to invite member').clientMessage);
     }
   });
 
@@ -471,7 +487,8 @@ export function createEnterpriseAdminRoutes() {
 
       const parsed = UpdateMembershipRequestSchema.safeParse(req.body);
       if (!parsed.success) {
-        return respond(res, false, undefined, `Invalid request: ${parsed.error.message}`);
+        console.error('[EnterpriseAdmin] Validation error:', JSON.stringify((parsed as any).error?.issues ?? parsed.error.message));
+        return respond(res, false, undefined, 'Invalid request. Please check your input and try again.');
       }
 
       const member = await updateMember(workspaceId, memberId, parsed.data);
@@ -485,7 +502,7 @@ export function createEnterpriseAdminRoutes() {
 
       return respond(res, true, member);
     } catch (err: unknown) {
-      return respond(res, false, undefined, err instanceof Error ? err.message : 'Failed to update member');
+      return respond(res, false, undefined, sanitizeError(err, 'Failed to update member').clientMessage);
     }
   });
 
@@ -508,7 +525,7 @@ export function createEnterpriseAdminRoutes() {
 
       return respond(res, true, { deleted: memberId });
     } catch (err: unknown) {
-      return respond(res, false, undefined, err instanceof Error ? err.message : 'Failed to remove member');
+      return respond(res, false, undefined, sanitizeError(err, 'Failed to remove member').clientMessage);
     }
   });
 
@@ -526,7 +543,7 @@ export function createEnterpriseAdminRoutes() {
       }
       return respond(res, true, null);
     } catch (err: unknown) {
-      return respond(res, false, undefined, err instanceof Error ? err.message : 'Failed to fetch SSO config');
+      return respond(res, false, undefined, sanitizeError(err, 'Failed to fetch SSO config').clientMessage);
     }
   });
 
@@ -537,7 +554,7 @@ export function createEnterpriseAdminRoutes() {
 
       const parsed = ConfigureSsoRequestSchema.safeParse(req.body);
       if (!parsed.success) {
-        return respond(res, false, undefined, `Invalid request: ${parsed.error.message}`);
+        return respond(res, false, undefined, 'Invalid request. Please check your input and try again.');
       }
 
       const config = await configureSso(workspaceId, parsed.data);
@@ -550,7 +567,7 @@ export function createEnterpriseAdminRoutes() {
 
       return respond(res, true, config);
     } catch (err: unknown) {
-      return respond(res, false, undefined, err instanceof Error ? err.message : 'Failed to configure SSO');
+      return respond(res, false, undefined, sanitizeError(err, 'Failed to configure SSO').clientMessage);
     }
   });
 
@@ -561,7 +578,7 @@ export function createEnterpriseAdminRoutes() {
 
       const parsed = ConfigureSsoRequestSchema.safeParse(req.body);
       if (!parsed.success) {
-        return respond(res, false, undefined, `Invalid request: ${parsed.error.message}`);
+        return respond(res, false, undefined, 'Invalid request. Please check your input and try again.');
       }
 
       const config = await configureSso(workspaceId, parsed.data);
@@ -574,7 +591,7 @@ export function createEnterpriseAdminRoutes() {
 
       return respond(res, true, config);
     } catch (err: unknown) {
-      return respond(res, false, undefined, err instanceof Error ? err.message : 'Failed to update SSO');
+      return respond(res, false, undefined, sanitizeError(err, 'Failed to update SSO').clientMessage);
     }
   });
 
@@ -592,7 +609,7 @@ export function createEnterpriseAdminRoutes() {
 
       return respond(res, true, { disabled: true });
     } catch (err: unknown) {
-      return respond(res, false, undefined, err instanceof Error ? err.message : 'Failed to disable SSO');
+      return respond(res, false, undefined, sanitizeError(err, 'Failed to disable SSO').clientMessage);
     }
   });
 
@@ -609,7 +626,7 @@ export function createEnterpriseAdminRoutes() {
       const { rows, total } = await getAuditLogs(workspaceId, limit, offsetRaw);
       return respond(res, true, rows, undefined, { total, page: Math.floor(offsetRaw / limit) + 1, limit });
     } catch (err: unknown) {
-      return respond(res, false, undefined, err instanceof Error ? err.message : 'Failed to fetch audit logs');
+      return respond(res, false, undefined, sanitizeError(err, 'Failed to fetch audit logs').clientMessage);
     }
   });
 
@@ -625,7 +642,7 @@ export function createEnterpriseAdminRoutes() {
         .orderBy('path');
       return respond(res, true, units);
     } catch (err: unknown) {
-      return respond(res, false, undefined, err instanceof Error ? err.message : 'Failed to fetch org units');
+      return respond(res, false, undefined, sanitizeError(err, 'Failed to fetch org units').clientMessage);
     }
   });
 
@@ -660,7 +677,7 @@ export function createEnterpriseAdminRoutes() {
 
       return respond(res, true, row);
     } catch (err: unknown) {
-      return respond(res, false, undefined, err instanceof Error ? err.message : 'Failed to create org unit');
+      return respond(res, false, undefined, sanitizeError(err, 'Failed to create org unit').clientMessage);
     }
   });
 
@@ -680,7 +697,7 @@ export function createEnterpriseAdminRoutes() {
 
       return respond(res, true, { deleted: unitId });
     } catch (err: unknown) {
-      return respond(res, false, undefined, err instanceof Error ? err.message : 'Failed to delete org unit');
+      return respond(res, false, undefined, sanitizeError(err, 'Failed to delete org unit').clientMessage);
     }
   });
 

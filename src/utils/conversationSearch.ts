@@ -222,52 +222,51 @@ export async function backfillConversationsBestEffort(
  * Fetch all conversations owned by the authenticated principal from Postgres.
  */
 export async function fetchAllConversationsFromServer(): Promise<Conversation[]> {
-  try {
-    const response = await authenticatedFetch('/api/conversations', {
-      method: 'GET',
-      headers: { Accept: 'application/json' }
-    }, 15000);
-    if (!response.ok) {
-      throw new Error(`fetchAllConversations failed (${response.status})`);
-    }
+  const response = await authenticatedFetch('/api/conversations', {
+    method: 'GET',
+    headers: { Accept: 'application/json' }
+  }, 15000);
 
-    const body = await response.json() as {
-      conversations?: Array<{
-        id: string;
-        title: string;
-        projectId?: string;
-        isPinned?: boolean;
-        createdAt: number;
-        updatedAt: number;
-        messages?: Array<{
-          id: string;
-          role: 'user' | 'assistant';
-          content: string;
-          createdAt: number;
-        }>;
-      }>;
-    };
-
-    if (!Array.isArray(body?.conversations)) return [];
-    console.log('[fetchAllConversationsFromServer] hydrated count:', body.conversations.length);
-
-    return body.conversations.map(c => ({
-      id: c.id,
-      title: c.title,
-      projectId: c.projectId,
-      isPinned: Boolean(c.isPinned),
-      createdAt: Number(c.createdAt),
-      updatedAt: Number(c.updatedAt),
-      messages: (c.messages || []).map(m => ({
-        id: m.id,
-        role: m.role,
-        content: m.content,
-        timestamp: Number(m.createdAt)
-      }))
-    }));
-  } catch (err) {
-    console.error('[fetchAllConversationsFromServer error]', err);
-    return [];
+  // HTTP errors (401, 500, etc.) must propagate — the caller needs to distinguish
+  // "no conversations" from "fetch failed". Returning [] on error would cause App.tsx
+  // to clear active chat state as if there were genuinely no conversations.
+  if (!response.ok) {
+    throw new Error(`fetchAllConversations failed (${response.status})`);
   }
+
+  const body = await response.json() as {
+    conversations?: Array<{
+      id: string;
+      title: string;
+      projectId?: string;
+      isPinned?: boolean;
+      createdAt: number;
+      updatedAt: number;
+      messages?: Array<{
+        id: string;
+        role: 'user' | 'assistant';
+        content: string;
+        createdAt: number;
+      }>;
+    }>;
+  };
+
+  if (!Array.isArray(body?.conversations)) return [];
+  console.log('[fetchAllConversationsFromServer] hydrated count:', body.conversations.length);
+
+  return body.conversations.map(c => ({
+    id: c.id,
+    title: c.title,
+    projectId: c.projectId,
+    isPinned: Boolean(c.isPinned),
+    createdAt: Number(c.createdAt),
+    updatedAt: Number(c.updatedAt),
+    messages: (c.messages || []).map(m => ({
+      id: m.id,
+      role: m.role,
+      content: m.content,
+      timestamp: Number(m.createdAt)
+    }))
+  }));
 }
 
