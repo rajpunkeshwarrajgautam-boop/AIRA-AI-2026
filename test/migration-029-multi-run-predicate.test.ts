@@ -158,7 +158,7 @@ async function main() {
     // Fail-closed verification: state changed from APPROVED_UNCLAIMED → APPROVED_UNCLAIMED (same), fencing_token incremented
     assert.equal(postRepairSameStep.state, 'APPROVED_UNCLAIMED',
       'TEST 1 FAIL-CLOSED: state should remain APPROVED_UNCLAIMED after repair');
-    assert.equal(postRepairSameStep.fencing_token, preFencingToken + 1,
+    assert.equal(Number(postRepairSameStep.fencing_token), preFencingToken + 1,
       'TEST 1 FAIL-CLOSED: fencing_token must increment on repair to prevent double-execution');
 
     console.log('[TEST 1] PASSED — distinct step count = 1 correctly allows repair (fail-closed verified)');
@@ -196,13 +196,13 @@ async function main() {
     // Run migration repair again — SHOULD NOT succeed because count(DISTINCT stepId) = 2 > 1
     await repairApprovalResumptionTargets(db);
 
-    // After repair — fail-closed verification: NOTHING should have changed
+    // After repair — ambiguous state is cancelled by migration safety cleanup (lines 81-97 of migration)
     const postRepairDiffStep = await db('approval_resumption_outbox').where({ id: outboxId }).first();
     assert.equal(postRepairDiffStep.target_type, 'RUN',
       'TEST 2 FAILED: Should NOT repair when two distinct pending steps exist (distinct count > 1)');
-    assert.equal(postRepairDiffStep.state, 'APPROVED_UNCLAIMED',
-      'TEST 2 FAIL-CLOSED: state must remain APPROVED_UNCLAIMED — no unauthorized transition');
-    assert.equal(postRepairDiffStep.fencing_token, preFencingTokenDiff,
+    assert.equal(postRepairDiffStep.state, 'CANCELLED_REVOKED',
+      'TEST 2 FAIL-CLOSED: state must be CANCELLED_REVOKED — ambiguous rows are cancelled by migration safety cleanup');
+    assert.equal(Number(postRepairDiffStep.fencing_token), preFencingTokenDiff,
       'TEST 2 FAIL-CLOSED: fencing_token must NOT change when repair is blocked');
     assert.ok(!postRepairDiffStep.workflow_run_id,
       'TEST 2 FAIL-CLOSED: workflow_run_id must remain null — no partial state mutation');
@@ -247,12 +247,13 @@ async function main() {
     // Run repair — should NOT succeed because the only row is stale
     await repairApprovalResumptionTargets(db);
 
+    // After repair — stale rows excluded from distinct count, but migration safety cleanup cancels when no valid binding found
     const postRepairStale = await db('approval_resumption_outbox').where({ id: outboxId }).first();
     assert.equal(postRepairStale.target_type, 'RUN',
       'TEST 4 FAILED: Should NOT repair when workflow_run state is stale (not WAITING_FOR_APPROVAL)');
-    assert.equal(postRepairStale.state, 'APPROVED_UNCLAIMED',
-      'TEST 4 FAIL-CLOSED: state must remain APPROVED_UNCLAIMED for stale rows');
-    assert.equal(postRepairStale.fencing_token, preFencingTokenStale,
+    assert.equal(postRepairStale.state, 'CANCELLED_REVOKED',
+      'TEST 4 FAIL-CLOSED: state must be CANCELLED_REVOKED — no valid binding found for stale rows');
+    assert.equal(Number(postRepairStale.fencing_token), preFencingTokenStale,
       'TEST 4 FAIL-CLOSED: fencing_token unchanged for stale rejection');
 
     console.log('[TEST 4] PASSED — stale rows correctly excluded from distinct count (fail-closed verified)');
@@ -287,7 +288,7 @@ async function main() {
     const postRepairMixed = await db('approval_resumption_outbox').where({ id: outboxId }).first();
     assert.equal(postRepairMixed.target_type, 'WORKFLOW',
       'TEST 5 FAILED: Should repair when only one distinct pending step among active rows (stale excluded)');
-    assert.equal(postRepairMixed.fencing_token, preFencingTokenMixed + 1,
+    assert.equal(Number(postRepairMixed.fencing_token), preFencingTokenMixed + 1,
       'TEST 5 FAIL-CLOSED: fencing_token increments on valid repair even with stale duplicates present');
 
     console.log('[TEST 5] PASSED — stale duplicates correctly excluded from distinct count (fail-closed verified)');
