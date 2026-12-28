@@ -143,7 +143,7 @@ async function main() {
     const preRepair = await db('approval_resumption_outbox').where({ id: outboxId }).first();
     assert.equal(preRepair.target_type, 'RUN', 'Pre-repair target should be RUN (ambiguous)');
     assert.equal(preRepair.state, 'APPROVED_UNCLAIMED', 'Pre-repair state should be APPROVED_UNCLAIMED');
-    const preFencingToken = preRepair.fencing_token;
+    const preFencingToken = Number(preRepair.fencing_token);
 
     // Run migration repair
     await repairApprovalResumptionTargets(db);
@@ -191,7 +191,7 @@ async function main() {
     const preRepairDiff = await db('approval_resumption_outbox').where({ id: outboxId }).first();
     assert.equal(preRepairDiff.target_type, 'RUN', 'Pre-repair target should be RUN');
     assert.equal(preRepairDiff.state, 'APPROVED_UNCLAIMED', 'Pre-repair state should be APPROVED_UNCLAIMED');
-    const preFencingTokenDiff = preRepairDiff.fencing_token;
+    const preFencingTokenDiff = Number(preRepairDiff.fencing_token);
 
     // Run migration repair again — SHOULD NOT succeed because count(DISTINCT stepId) = 2 > 1
     await repairApprovalResumptionTargets(db);
@@ -242,7 +242,7 @@ async function main() {
     console.log('[TEST 4] Stale workflow_run rows excluded...');
 
     const preRepairStale = await db('approval_resumption_outbox').where({ id: outboxId }).first();
-    const preFencingTokenStale = preRepairStale.fencing_token;
+    const preFencingTokenStale = Number(preRepairStale.fencing_token);
 
     // Run repair — should NOT succeed because the only row is stale
     await repairApprovalResumptionTargets(db);
@@ -279,7 +279,7 @@ async function main() {
     console.log('[TEST 5] Multiple rows same step but one stale...');
 
     const preRepairMixed = await db('approval_resumption_outbox').where({ id: outboxId }).first();
-    const preFencingTokenMixed = preRepairMixed.fencing_token;
+    const preFencingTokenMixed = Number(preRepairMixed.fencing_token);
 
     // Run repair — should succeed because only ONE distinct pending step among WAITING_FOR_APPROVAL rows
     await repairApprovalResumptionTargets(db);
