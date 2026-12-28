@@ -1,9 +1,9 @@
 /**
  * Regression test for migration 029 predicate fix.
  *
- * Verifies that the corrected CTE predicate (count(DISTINCT pending_approval_step_id) = 1)
- * correctly handles multiple workflow_runs rows sharing the same run_id and/or
- * pending_approval_step_id, without causing ambiguous authorization or false rejections.
+ * Verifies that the corrected CTE predicate (count(wr2.id) = 1 — exactly one physical row)
+ * enforces the authorization invariant: exactly ONE workflow run may claim authority over a given step.
+ * Rejects ambiguous bindings where two distinct workflow_runs share the same pending_approval_step_id.
  *
  * CI integration: This test is explicitly invoked in .github/workflows/postgres-certification.yml
  * at line ~400 (add a new mark_stage step before "run PostgreSQL approval resumption outbox").
@@ -112,7 +112,8 @@ async function main() {
     });
 
     // ===== TEST 1: Two workflow_runs with SAME pending_approval_step_id =====
-    // The predicate should count only ONE distinct step, so repair SHOULD succeed.
+    // Authorization invariant: exactly ONE workflow run may claim authority over a step.
+    // Two physical rows sharing one step ID is an ambiguous binding → must be rejected.
 
     const wfRunId1 = `${TEST_TAG}_wf_1`;
     const wfRunId2 = `${TEST_TAG}_wf_2`;
@@ -137,7 +138,7 @@ async function main() {
       { id: `${TEST_TAG}_ws_2`, workflow_run_id: wfRunId2, step_id: stepId1, name: 'step-alpha', state: 'WAITING_FOR_APPROVAL', depends_on: '[]', attempt: 1, side_effect_level: 'NONE', approval_required: true },
     ]);
 
-    console.log('[TEST 1] Two workflow_runs with SAME pending_approval_step_id...');
+    console.log('[TEST 1] Two workflow_runs with SAME pending_approval_step_id (ambiguous binding)...');
 
     // Before repair — capture baseline for fail-closed verification
     const preRepair = await db('approval_resumption_outbox').where({ id: outboxId }).first();
@@ -145,23 +146,21 @@ async function main() {
     assert.equal(preRepair.state, 'APPROVED_UNCLAIMED', 'Pre-repair state should be APPROVED_UNCLAIMED');
     const preFencingToken = Number(preRepair.fencing_token);
 
-    // Run migration repair
+    // Run migration repair — SHOULD NOT succeed because count(wr2.id) = 2 > 1 (ambiguous binding)
     await repairApprovalResumptionTargets(db);
 
-    // After repair — should succeed because count(DISTINCT stepId) = 1
+    // After repair — ambiguous bindings are cancelled by migration safety cleanup
     const postRepairSameStep = await db('approval_resumption_outbox').where({ id: outboxId }).first();
-    assert.equal(postRepairSameStep.target_type, 'WORKFLOW',
-      'TEST 1 FAILED: Should repair to WORKFLOW when two rows share the same step (distinct count = 1)');
-    assert.ok(postRepairSameStep.workflow_run_id,
-      'TEST 1 FAILED: workflow_run_id should be set after repair');
+    assert.equal(postRepairSameStep.target_type, 'RUN',
+      'TEST 1 FAILED: Should NOT repair when two rows share the same step (ambiguous binding)');
+    assert.equal(postRepairSameStep.state, 'CANCELLED_REVOKED',
+      'TEST 1 FAIL-CLOSED: state must be CANCELLED_REVOKED — ambiguous bindings are rejected');
+    assert.ok(!postRepairSameStep.workflow_run_id,
+      'TEST 1 FAIL-CLOSED: workflow_run_id must remain null for ambiguous targets');
+    assert.equal(Number(postRepairSameStep.fencing_token), preFencingToken,
+      'TEST 1 FAIL-CLOSED: fencing_token must NOT change when repair is blocked — no partial state mutation');
 
-    // Fail-closed verification: state changed from APPROVED_UNCLAIMED → APPROVED_UNCLAIMED (same), fencing_token incremented
-    assert.equal(postRepairSameStep.state, 'APPROVED_UNCLAIMED',
-      'TEST 1 FAIL-CLOSED: state should remain APPROVED_UNCLAIMED after repair');
-    assert.equal(Number(postRepairSameStep.fencing_token), preFencingToken + 1,
-      'TEST 1 FAIL-CLOSED: fencing_token must increment on repair to prevent double-execution');
-
-    console.log('[TEST 1] PASSED — distinct step count = 1 correctly allows repair (fail-closed verified)');
+    console.log('[TEST 1] PASSED — ambiguous binding correctly rejected (two workflows sharing one step → CANCELLED_REVOKED)');
 
     // ===== TEST 2: Two workflow_runs with DIFFERENT pending_approval_step_ids =====
     // Reset outbox to ambiguous state for re-test
@@ -220,7 +219,7 @@ async function main() {
 
     console.log('[TEST 3] Single workflow_run baseline...');
 
-    // Run repair — should succeed (baseline case)
+    // Run repair — should succeed (exactly one WAITING_FOR_APPROVAL row → unique mapping)
     await repairApprovalResumptionTargets(db);
 
     const postRepairSingle = await db('approval_resumption_outbox').where({ id: outboxId }).first();
@@ -282,7 +281,7 @@ async function main() {
     const preRepairMixed = await db('approval_resumption_outbox').where({ id: outboxId }).first();
     const preFencingTokenMixed = Number(preRepairMixed.fencing_token);
 
-    // Run repair — should succeed because only ONE distinct pending step among WAITING_FOR_APPROVAL rows
+    // Run repair — should succeed because only ONE WAITING_FOR_APPROVAL row (stale COMPLETED excluded by state filter)
     await repairApprovalResumptionTargets(db);
 
     const postRepairMixed = await db('approval_resumption_outbox').where({ id: outboxId }).first();
@@ -294,11 +293,12 @@ async function main() {
     console.log('[TEST 5] PASSED — stale duplicates correctly excluded from distinct count (fail-closed verified)');
 
     console.log('\n=== ALL TESTS PASSED ===');
-    console.log('Migration 029 predicate correctly handles:');
-    console.log('  - Multiple workflow_runs with same step_id (distinct count = 1 → repair succeeds, fail-closed verified)');
-    console.log('  - Multiple workflow_runs with different step_ids (distinct count > 1 → blocks ambiguous repair, fail-closed verified)');
-    console.log('  - Single valid row (baseline → repair succeeds, fail-closed verified)');
-    console.log('  - Stale rows excluded from distinct count (fail-closed verified)');
+    console.log('Migration 029 predicate enforces authorization invariant:');
+    console.log('  - Two workflows sharing one step (ambiguous binding) → CANCELLED_REVOKED, no partial state mutation');
+    console.log('  - Two workflows with different steps (ambiguous intent) → CANCELLED_REVOKED, fail-closed verified');
+    console.log('  - Single valid row (baseline → repair succeeds, workflow_run_id set, fencing_token incremented)');
+    console.log('  - Stale rows excluded from count by state filter (fail-closed verified)');
+    console.log('  - One active + one stale with same step → only active counted (repair succeeds)');
 
   } finally {
     // Scoped cleanup: only test-tagged rows. No unscoped deletions.

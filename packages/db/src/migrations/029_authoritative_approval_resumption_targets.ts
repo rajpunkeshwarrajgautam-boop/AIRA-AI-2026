@@ -34,10 +34,10 @@ export async function up(knex: Knex): Promise<void> {
         AND o.principal_id = r.principal_id
         AND r.workspace_id IS NOT NULL
         AND o.workspace_id IS NOT DISTINCT FROM r.workspace_id
-        -- Exactly one distinct pending step across all physical rows for this run.
-        -- A single logical workflow may have multiple state-transition rows; we only need
-        -- a unique authoritative pending_approval_step_id, not a row-count invariant.
-        AND (SELECT count(DISTINCT wr2.pending_approval_step_id) FROM workflow_runs wr2 JOIN workflow_steps ws2 ON ws2.workflow_run_id = wr2.id WHERE wr2.run_id = o.run_id AND ws2.step_id = wr2.pending_approval_step_id AND wr2.state = 'WAITING_FOR_APPROVAL' AND wr2.pending_approval_step_id IS NOT NULL) = 1
+        -- Exactly one physical workflow_run row with a pending step for this run.
+        -- Two distinct workflow_runs sharing the same step ID is an authorization conflict;
+        -- only one authoritative workflow may claim any given step at runtime.
+        AND (SELECT count(wr2.id) FROM workflow_runs wr2 JOIN workflow_steps ws2 ON ws2.workflow_run_id = wr2.id WHERE wr2.run_id = o.run_id AND ws2.step_id = wr2.pending_approval_step_id AND wr2.state = 'WAITING_FOR_APPROVAL' AND wr2.pending_approval_step_id IS NOT NULL) = 1
         AND (SELECT count(*) FROM workflow_steps pending_step
              WHERE pending_step.workflow_run_id = wr.id
                AND pending_step.step_id = wr.pending_approval_step_id) = 1
