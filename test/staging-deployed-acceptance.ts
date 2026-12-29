@@ -215,12 +215,22 @@ try {
       // x=0 (fully on-screen).  Wait for the drawer to arrive before querying its
       // children — otherwise Playwright's accessibility tree reports no matching
       // button because every item is still off-screen.
-      await page.waitForFunction(() => {
-        const drawer = document.querySelector('[data-testid="sidebar-drawer"]');
-        if (!drawer) return false;
-        const box = drawer.getBoundingClientRect();
-        return box.left >= -1 && Math.abs(box.right - window.innerWidth) <= 1 && box.width > 150;
-      }, { timeout: 6000 });
+      if (viewport.width < 1280) {
+        await page.waitForFunction(() => {
+          const drawer = document.querySelector('[data-testid="sidebar-drawer"]');
+          if (!drawer) return false;
+          const box = drawer.getBoundingClientRect();
+          return box.left >= -1 && Math.abs(box.right - window.innerWidth) <= 1 && box.width > 150;
+        }, { timeout: 6000 });
+
+        // Also wait for at least one conversation button to be rendered inside the drawer.
+        // The list items use staggered Framer Motion animations that may not have completed
+        // even after the drawer itself has arrived in viewport.
+        await page.waitForFunction(() => {
+          const buttons = document.querySelectorAll('[data-testid="sidebar-drawer"] button[aria-label^="Open conversation:"]');
+          return buttons.length > 0;
+        }, { timeout: 5000 });
+      }
 
       const conversationButton = page.getByRole('button', { name: 'Open conversation: Deployed staging acceptance' });
       await conversationButton.waitFor({ state: 'visible', timeout: 15000 });

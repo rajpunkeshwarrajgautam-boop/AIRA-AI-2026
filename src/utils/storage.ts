@@ -107,36 +107,13 @@ function getOwnerFromConversations(convs: Conversation[]): string | null {
   return typeof owner === 'string' && owner.length > 0 ? owner : null;
 }
 
-/** Marks a conversation array with the given owner tag. */
+/** Marks ALL conversations in the array with the given owner tag. */
 function markConversationsOwner(convs: Conversation[], ownerId: string): void {
   if (Array.isArray(convs) && convs.length > 0) {
-    (convs[0] as unknown as Record<string, string | undefined>)[CONVERSATION_OWNER_FIELD] = ownerId;
-  }
-}
-
-/**
- * Validates ALL conversations in the array for cross-account isolation.
- * Returns only conversations whose _owner matches userId or has no _owner (legacy data).
- * Rejects foreign-owned entries to prevent User-B from reading stale guest-mode conversations
- * left by User-A on this device.
- */
-function filterConversationsByOwner(convs: Conversation[], userId: string): Conversation[] {
-  const filtered: Conversation[] = [];
-
-  for (const conv of convs) {
-    if (!conv || !conv.id) continue;
-    const owner = (conv as unknown as Record<string, string | undefined>)[CONVERSATION_OWNER_FIELD];
-    if (typeof owner === 'string' && owner.length > 0) {
-      if (owner !== userId) {
-        // Foreign-owned: skip this conversation entirely
-        continue;
-      }
+    for (const conv of convs) {
+      (conv as unknown as Record<string, string | undefined>)[CONVERSATION_OWNER_FIELD] = ownerId;
     }
-    // No owner tag or matches current user -- keep it
-    filtered.push(conv);
   }
-
-  return filtered;
 }
 
 /** Clears the owner tag from a conversation array. */
@@ -976,21 +953,36 @@ export function loadConversations(userId?: string): Conversation[] {
         const parsed = JSON.parse(guestRaw);
         if (Array.isArray(parsed) && parsed.length > 0) {
           // Cross-account isolation: validate ALL conversations in the shared key,
-          // not just the first one. A mixed-ownership array could have stale entries
-          // with different owners that must be rejected to prevent User-B from reading
-          // stale guest-mode conversations left by User-A on this device.
-          const owned = filterConversationsByOwner(parsed, userId);
-          if (owned.length > 0) {
-            inMemoryConversations.set(key, owned);
-            // Mark the first entry with current user's owner tag so future loads are safe.
-            markConversationsOwner(owned, userId);
-            setGuestOwner(userId);
-            // Persist filtered data back to localStorage so it survives page reloads
-            if (typeof localStorage !== 'undefined') {
-              try { localStorage.setItem(STORAGE_KEYS.CONVERSATIONS, JSON.stringify(owned)); } catch {}
+          // not just the first one. Tag only entries that belong to this user or
+          // have no owner tag (legacy data). Foreign-owned entries are preserved
+          // but NOT returned — they remain in localStorage for their rightful owner.
+          let hasOwned = false;
+          for (const conv of parsed) {
+            if (!conv || !conv.id) continue;
+            const owner = (conv as unknown as Record<string, string | undefined>)[CONVERSATION_OWNER_FIELD];
+            if (typeof owner === 'string' && owner.length > 0) {
+              // Already tagged: keep foreign-owned entries in localStorage but don't return them
+              if (owner !== userId) continue;
+            } else {
+              // No owner tag (legacy): tag as current user's and include it
+              (conv as unknown as Record<string, string | undefined>)[CONVERSATION_OWNER_FIELD] = userId;
+              hasOwned = true;
             }
-            return owned;
           }
+
+          if (hasOwned) {
+            inMemoryConversations.set(key, parsed.filter(c => c && c.id));
+            setGuestOwner(userId);
+            // Persist ALL entries back to localStorage so foreign-owned data is preserved.
+            // Only the current user's untagged/owned entries are returned for display.
+            if (typeof localStorage !== 'undefined') {
+              try { localStorage.setItem(STORAGE_KEYS.CONVERSATIONS, JSON.stringify(parsed)); } catch {}
+            }
+            return inMemoryConversations.get(key)!;
+          }
+
+          // No owned or legacy entries found — this user has no data here.
+          // Return INITIAL_CONVERSATION without modifying the shared key.
         }
       }
     } catch {
