@@ -741,9 +741,44 @@ useEffect(() => {
           } else if (desiredId) {
             setSessionActiveChatId(null);
           }
-        } catch {
-          pendingSessionChatIdRef.current = null;
-          // Server fetch failed: cached local state remains active
+        } catch (err: unknown) {
+          const errMsg = err instanceof Error ? err.message : String(err);
+          const isAuthError = /401|403|AuthenticationRequired|auth.*credential/i.test(errMsg);
+
+          if (isAuthError) {
+            // Stale response guard — must be first, before any state mutation.
+            // A delayed 401 from a previous auth epoch could corrupt new account state.
+            if (authEpochRef.current !== epoch) return;
+
+            const wasAuthenticated = currentUserId !== null;
+
+            if (wasAuthenticated && nextUserId === null) {
+              // Confirmed guest transition: restore from guest localStorage key
+              pendingSessionChatIdRef.current = null;
+              const guestConvs = loadConversations();
+              if (guestConvs && guestConvs.length > 0) {
+                conversationsOwnerRef.current = null;
+                setConversations(guestConvs);
+                console.warn(
+                  '[App] Auth error after logout — preserving guest-mode localStorage conversations'
+                );
+              } else {
+                console.warn('[App] Auth error after logout; no local fallback available:', errMsg);
+              }
+            } else if (wasAuthenticated) {
+              // Same epoch, still authenticated: transient auth error during login.
+              // Preserve cached account state — token refresh will retry automatically.
+              pendingSessionChatIdRef.current = null;
+              console.warn('[App] Transient auth error during login; preserving cached account conversations:', errMsg);
+            } else {
+              // Already in guest mode: transient 401 on fresh tab — no-op, local state is correct.
+              console.debug('[App] Guest-mode transient auth error; ignoring');
+            }
+          } else {
+            pendingSessionChatIdRef.current = null;
+            // Non-auth server error (500, network timeout, etc.): cached local state remains active
+            console.warn('[App] Server fetch failed (non-auth):', errMsg);
+          }
         }
       } else {
         // Account signed out: revert to isolated guest state and clear memory
