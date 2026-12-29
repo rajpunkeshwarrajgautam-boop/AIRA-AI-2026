@@ -337,24 +337,9 @@ try {
     // contaminating the guest namespace with Account A's foreign-owned entry BEFORE step-3 reads it.
     await page.evaluate(() => {
       Object.keys(localStorage).filter(k => k.includes('conversation') || k === 'aira_active_chat_id_v1').forEach(k => localStorage.removeItem(k));
-      try {
-        const dbReq = indexedDB.open('aira-db');
-        let cleared = 0;
-        dbReq.onsuccess = () => {
-          const d = dbReq.result;
-          if (d) {
-            ['conversations', 'metadata'].forEach((s) => {
-              try {
-                const tx = d.transaction(s, 'readwrite');
-                const st = tx.objectStore(s);
-                st.clear();
-                tx.oncomplete = () => { cleared++; };
-              } catch { /* ignore */ }
-            });
-            setTimeout(() => { if (cleared === 0) d.close(); }, 500);
-          }
-        };
-      } catch { /* ignore IndexedDB errors */ }
+      // Delete the entire IndexedDB database — st.clear() is async and races with React's hydration.
+      // Deleting the DB guarantees no stale data from earlier phases survives.
+      try { indexedDB.deleteDatabase('aira-db'); } catch { /* ignore */ }
     });
 
     // Diagnostic: verify all conversation keys are gone before injecting unowned entries.
