@@ -107,6 +107,31 @@ function getOwnerFromConversations(convs: Conversation[]): string | null {
   return typeof owner === 'string' && owner.length > 0 ? owner : null;
 }
 
+/**
+ * Validates ALL conversations in the array for cross-account isolation.
+ * Returns only conversations whose _owner matches userId or has no _owner (legacy data).
+ * Rejects the entire array if any entry carries a foreign owner tag, preventing
+ * User-B from reading stale guest-mode conversations left by User-A on this device.
+ */
+function filterConversationsByOwner(convs: Conversation[], userId: string): Conversation[] {
+  const filtered: Conversation[] = [];
+
+  for (const conv of convs) {
+    if (!conv || !conv.id) continue;
+    const owner = (conv as unknown as Record<string, string | undefined>)[CONVERSATION_OWNER_FIELD];
+    if (typeof owner === 'string' && owner.length > 0) {
+      if (owner !== userId) {
+        // Foreign-owned: skip this conversation entirely
+        continue;
+      }
+    }
+    // No owner tag or matches current user — keep it
+    filtered.push(conv);
+  }
+
+  return filtered;
+}
+
 /** Marks a conversation array with the given owner tag. */
 function markConversationsOwner(convs: Conversation[], ownerId: string): void {
   if (Array.isArray(convs) && convs.length > 0) {
@@ -950,21 +975,21 @@ export function loadConversations(userId?: string): Conversation[] {
       if (guestRaw) {
         const parsed = JSON.parse(guestRaw);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          // Cross-account isolation: only return data that has no owner tag
-          // (legacy guest data from a logged-out user who never authenticated)
-          // OR whose owner matches the current userId. This prevents User-B from
-          // reading stale guest-mode conversations left by User-A on the same device.
-          const existingOwner = getOwnerFromConversations(parsed);
-          if (!existingOwner || existingOwner === userId) {
-            inMemoryConversations.set(key, parsed);
-            // Mark this data as owned by the current user so future loads are safe.
-            markConversationsOwner(parsed, userId);
+          // Cross-account isolation: validate ALL conversations in the shared key,
+          // not just the first one. A mixed-ownership array could have stale entries
+          // with different owners that must be rejected to prevent User-B from reading
+          // stale guest-mode conversations left by User-A on this device.
+          const owned = filterConversationsByOwner(parsed, userId);
+          if (owned.length > 0) {
+            inMemoryConversations.set(key, owned);
+            // Mark the first entry with current user's owner tag so future loads are safe.
+            markConversationsOwner(owned, userId);
             setGuestOwner(userId);
-            // Persist owner tag back to localStorage so it survives page reloads
+            // Persist filtered data back to localStorage so it survives page reloads
             if (typeof localStorage !== 'undefined') {
-              try { localStorage.setItem(STORAGE_KEYS.CONVERSATIONS, JSON.stringify(parsed)); } catch {}
+              try { localStorage.setItem(STORAGE_KEYS.CONVERSATIONS, JSON.stringify(owned)); } catch {}
             }
-            return parsed;
+            return owned;
           }
         }
       }

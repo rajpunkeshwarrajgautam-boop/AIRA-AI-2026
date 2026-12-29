@@ -800,6 +800,22 @@ useEffect(() => {
         });
         conversationsOwnerRef.current = null;
 
+        // Clear _owner tags from ALL conversations in the shared key before removing
+        // the session owner tag. This prevents stale data from persisting with foreign
+        // ownership after logout — future users on this device should not see another
+        // account's guest-mode conversations.
+        try {
+          const rawConvs = localStorage.getItem('aira_conversations_v1');
+          if (rawConvs) {
+            const parsed = JSON.parse(rawConvs);
+            if (Array.isArray(parsed)) {
+              for (const conv of parsed) {
+                delete (conv as Record<string, unknown>)._owner;
+              }
+              localStorage.setItem('aira_conversations_v1', JSON.stringify(parsed));
+            }
+          }
+        } catch {}
         // Clear the guest session owner tag so that stale unowned data from this
         // account's last authenticated session doesn't block future users on this device.
         try { localStorage.removeItem('aira_guest_session_owner_v1'); } catch {}
