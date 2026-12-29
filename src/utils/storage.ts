@@ -862,6 +862,23 @@ export function loadConversations(userId?: string): Conversation[] {
     // LocalStorage read error; fall through to initial conversation
   }
 
+  // 3. Authenticated user with no scoped data — fall back to guest conversations
+  // so that a fresh account (no prior server sync) can still see locally cached data.
+  if (userId) {
+    try {
+      const guestRaw = localStorage.getItem(STORAGE_KEYS.CONVERSATIONS);
+      if (guestRaw) {
+        const parsed = JSON.parse(guestRaw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          inMemoryConversations.set(key, parsed);
+          return parsed;
+        }
+      }
+    } catch {
+      // Ignore guest read errors; fall through to INITIAL_CONVERSATION
+    }
+  }
+
   const initial = [INITIAL_CONVERSATION];
   inMemoryConversations.set(key, initial);
 

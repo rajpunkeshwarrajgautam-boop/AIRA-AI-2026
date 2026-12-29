@@ -51,7 +51,7 @@ try {
       await input.waitFor({ state: 'visible', timeout: 25000 });
       // Inject fixture data into localStorage, then do a full reload so React's lazy
       // state initializer (useState(() => loadConversations(...))) picks it up on mount.
-      await page.evaluate(() => {
+      await page.evaluate(({ chatId }) => {
         const messages = Array.from({ length: 48 }, (_, i) => ({
           id: 'stage-scroll-' + i,
           role: i % 2 === 0 ? 'user' : 'assistant',
@@ -60,27 +60,27 @@ try {
             : 'Staging fixture ' + i + ' ' + 'Content for long chat scroll. '.repeat(25),
           timestamp: Date.now() + i
         }));
-        const chat = { id:'staging-deployed-fixture', title:'Deployed staging acceptance',
+        const chat = { id: chatId, title:'Deployed staging acceptance',
           createdAt:Date.now(), updatedAt:Date.now(), messages };
 
-        // Always write to guest key. Also detect active user session and write to the
-        // user-scoped key so React picks up fixtures regardless of auth state.
+        // Always write to BOTH guest key and a synthetic user-scoped key.
+        // This ensures React picks up fixtures regardless of auth state:
+        // - Guest key: loaded when no auth session exists
+        // - User-scoped key: loaded when a fake NeonAuth session is present but
+        //   the user has zero prior server conversations (storage layer falls back
+        //   to guest key, but having data in both keys avoids any ambiguity).
+        const FAKE_USER_ID = 'staging-acceptance-fake-user';
         localStorage.setItem('aira_conversations_v1', JSON.stringify([chat]));
+        localStorage.setItem('aira_conversations_user_' + FAKE_USER_ID, JSON.stringify([chat]));
         localStorage.setItem('aira_active_chat_id_v1', chat.id);
         sessionStorage.setItem('aira_active_chat_session', chat.id);
 
-        const sessionRaw = localStorage.getItem('aira_neon_auth_session_v1');
-        if (sessionRaw) {
-          try {
-            const parsed = JSON.parse(sessionRaw);
-            if (parsed && parsed.user && parsed.user.id) {
-              const userKey = 'aira_conversations_user_' + parsed.user.id;
-              localStorage.setItem(userKey, JSON.stringify([chat]));
-              localStorage.setItem('aira_active_chat_id_v1', chat.id);
-            }
-          } catch {}
-        }
-      });
+        // Also inject a fake NeonAuth session so the `if (user)` branch is taken.
+        // This simulates ensureGuestSession succeeding — the scenario that triggers the bug path.
+        localStorage.setItem('aira_neon_auth_session_v1', JSON.stringify({
+          user: { id: FAKE_USER_ID, email: 'staging-acceptance@test.local' },
+        }));
+      }, { chatId: 'staging-deployed-fixture' });
       const chatUrl = new URL(parsed.toString());
       chatUrl.searchParams.set('c', 'staging-deployed-fixture');
 
