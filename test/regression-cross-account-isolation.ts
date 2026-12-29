@@ -342,6 +342,14 @@ try {
       ]));
     }, { uid1: convUnowned1Id, uid2: convUnowned2Id });
 
+    // Verify injection succeeded BEFORE navigation — catches any write-behind from React.
+    const preNavGuest = await page.evaluate(() => {
+      const raw = localStorage.getItem('aira_conversations_guest_v1');
+      return raw ? JSON.parse(raw) : null;
+    });
+    assert.ok(preNavGuest && preNavGuest.length === 2,
+      `Phase 6: Unowned entries must exist before navigation — found ${preNavGuest?.length ?? 'null'} entries`);
+
     // Verify shared key does NOT have this data (it's in the isolated guest key).
     const sharedKeyBeforeAuth = await page.evaluate(() => {
       const raw = localStorage.getItem('aira_conversations_v1');
@@ -366,6 +374,16 @@ try {
     const urlC = new URL(PREVIEW_URL);
     await page.goto(urlC.toString(), { waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.waitForTimeout(2000);
+
+    // DIAGNOSTIC: check guest key state immediately after navigation (before P6-A).
+    const postNavGuest = await page.evaluate(() => {
+      return {
+        raw: localStorage.getItem('aira_conversations_guest_v1'),
+        count: (() => { try { return JSON.parse(localStorage.getItem('aira_conversations_guest_v1') || '[]').length; } catch { return -1; } })(),
+        scopedCount: (() => { try { return JSON.parse(localStorage.getItem('aira_conversations_user_cross-account-c-user-77') || '[]').length; } catch { return -1; } }),
+      };
+    });
+    console.log('[Phase 6] Post-nav guest state:', JSON.stringify(postNavGuest, null, 2));
 
     // ASSERTION P6-A: loadConversations returns ONLY the claimed entries in Account C's scoped key.
     const returnedIds = await page.evaluate((cId) => {
