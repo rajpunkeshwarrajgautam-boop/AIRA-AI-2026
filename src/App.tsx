@@ -739,7 +739,16 @@ useEffect(() => {
               return target;
             });
           } else if (desiredId) {
-            setSessionActiveChatId(null);
+            // Server returned no conversations for this account.
+            // If the desired ID matches a locally-cached conversation, keep it active.
+            const localConv = cached.some(c => c.id === desiredId);
+            if (!localConv) {
+              setActiveChatId('');
+              setSessionActiveChatId(null);
+            } else {
+              // Preserve the pending session chat ID for later restoration after server sync completes
+              pendingSessionChatIdRef.current = desiredId;
+            }
           }
         } catch (err: unknown) {
           const errMsg = err instanceof Error ? err.message : String(err);
