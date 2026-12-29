@@ -659,10 +659,27 @@ try {
       ]));
 
       // Guest data goes into the ISOLATED guest key — NOT the shared key.
-      localStorage.setItem('aira_conversations_guest_v1', JSON.stringify([
+      const guestData = [
         { id: gid, title: 'Guest persistence test', createdAt: Date.now(), updatedAt: Date.now(), messages: [{ id: 'mg1', role: 'user' as const, content: 'Hello from guest', timestamp: Date.now() }] },
         { id: eid, title: 'Guest edit target', createdAt: Date.now(), updatedAt: Date.now(), messages: [{ id: 'me1', role: 'user' as const, content: 'Before edit', timestamp: Date.now() }] },
-      ]));
+      ];
+      localStorage.setItem('aira_conversations_guest_v1', JSON.stringify(guestData));
+
+      // Also write to IndexedDB (matching what the app's saveConversations does).
+      try {
+        const dbReq = indexedDB.open('aira_db_v2', 1);
+        dbReq.onupgradeneeded = () => {
+          const db = (dbReq.result as IDBDatabase);
+          if (!db.objectStoreNames.contains('conversations')) {
+            db.createObjectStore('conversations');
+          }
+        };
+        dbReq.onsuccess = () => {
+          const db = (dbReq.result as IDBDatabase);
+          const tx = db.transaction('conversations', 'readwrite');
+          tx.objectStore('conversations').put(guestData, 'aira_conversations_guest_v1');
+        };
+      } catch { /* ignore */ }
 
       // Shared key should NOT have guest data (it's in the isolated guest key).
       const sharedRaw = localStorage.getItem('aira_conversations_v1');
