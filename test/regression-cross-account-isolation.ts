@@ -339,7 +339,7 @@ try {
       Object.keys(localStorage).filter(k => k.includes('conversation') || k === 'aira_active_chat_id_v1').forEach(k => localStorage.removeItem(k));
       // Delete the entire IndexedDB database — st.clear() is async and races with React's hydration.
       // Deleting the DB guarantees no stale data from earlier phases survives.
-      try { indexedDB.deleteDatabase('aira-db'); } catch { /* ignore */ }
+      try { indexedDB.deleteDatabase('aira_db_v2'); } catch { /* ignore */ }
     });
 
     // Diagnostic: verify all conversation keys are gone before injecting unowned entries.
@@ -460,7 +460,7 @@ try {
     // ASSERTION P6-D: IndexedDB scoped key also contains claimed entries.
     const idbScopedData = await page.evaluate(async (uid): Promise<string | null> => {
       try {
-        const dbRequest = indexedDB.open('aira-db', 1);
+        const dbRequest = indexedDB.open('aira_db_v2', 1);
         return new Promise((resolve) => {
           dbRequest.onupgradeneeded = () => {
             const db = (dbRequest.result as IDBDatabase);
@@ -706,7 +706,7 @@ try {
     // 8-D: Verify IndexedDB also uses isolated key for guests.
     const idbGuestData = await page.evaluate(async () => {
       try {
-        const dbRequest = indexedDB.open('aira-db', 1);
+        const dbRequest = indexedDB.open('aira_db_v2', 1);
         return new Promise((resolve) => {
           dbRequest.onupgradeneeded = (e) => {
             const db = (e.target as IDBOpenDBRequest).result;
