@@ -744,25 +744,34 @@ useEffect(() => {
         } catch (err: unknown) {
           pendingSessionChatIdRef.current = null;
 
-          // When the server fetch fails due to authentication errors (401/403),
-          // the user is likely a guest with a stale auth session in localStorage.
-          // Do NOT overwrite guest-mode conversations — preserve them as fallback.
           const errMsg = err instanceof Error ? err.message : String(err);
           const isAuthError = /401|403|AuthenticationRequired|auth.*credential/i.test(errMsg);
 
           if (isAuthError) {
-            // Guest-mode: restore conversations from guest localStorage key
-            const guestConvs = loadConversations();
-            if (guestConvs && guestConvs.length > 0) {
-              conversationsOwnerRef.current = null;
-              setConversations(guestConvs);
-              console.warn(
-                '[App] Server fetch failed with auth error — preserving guest-mode localStorage conversations'
-              );
-            } else {
-              // No guest data either: this is a genuine empty state, not an auth bug
-              console.warn('[App] Server fetch failed with auth error; no local fallback available:', errMsg);
+            // Only restore guest conversations after a confirmed transition from authenticated → guest.
+            // Guards against: delayed rejection overwriting new account state, stale responses during
+            // account switching, and transient 401s on fresh login before token refresh completes.
+            const wasAuthenticated = currentUserId !== null;
+            const isStillThisEpoch = authEpochRef.current === epoch;
+
+            if (wasAuthenticated && nextUserId === null && isStillThisEpoch) {
+              // Confirmed guest transition: restore from guest localStorage key
+              const guestConvs = loadConversations();
+              if (guestConvs && guestConvs.length > 0) {
+                conversationsOwnerRef.current = null;
+                setConversations(guestConvs);
+                console.warn(
+                  '[App] Auth error after logout — preserving guest-mode localStorage conversations'
+                );
+              } else {
+                console.warn('[App] Auth error after logout; no local fallback available:', errMsg);
+              }
+            } else if (isStillThisEpoch) {
+              // Same epoch but not a confirmed guest transition: transient auth error during login.
+              // Preserve cached account state — token refresh will retry automatically.
+              console.warn('[App] Transient auth error during login; preserving cached account conversations:', errMsg);
             }
+            // Stale response (epoch mismatch): silently discard, new callback already applied correct state.
           } else {
             // Non-auth server error (500, network timeout, etc.): cached local state remains active
             console.warn('[App] Server fetch failed (non-auth):', errMsg);
