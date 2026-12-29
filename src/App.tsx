@@ -742,20 +742,19 @@ useEffect(() => {
             setSessionActiveChatId(null);
           }
         } catch (err: unknown) {
-          pendingSessionChatIdRef.current = null;
-
           const errMsg = err instanceof Error ? err.message : String(err);
           const isAuthError = /401|403|AuthenticationRequired|auth.*credential/i.test(errMsg);
 
           if (isAuthError) {
-            // Only restore guest conversations after a confirmed transition from authenticated → guest.
-            // Guards against: delayed rejection overwriting new account state, stale responses during
-            // account switching, and transient 401s on fresh login before token refresh completes.
-            const wasAuthenticated = currentUserId !== null;
-            const isStillThisEpoch = authEpochRef.current === epoch;
+            // Stale response guard — must be first, before any state mutation.
+            // A delayed 401 from a previous auth epoch could corrupt new account state.
+            if (authEpochRef.current !== epoch) return;
 
-            if (wasAuthenticated && nextUserId === null && isStillThisEpoch) {
+            const wasAuthenticated = currentUserId !== null;
+
+            if (wasAuthenticated && nextUserId === null) {
               // Confirmed guest transition: restore from guest localStorage key
+              pendingSessionChatIdRef.current = null;
               const guestConvs = loadConversations();
               if (guestConvs && guestConvs.length > 0) {
                 conversationsOwnerRef.current = null;
@@ -766,13 +765,17 @@ useEffect(() => {
               } else {
                 console.warn('[App] Auth error after logout; no local fallback available:', errMsg);
               }
-            } else if (isStillThisEpoch) {
-              // Same epoch but not a confirmed guest transition: transient auth error during login.
+            } else if (wasAuthenticated) {
+              // Same epoch, still authenticated: transient auth error during login.
               // Preserve cached account state — token refresh will retry automatically.
+              pendingSessionChatIdRef.current = null;
               console.warn('[App] Transient auth error during login; preserving cached account conversations:', errMsg);
+            } else {
+              // Already in guest mode: transient 401 on fresh tab — no-op, local state is correct.
+              console.debug('[App] Guest-mode transient auth error; ignoring');
             }
-            // Stale response (epoch mismatch): silently discard, new callback already applied correct state.
           } else {
+            pendingSessionChatIdRef.current = null;
             // Non-auth server error (500, network timeout, etc.): cached local state remains active
             console.warn('[App] Server fetch failed (non-auth):', errMsg);
           }
