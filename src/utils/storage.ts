@@ -1,6 +1,6 @@
 import type { Conversation, Project, AppSettings } from '../types';
 import { AVAILABLE_MODELS, DEFAULT_SETTINGS } from './constants';
-import { idbGet, idbSet, openAiraDatabase, STORES, isIndexedDbSupported } from './indexedDbStorage';
+import { idbGet, idbSet, idbDelete, openAiraDatabase, STORES, isIndexedDbSupported } from './indexedDbStorage';
 
 export function normalizeStoredModelId(model: unknown): AppSettings['activeModel'] {
   // Existing users can carry formerly hosted models or legacy Claude alias IDs in localStorage.
@@ -29,6 +29,7 @@ export function normalizeStoredModelId(model: unknown): AppSettings['activeModel
 
 export const STORAGE_KEYS = {
   CONVERSATIONS: 'aira_conversations_v1',
+  CONVERSATIONS_GUEST: 'aira_conversations_guest_v1',
   ACTIVE_CHAT: 'aira_active_chat_id_v1',
   SESSION_ACTIVE_CHAT: 'aira_active_chat_session',
   PROJECTS: 'aira_projects_v1',
@@ -319,6 +320,14 @@ export function getStorageHealth(): StorageHealth {
 
 export function getConversationsStorageKey(userId?: string): string {
   return userId ? `aira_conversations_user_${userId}` : STORAGE_KEYS.CONVERSATIONS;
+}
+
+/**
+ * Returns the isolated guest storage key. Guests NEVER touch the shared key — this
+ * prevents guest writes from clobbering _owner-tagged records left by authenticated users.
+ */
+export function getGuestConversationsStorageKey(): string {
+  return STORAGE_KEYS.CONVERSATIONS_GUEST;
 }
 
 export function getProjectsStorageKey(userId?: string): string {
@@ -681,11 +690,14 @@ export async function migrateLocalStorageToIndexedDb(): Promise<{ migrated: bool
     let migratedAny = false;
     let freedKeys = 0;
 
-    // Migrate conversations with deterministic reconciliation & strict read-back verification
+    // Migrate conversations with deterministic reconciliation & strict read-back verification.
+    // Scan ONLY scoped keys (aira_conversations_user_*) — the shared key is legacy and must not be touched.
+    // Guest data lives in its own isolated namespace (STORAGE_KEYS.CONVERSATIONS_GUEST)
+    // and is handled by loadConversations step-3 migration for fresh accounts.
     const convKeys: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (key && (key === STORAGE_KEYS.CONVERSATIONS || key.startsWith('aira_conversations_user_'))) {
+      if (key && key.startsWith('aira_conversations_user_')) {
         convKeys.push(key);
       }
     }
@@ -809,26 +821,13 @@ export async function hydrateStorageFromIndexedDb(userId?: string): Promise<Stor
       if (!allSourcesEmpty) {
         reconciledConvs = reconcileConversations(localConvs, idbData || []);
 
-        // Guest mode: strip account-owned entries from the reconciliation result.
-        // Without this guard, async IndexedDB reconciliation reintroduces _owner-tagged
-        // conversations that step-2 of loadConversations correctly filtered out — the
-        // in-memory cache would be overwritten with foreign-owned data on the next read.
-        if (!userId) {
-          reconciledConvs = reconciledConvs.filter((c: unknown) => {
-            if (!c || typeof c !== 'object') return false;
-            const entry = c as Record<string, string | undefined>;
-            const owner = entry[CONVERSATION_OWNER_FIELD];
-            return !(typeof owner === 'string' && owner.length > 0);
-          });
-        }
-
         // Sources had data — persist the reconciliation result regardless of length.
         // If all conversations were filtered (deleted/tombstoned), empty array is valid.
         inMemoryConversations.set(key, reconciledConvs);
 
-        // Guest mode: do NOT write back to IndexedDB or localStorage.
-        // The shared key may contain foreign-owned entries from other accounts;
-        // writing a guest-only filtered subset would clobber those records.
+        // Authenticated users write back to their scoped key; guests no longer use this path
+        // because migrateLocalStorageToIndexedDb only scans scoped keys and guest data lives
+        // in its own isolated namespace (STORAGE_KEYS.CONVERSATIONS_GUEST).
         if (userId) {
           await idbSet(STORES.CONVERSATIONS, key, reconciledConvs);
 
@@ -945,31 +944,19 @@ export function loadConversations(userId?: string): Conversation[] {
   // 2. Read from LocalStorage for instant initial hydration
   try {
     if (typeof localStorage !== 'undefined') {
-      const raw = localStorage.getItem(key);
+      // Guest mode reads from its ISOLATED key — never the shared key.
+      // This prevents any overlap with account-owned scoped data.
+      const readKey = userId ? key : getGuestConversationsStorageKey();
+      const raw = localStorage.getItem(readKey);
       if (raw) {
-        let parsed = JSON.parse(raw);
+        const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          // Guest mode: exclude account-owned entries from the shared key.
-          // Entries with an _owner tag belong to authenticated accounts and must not
-          // leak into unauthenticated guest mode. Only return truly shared/legacy data.
-          if (!userId) {
-            parsed = parsed.filter((c: unknown) => {
-              if (!c || typeof c !== 'object') return false;
-              const entry = c as Record<string, string | undefined>;
-              const owner = entry[CONVERSATION_OWNER_FIELD];
-              // Exclude entries that have a non-empty _owner tag (account-owned).
-              return !(typeof owner === 'string' && owner.length > 0);
-            });
+          inMemoryConversations.set(key, parsed);
+          // Trigger safe background reconciliation instead of blind idbSet!
+          if (isIndexedDbSupported()) {
+            void hydrateStorageFromIndexedDb(userId);
           }
-
-          if (parsed.length > 0) {
-            inMemoryConversations.set(key, parsed);
-            // Trigger safe background reconciliation instead of blind idbSet!
-            if (isIndexedDbSupported()) {
-              void hydrateStorageFromIndexedDb(userId);
-            }
-            return parsed;
-          }
+          return parsed;
         }
       }
     }
@@ -977,20 +964,16 @@ export function loadConversations(userId?: string): Conversation[] {
     // LocalStorage read error; fall through to initial conversation
   }
 
-  // 3. Authenticated user with no scoped data — fall back to guest conversations
-  // so that a fresh account (no prior server sync) can still see locally cached data.
+  // 3. Authenticated user with no scoped data — migrate unowned entries from the
+  // guest namespace so fresh accounts see their locally cached legacy conversations.
   if (userId) {
     try {
-      const guestRaw = localStorage.getItem(STORAGE_KEYS.CONVERSATIONS);
+      const guestRaw = localStorage.getItem(getGuestConversationsStorageKey());
       if (guestRaw) {
         const parsed = JSON.parse(guestRaw);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          // Cross-account isolation: validate ALL conversations in the shared key,
-          // not just the first one. Build an ownership-filtered array that includes
-          // only entries belonging to this user or with no owner tag (legacy data).
-          // Foreign-owned entries are preserved in localStorage but never returned.
+          // Collect unowned entries and claim them for this user.
           const owned: typeof parsed = [];
-          let hasOwned = false;
 
           for (const conv of parsed) {
             if (!conv || !conv.id) continue;
@@ -998,33 +981,37 @@ export function loadConversations(userId?: string): Conversation[] {
             const owner = c[CONVERSATION_OWNER_FIELD];
 
             if (typeof owner === 'string' && owner.length > 0) {
-              // Already tagged: include only if it belongs to this user
+              // Already tagged: include only if it belongs to this user.
               if (owner === userId) {
                 owned.push(conv);
-                hasOwned = true;
               }
-              // Foreign-owned: skip — leave in localStorage untouched
+              // Foreign-owned: skip — leave in guest storage untouched.
             } else {
-              // No owner tag (legacy): claim as current user's and include
+              // No owner tag (legacy): claim as current user's and include.
               c[CONVERSATION_OWNER_FIELD] = userId;
               owned.push(conv);
-              hasOwned = true;
             }
           }
 
-          if (hasOwned) {
+          if (owned.length > 0) {
             inMemoryConversations.set(key, owned);
             setGuestOwner(userId);
-            // Persist ALL entries back to localStorage so foreign-owned data is preserved.
-            // Only the current user's authorized entries are returned for display.
+            // Persist claimed entries to the user's scoped key.
             if (typeof localStorage !== 'undefined') {
-              try { localStorage.setItem(STORAGE_KEYS.CONVERSATIONS, JSON.stringify(parsed)); } catch {}
+              try { localStorage.setItem(key, JSON.stringify(owned)); } catch {}
+            }
+            if (isIndexedDbSupported()) {
+              void idbSet(STORES.CONVERSATIONS, key, owned).catch(() => {});
+            }
+            // Clear the guest namespace — all entries have been claimed.
+            try { localStorage.removeItem(getGuestConversationsStorageKey()); } catch {}
+            if (isIndexedDbSupported()) {
+              void idbDelete(STORES.CONVERSATIONS, getGuestConversationsStorageKey()).catch(() => {});
             }
             return owned;
           }
 
-          // No owned or legacy entries found — this user has no data here.
-          // Return INITIAL_CONVERSATION without modifying the shared key.
+          // No unowned or matching entries — guest storage is clean for this user.
         }
       }
     } catch {
@@ -1035,10 +1022,8 @@ export function loadConversations(userId?: string): Conversation[] {
   const initial = [INITIAL_CONVERSATION];
   inMemoryConversations.set(key, initial);
 
-  // Do NOT persist INITIAL_CONVERSATION under the shared key for guest mode.
-  // Writing to aira_conversations_v1 would overwrite foreign-owned records that
-  // authenticated users previously stored there with _owner tags. The in-memory
-  // cache is sufficient — no storage write needed when userId is undefined.
+  // Do NOT persist INITIAL_CONVERSATION under any storage key.
+  // The in-memory cache is sufficient — no storage write needed for the default state.
 
   return initial;
 }
@@ -1052,34 +1037,21 @@ export function loadConversations(userId?: string): Conversation[] {
 export function saveConversations(conversations: Conversation[], userId?: string): void {
   const key = getConversationsStorageKey(userId);
 
-  // Guard: when saving to the shared guest key without a userId (guest mode),
-  // strip any account-owned entries before persisting so we never overwrite or
-  // expose foreign-owned records.  Unowned / legacy entries are legitimate guest
-  // data and MUST be persisted for durable guest conversation storage.
-  if (!userId && key === STORAGE_KEYS.CONVERSATIONS) {
-    inMemoryConversations.set(key, conversations);
+  // Guest mode writes to its ISOLATED namespace — never touches the shared key.
+  // This guarantees guest data can never clobber account-owned records.
+  if (!userId) {
+    const guestKey = getGuestConversationsStorageKey();
+    inMemoryConversations.set(guestKey, conversations);
 
-    const safeForGuestPersist = (convs: Conversation[]) =>
-      convs.filter((c: unknown) => {
-        if (!c || typeof c !== 'object') return true; // keep non-objects (defensive)
-        const entry = c as Record<string, string | undefined>;
-        const owner = entry[CONVERSATION_OWNER_FIELD];
-        // Keep only entries with NO _owner tag (legacy / guest-created).
-        return !(typeof owner === 'string' && owner.length > 0);
-      });
-
-    const safeConvs = safeForGuestPersist(conversations);
-    if (!safeConvs.length) return; // nothing safe to persist
-
-    // Persist unowned entries to IndexedDB
+    // Persist to IndexedDB under the guest namespace
     if (isIndexedDbSupported()) {
-      void idbSet(STORES.CONVERSATIONS, key, safeConvs).catch(() => {});
+      void idbSet(STORES.CONVERSATIONS, guestKey, conversations).catch(() => {});
     }
 
-    // Persist unowned entries to localStorage with quota protection
+    // Persist to localStorage under the guest namespace with quota protection
     if (typeof localStorage !== 'undefined') {
       try {
-        localStorage.setItem(key, JSON.stringify(safeConvs));
+        localStorage.setItem(guestKey, JSON.stringify(conversations));
         storageHealthState.status = 'healthy';
       } catch (e: unknown) {
         storageHealthState.lastQuotaErrorAt = Date.now();
