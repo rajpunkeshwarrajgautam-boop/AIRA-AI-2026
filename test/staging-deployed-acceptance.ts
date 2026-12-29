@@ -208,6 +208,20 @@ try {
       // checking conversation selection and the theme controls.
       const sidebarOpener = page.getByRole('button', { name: 'Open sidebar navigation' });
       if (await sidebarOpener.isVisible().catch(() => false)) await sidebarOpener.click();
+
+      // At narrow viewports (<1280 px) the sidebar renders as a right-side drawer
+      // animated with Framer Motion.  The conversation buttons live inside that
+      // drawer and are not hit-testable until the spring animation places them at
+      // x=0 (fully on-screen).  Wait for the drawer to arrive before querying its
+      // children — otherwise Playwright's accessibility tree reports no matching
+      // button because every item is still off-screen.
+      await page.waitForFunction(() => {
+        const drawer = document.querySelector('[data-testid="sidebar-drawer"]');
+        if (!drawer) return false;
+        const box = drawer.getBoundingClientRect();
+        return box.left >= -1 && Math.abs(box.right - window.innerWidth) <= 1 && box.width > 150;
+      }, { timeout: 6000 });
+
       const conversationButton = page.getByRole('button', { name: 'Open conversation: Deployed staging acceptance' });
       await conversationButton.waitFor({ state: 'visible', timeout: 15000 });
       await conversationButton.focus();
