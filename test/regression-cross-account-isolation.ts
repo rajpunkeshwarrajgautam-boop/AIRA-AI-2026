@@ -515,10 +515,10 @@ try {
     assert.ok(interceptorInstalled, 'Phase 6-E: Interceptor must install successfully');
 
     try {
-      await page.evaluate(() => {
-        (window as any).__storageFailKey = 'aira_conversations_user_' + ACCOUNT_C_ID;
+      await page.evaluate(({ uid }) => {
+        (window as any).__storageFailKey = 'aira_conversations_user_' + uid;
         localStorage.setItem((window as any).__storageFailKey, '{"test":true}');
-      });
+      }, { uid: ACCOUNT_C_ID });
       assert.fail('Phase 6-E: Storage failure must have been thrown');
     } catch (err) {
       const msg = (err instanceof Error) ? err.message : String(err);
