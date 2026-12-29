@@ -799,6 +799,11 @@ useEffect(() => {
           email: '',
         });
         conversationsOwnerRef.current = null;
+
+        // Clear the guest session owner tag so that stale unowned data from this
+        // account's last authenticated session doesn't block future users on this device.
+        try { localStorage.removeItem('aira_guest_session_owner_v1'); } catch {}
+
         const guestConvs = loadConversations();
         setConversations(guestConvs);
         // Preserve root welcome screen contract on fresh tab; restore only if already active

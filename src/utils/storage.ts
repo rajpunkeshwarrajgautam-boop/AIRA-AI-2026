@@ -41,6 +41,86 @@ export const STORAGE_KEYS = {
   TOMBSTONES: 'aira_tombstones_v1',
 } as const;
 
+/** Key for tracking the last authenticated user who left guest-mode data in the shared key. */
+const GUEST_SESSION_OWNER_KEY = 'aira_guest_session_owner_v1';
+
+/**
+ * Internal field added to conversations stored in the shared (unscoped) key
+ * so that step-3 of loadConversations can reject stale data from a previous
+ * authenticated user who logged out as guest on this device.
+ */
+const CONVERSATION_OWNER_FIELD = '_owner' as const;
+
+/**
+ * Reads or writes an owner tag in the shared guest key so that subsequent
+ * authenticated users with empty scoped keys cannot read another account's
+ * stale guest-mode conversations.
+ */
+function getGuestOwner(): string | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage.getItem(GUEST_SESSION_OWNER_KEY) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Writes an owner tag to the shared guest key. Called when a fresh authenticated
+ * account first reads from the shared key (step-3 migration). Subsequent loads
+ * will only return data whose owner matches this tag or has no owner at all
+ * (legacy data with no explicit ownership).
+ */
+function setGuestOwner(ownerId: string): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(GUEST_SESSION_OWNER_KEY, ownerId);
+    }
+  } catch {
+    // Non-blocking — stale owner tag is harmless
+  }
+}
+
+/**
+ * Clears the guest session owner when a user logs out completely.
+ */
+function clearGuestOwner(): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(GUEST_SESSION_OWNER_KEY);
+    }
+  } catch {
+    // Non-blocking
+  }
+}
+
+/** Checks whether the given conversation array carries a valid owner tag. */
+function hasValidOwner(convs: Conversation[]): boolean {
+  if (!Array.isArray(convs) || convs.length === 0) return false;
+  const owner = (convs[0] as unknown as Record<string, string | undefined>)[CONVERSATION_OWNER_FIELD];
+  return typeof owner === 'string' && owner.length > 0;
+}
+
+/** Returns the owner value from a conversation array or null. */
+function getOwnerFromConversations(convs: Conversation[]): string | null {
+  if (!Array.isArray(convs) || convs.length === 0) return null;
+  const owner = (convs[0] as unknown as Record<string, string | undefined>)[CONVERSATION_OWNER_FIELD];
+  return typeof owner === 'string' && owner.length > 0 ? owner : null;
+}
+
+/** Marks a conversation array with the given owner tag. */
+function markConversationsOwner(convs: Conversation[], ownerId: string): void {
+  if (Array.isArray(convs) && convs.length > 0) {
+    (convs[0] as unknown as Record<string, string | undefined>)[CONVERSATION_OWNER_FIELD] = ownerId;
+  }
+}
+
+/** Clears the owner tag from a conversation array. */
+function clearConversationsOwner(convs: Conversation[]): void {
+  if (Array.isArray(convs) && convs.length > 0) {
+    delete (convs[0] as unknown as Record<string, string | undefined>)[CONVERSATION_OWNER_FIELD];
+  }
+}
+
 export const DEVICE_PREFERENCE_KEYS = [
   'theme',
   'aestheticPreset',
@@ -870,8 +950,22 @@ export function loadConversations(userId?: string): Conversation[] {
       if (guestRaw) {
         const parsed = JSON.parse(guestRaw);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          inMemoryConversations.set(key, parsed);
-          return parsed;
+          // Cross-account isolation: only return data that has no owner tag
+          // (legacy guest data from a logged-out user who never authenticated)
+          // OR whose owner matches the current userId. This prevents User-B from
+          // reading stale guest-mode conversations left by User-A on the same device.
+          const existingOwner = getOwnerFromConversations(parsed);
+          if (!existingOwner || existingOwner === userId) {
+            inMemoryConversations.set(key, parsed);
+            // Mark this data as owned by the current user so future loads are safe.
+            markConversationsOwner(parsed, userId);
+            setGuestOwner(userId);
+            // Persist owner tag back to localStorage so it survives page reloads
+            if (typeof localStorage !== 'undefined') {
+              try { localStorage.setItem(STORAGE_KEYS.CONVERSATIONS, JSON.stringify(parsed)); } catch {}
+            }
+            return parsed;
+          }
         }
       }
     } catch {
