@@ -809,17 +809,35 @@ export async function hydrateStorageFromIndexedDb(userId?: string): Promise<Stor
       if (!allSourcesEmpty) {
         reconciledConvs = reconcileConversations(localConvs, idbData || []);
 
+        // Guest mode: strip account-owned entries from the reconciliation result.
+        // Without this guard, async IndexedDB reconciliation reintroduces _owner-tagged
+        // conversations that step-2 of loadConversations correctly filtered out — the
+        // in-memory cache would be overwritten with foreign-owned data on the next read.
+        if (!userId) {
+          reconciledConvs = reconciledConvs.filter((c: unknown) => {
+            if (!c || typeof c !== 'object') return false;
+            const entry = c as Record<string, string | undefined>;
+            const owner = entry[CONVERSATION_OWNER_FIELD];
+            return !(typeof owner === 'string' && owner.length > 0);
+          });
+        }
+
         // Sources had data — persist the reconciliation result regardless of length.
         // If all conversations were filtered (deleted/tombstoned), empty array is valid.
         inMemoryConversations.set(key, reconciledConvs);
 
-        await idbSet(STORES.CONVERSATIONS, key, reconciledConvs);
+        // Guest mode: do NOT write back to IndexedDB or localStorage.
+        // The shared key may contain foreign-owned entries from other accounts;
+        // writing a guest-only filtered subset would clobber those records.
+        if (userId) {
+          await idbSet(STORES.CONVERSATIONS, key, reconciledConvs);
 
-        if (typeof localStorage !== 'undefined') {
-          try {
-            localStorage.setItem(key, JSON.stringify(reconciledConvs));
-          } catch {
-            // Swallowed on quota
+          if (typeof localStorage !== 'undefined') {
+            try {
+              localStorage.setItem(key, JSON.stringify(reconciledConvs));
+            } catch {
+              // Swallowed on quota
+            }
           }
         }
       }
@@ -1017,9 +1035,10 @@ export function loadConversations(userId?: string): Conversation[] {
   const initial = [INITIAL_CONVERSATION];
   inMemoryConversations.set(key, initial);
 
-  if (!userId) {
-    saveConversations(initial);
-  }
+  // Do NOT persist INITIAL_CONVERSATION under the shared key for guest mode.
+  // Writing to aira_conversations_v1 would overwrite foreign-owned records that
+  // authenticated users previously stored there with _owner tags. The in-memory
+  // cache is sufficient — no storage write needed when userId is undefined.
 
   return initial;
 }
@@ -1032,6 +1051,14 @@ export function loadConversations(userId?: string): Conversation[] {
  */
 export function saveConversations(conversations: Conversation[], userId?: string): void {
   const key = getConversationsStorageKey(userId);
+
+  // Guard: never write to the shared guest key without a userId.
+  // Writing under aira_conversations_v1 from an unauthenticated context would
+  // overwrite foreign-owned records that authenticated users previously stored.
+  if (!userId && key === STORAGE_KEYS.CONVERSATIONS) {
+    inMemoryConversations.set(key, conversations);
+    return;
+  }
 
   // 1. In-memory cache update
   inMemoryConversations.set(key, conversations);

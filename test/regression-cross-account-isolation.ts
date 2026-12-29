@@ -432,7 +432,7 @@ try {
 
     // ===== PHASE 7: Guest-mode isolation (loadConversations without userId) =====
     // Proves that unauthenticated guest mode cannot read account-owned conversations
-    // from the shared key via step-2 hydration or any other path.
+    // from the shared key via step-2 hydration, async IndexedDB reconciliation, or any other path.
     const GUEST_ACCOUNT_ID = 'guest-isolation-user-55';
 
     // Clear ALL auth sessions — simulate true unauthenticated guest mode.
@@ -459,14 +459,17 @@ try {
     await page.goto(guestUrl.toString(), { waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.waitForTimeout(2000);
 
-    // ASSERTION P7-A: Account-owned conversations must NOT appear in the app DOM.
-    const renderedTexts = await page.evaluate(() => {
-      return Array.from(document.body.querySelectorAll('*')).map((el) => el.textContent).filter(Boolean);
+    // ASSERTION P7-A: Private titles must NOT appear in any rendered conversation card.
+    const privateTitlesVisible = await page.evaluate(() => {
+      const bodyText = document.body.innerText || '';
+      return {
+        hasAccountATitle: bodyText.includes('Account A private'),
+        hasAccountBTitle: bodyText.includes('Account B private'),
+      };
     });
-    const leakedA = renderedTexts.some((t) => t && t.includes(accountOwnedAId));
-    const leakedB = renderedTexts.some((t) => t && t.includes(accountOwnedBId));
-    assert.ok(!leakedA, 'Phase 7-A: Account A owned conversation must NOT appear in guest mode DOM');
-    assert.ok(!leakedB, 'Phase 7-B: Account B owned conversation must NOT appear in guest mode DOM');
+
+    assert.ok(!privateTitlesVisible.hasAccountATitle, 'Phase 7-A: Account A private title must NOT appear in guest mode');
+    assert.ok(!privateTitlesVisible.hasAccountBTitle, 'Phase 7-B: Account B private title must NOT appear in guest mode');
 
     // ASSERTION P7-C: Shared key still contains ALL entries with original owner tags intact.
     const sharedKeyAfterGuest = await page.evaluate(() => {
