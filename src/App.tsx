@@ -802,7 +802,7 @@ useEffect(() => {
 
         // Clear _owner tags from ALL conversations in the shared key before removing
         // the session owner tag. This prevents stale data from persisting with foreign
-        // ownership after logout — future users on this device should not see another
+        // ownership after logout -- future users on this device should not see another
         // account's guest-mode conversations.
         try {
           const rawConvs = localStorage.getItem('aira_conversations_v1');
@@ -816,6 +816,7 @@ useEffect(() => {
             }
           }
         } catch {}
+
         // Clear the guest session owner tag so that stale unowned data from this
         // account's last authenticated session doesn't block future users on this device.
         try { localStorage.removeItem('aira_guest_session_owner_v1'); } catch {}

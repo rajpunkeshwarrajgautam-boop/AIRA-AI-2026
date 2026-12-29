@@ -107,11 +107,18 @@ function getOwnerFromConversations(convs: Conversation[]): string | null {
   return typeof owner === 'string' && owner.length > 0 ? owner : null;
 }
 
+/** Marks a conversation array with the given owner tag. */
+function markConversationsOwner(convs: Conversation[], ownerId: string): void {
+  if (Array.isArray(convs) && convs.length > 0) {
+    (convs[0] as unknown as Record<string, string | undefined>)[CONVERSATION_OWNER_FIELD] = ownerId;
+  }
+}
+
 /**
  * Validates ALL conversations in the array for cross-account isolation.
  * Returns only conversations whose _owner matches userId or has no _owner (legacy data).
- * Rejects the entire array if any entry carries a foreign owner tag, preventing
- * User-B from reading stale guest-mode conversations left by User-A on this device.
+ * Rejects foreign-owned entries to prevent User-B from reading stale guest-mode conversations
+ * left by User-A on this device.
  */
 function filterConversationsByOwner(convs: Conversation[], userId: string): Conversation[] {
   const filtered: Conversation[] = [];
@@ -125,18 +132,11 @@ function filterConversationsByOwner(convs: Conversation[], userId: string): Conv
         continue;
       }
     }
-    // No owner tag or matches current user — keep it
+    // No owner tag or matches current user -- keep it
     filtered.push(conv);
   }
 
   return filtered;
-}
-
-/** Marks a conversation array with the given owner tag. */
-function markConversationsOwner(convs: Conversation[], ownerId: string): void {
-  if (Array.isArray(convs) && convs.length > 0) {
-    (convs[0] as unknown as Record<string, string | undefined>)[CONVERSATION_OWNER_FIELD] = ownerId;
-  }
 }
 
 /** Clears the owner tag from a conversation array. */
