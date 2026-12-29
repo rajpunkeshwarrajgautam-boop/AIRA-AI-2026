@@ -672,10 +672,10 @@ try {
     }, { aScoped: ACCOUNT_A_SCOPED_KEY, gid: GUEST_PERSIST_ID, eid: GUEST_EDIT_ID });
 
     // 8-B: Verify guest key has data AND shared key is clean (no account-owned records).
-    const phase8B = await page.evaluate(() => {
+    const phase8B = await page.evaluate(({ aScoped }) => {
       const guestRaw = localStorage.getItem('aira_conversations_guest_v1');
       const sharedRaw = localStorage.getItem('aira_conversations_v1');
-      const aScopedRaw = localStorage.getItem(ACCOUNT_A_SCOPED_KEY);
+      const aScopedRaw = localStorage.getItem(aScoped);
       return {
         guestKeyExists: !!guestRaw,
         guestCount: guestRaw ? JSON.parse(guestRaw).length : 0,
@@ -683,7 +683,7 @@ try {
         aScopedCount: aScopedRaw ? JSON.parse(aScopedRaw).length : 0,
         aScopedAllOwned: aScopedRaw ? JSON.parse(aScopedRaw).every((c: any) => c._owner && c._owner.length > 0) : false,
       };
-    });
+    }, { aScoped: ACCOUNT_A_SCOPED_KEY });
 
     assert.ok(phase8B.guestKeyExists, 'Phase 8-B: Guest key must exist');
     assert.equal(phase8B.guestCount, 2, `Phase 8-B: Guest key must have 2 entries — found ${phase8B.guestCount}`);
@@ -746,14 +746,14 @@ try {
     }, { nid: GUEST_NEW_ID });
 
     // Verify Account A scoped data is untouched.
-    const aScopedAfterGuestWrite = await page.evaluate(() => {
-      const raw = localStorage.getItem(ACCOUNT_A_SCOPED_KEY);
+    const aScopedAfterGuestWrite = await page.evaluate(({ aKey }) => {
+      const raw = localStorage.getItem(aKey);
       if (!raw) return null;
       try {
         const convs = JSON.parse(raw);
         return { count: convs.length, ids: convs.map((c: any) => c.id), allOwned: convs.every((c: any) => c._owner && c._owner.length > 0) };
       } catch { return null; }
-    });
+    }, { aKey: ACCOUNT_A_SCOPED_KEY });
 
     assert.ok(aScopedAfterGuestWrite && aScopedAfterGuestWrite.count === 2,
       'Phase 8-E: Account A scoped data must survive guest write');
@@ -828,14 +828,14 @@ try {
       'Phase 8-F: Guest new conversation must survive reload');
 
     // Verify Account A scoped data survives reload.
-    const aScopedAfterReload = await page.evaluate(() => {
-      const raw = localStorage.getItem(ACCOUNT_A_SCOPED_KEY);
+    const aScopedAfterReload = await page.evaluate(({ aKey }) => {
+      const raw = localStorage.getItem(aKey);
       if (!raw) return null;
       try {
         const convs = JSON.parse(raw);
         return { count: convs.length, ids: convs.map((c: any) => c.id), allOwned: convs.every((c: any) => c._owner && c._owner.length > 0) };
       } catch { return null; }
-    });
+    }, { aKey: ACCOUNT_A_SCOPED_KEY });
 
     assert.ok(aScopedAfterReload && aScopedAfterReload.count === 2,
       'Phase 8-F: Account A scoped data survives reload');
@@ -908,14 +908,14 @@ try {
       'Phase 8-I: Guest key must be removed when last conversation deleted');
 
     // Verify Account A scoped data still intact after all guest operations.
-    const aScopedFinal = await page.evaluate(() => {
-      const raw = localStorage.getItem(ACCOUNT_A_SCOPED_KEY);
+    const aScopedFinal = await page.evaluate(({ aKey }) => {
+      const raw = localStorage.getItem(aKey);
       if (!raw) return null;
       try {
         const convs = JSON.parse(raw);
         return { count: convs.length, ids: convs.map((c: any) => c.id), allOwned: convs.every((c: any) => c._owner && c._owner.length > 0) };
       } catch { return null; }
-    });
+    }, { aKey: ACCOUNT_A_SCOPED_KEY });
 
     assert.ok(aScopedFinal && aScopedFinal.count === 2,
       'Phase 8-I: Account A scoped data must survive all guest operations');
