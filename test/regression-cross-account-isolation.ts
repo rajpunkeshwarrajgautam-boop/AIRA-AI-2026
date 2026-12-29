@@ -305,14 +305,13 @@ try {
       delete (window as any).__storageIntercepted;
     });
 
-    // ===== PHASE 6: Mixed-owner array isolation (loadConversations step-3 defect) =====
-    // Proves that loadConversations() returns ONLY authorized entries when the shared key
-    // contains a mix of Account A-owned, Account B-owned, and unowned conversations.
+    // ===== PHASE 6: Auth migration claims unowned entries from guest namespace =====
+    // Proves that when a fresh authenticated account logs in, step-3 reads the ISOLATED
+    // guest key (not the shared key), claims unowned entries, and moves them to the user's
+    // scoped storage key — then clears the guest namespace.
     const ACCOUNT_C_ID = 'cross-account-c-user-77';
-    const convAId = 'conv-mixed-a-' + Date.now();
-    const convBId = 'conv-mixed-b-' + Date.now();
-    const convUnowned1Id = 'conv-mixed-unowned-1-' + Date.now();
-    const convUnowned2Id = 'conv-mixed-unowned-2-' + Date.now();
+    const convUnowned1Id = 'conv-migrate-unowned-1-' + Date.now();
+    const convUnowned2Id = 'conv-migrate-unowned-2-' + Date.now();
 
     // Restore original setItem BEFORE navigating — prevents Phase 5 interceptor from
     // corrupting the page during React re-mount on Account C navigation.
@@ -333,17 +332,29 @@ try {
     assert.ok(lsDebug.hasLs, `Phase 6: localStorage must exist — ${JSON.stringify(lsDebug)}`);
     assert.equal(lsDebug.lsType, 'function', `Phase 6: localStorage.setItem must be a function — ${JSON.stringify(lsDebug)}`);
 
-    // Inject mixed-owner array + Account B session in ONE evaluate to avoid storage issues.
-    await page.evaluate(({ uid, cidA, cidB, un1, un2 }) => {
-      localStorage.setItem('aira_conversations_v1', JSON.stringify([
-        { id: cidA, title: 'Account A private', createdAt: Date.now(), updatedAt: Date.now(), messages: [], _owner: uid + '-a' },
-        { id: cidB, title: 'Account B private', createdAt: Date.now(), updatedAt: Date.now(), messages: [], _owner: uid + '-b' },
-        { id: un1, title: 'Unowned legacy 1', createdAt: Date.now(), updatedAt: Date.now(), messages: [] },
-        { id: un2, title: 'Unowned legacy 2', createdAt: Date.now(), updatedAt: Date.now(), messages: [] },
+    // Inject unowned conversations into the ISOLATED guest key (simulating legacy guest data).
+    await page.evaluate(({ uid1, uid2 }) => {
+      localStorage.setItem('aira_conversations_guest_v1', JSON.stringify([
+        { id: uid1, title: 'Legacy guest chat 1', createdAt: Date.now(), updatedAt: Date.now(), messages: [] },
+        { id: uid2, title: 'Legacy guest chat 2', createdAt: Date.now(), updatedAt: Date.now(), messages: [] },
       ]));
-    }, { uid: ACCOUNT_C_ID, cidA: convAId, cidB: convBId, un1: convUnowned1Id, un2: convUnowned2Id });
+    }, { uid1: convUnowned1Id, uid2: convUnowned2Id });
 
-    // Log in Account C (no scoped key) — triggers step-3 guest fallback.
+    // Verify shared key does NOT have this data (it's in the isolated guest key).
+    const sharedKeyBeforeAuth = await page.evaluate(() => {
+      const raw = localStorage.getItem('aira_conversations_v1');
+      if (!raw) return null;
+      try {
+        const convs = JSON.parse(raw);
+        return { count: convs.length, ids: convs.map((c: any) => c.id) };
+      } catch { return null; }
+    });
+
+    // Shared key may be empty or contain unrelated data — but must NOT have our guest entries.
+    assert.ok(!sharedKeyBeforeAuth || !sharedKeyBeforeAuth.ids.includes(convUnowned1Id),
+      'Phase 6: Guest data must not be in the shared key');
+
+    // Log in Account C (no scoped key) — triggers step-3 guest fallback migration.
     await page.evaluate((uid) => {
       localStorage.setItem('aira_neon_auth_session_v1', JSON.stringify({
         user: { id: uid, email: 'account-c@test.local' },
@@ -354,41 +365,71 @@ try {
     await page.goto(urlC.toString(), { waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.waitForTimeout(2000);
 
-    // ASSERTION P6-A: loadConversations returns ONLY unowned entries (claimed by Account C).
+    // ASSERTION P6-A: loadConversations returns ONLY the claimed entries in Account C's scoped key.
     const returnedIds = await page.evaluate((cId) => {
-      try { return JSON.parse(localStorage.getItem('aira_conversations_user_' + cId) || '[]').map((c: any) => c.id); } catch { return null; }
+      try { return JSON.parse(localStorage.getItem('aira_conversations_user_' + cId) || '[]').map((c: any) => ({ id: c.id, owner: c._owner || 'none' })); } catch { return null; }
     }, ACCOUNT_C_ID);
 
     assert.ok(Array.isArray(returnedIds), 'Phase 6-A: Returned IDs must be an array');
-    // Only the two unowned entries should be returned (claimed by Account C).
-    // Foreign-owned convAId and convBId MUST NOT appear.
-    const hasForeign = returnedIds.includes(convAId) || returnedIds.includes(convBId);
-    assert.ok(!hasForeign, 'Phase 6-A: Foreign-owned conversations must NOT be exposed to Account C');
+    assert.equal(returnedIds.length, 2, `Phase 6-A: Scoped key must have exactly 2 claimed entries — found ${returnedIds?.length ?? 'null'}`);
 
-    // The two unowned entries should now be tagged with ACCOUNT_C_ID and included.
-    const expectedOwned = [convUnowned1Id, convUnowned2Id];
-    for (const exp of expectedOwned) {
-      assert.ok(returnedIds.includes(exp), `Phase 6-A: Unowned entry ${exp} must be claimed by Account C`);
+    // Both unowned entries should now be tagged with ACCOUNT_C_ID and included.
+    for (const exp of [convUnowned1Id, convUnowned2Id]) {
+      const entry = returnedIds.find((e: any) => e.id === exp);
+      assert.ok(entry, `Phase 6-A: Unowned entry ${exp} must be claimed by Account C`);
+      assert.equal(entry.owner, ACCOUNT_C_ID, `Phase 6-A: Entry ${exp} must have _owner = ${ACCOUNT_C_ID}`);
     }
 
-    // ASSERTION P6-B: Shared key still contains ALL entries with original owner tags intact.
-    const sharedKeyDebug = await page.evaluate(() => {
+    // ASSERTION P6-B: Guest namespace is cleared after migration.
+    const guestKeyAfterAuth = await page.evaluate(() => {
+      return localStorage.getItem('aira_conversations_guest_v1');
+    });
+    assert.ok(guestKeyAfterAuth === null, 'Phase 6-B: Guest key must be removed after all entries claimed');
+
+    // ASSERTION P6-C: Shared key is untouched (never touched by step-3 migration).
+    const sharedKeyAfterAuth = await page.evaluate(() => {
       const raw = localStorage.getItem('aira_conversations_v1');
       if (!raw) return null;
       try {
         const convs = JSON.parse(raw);
-        return { count: convs.length, entries: convs.map((c: any) => ({ id: c.id, owner: c._owner || 'none' })) };
+        return { count: convs.length, ids: convs.map((c: any) => c.id) };
       } catch { return null; }
     });
 
-    assert.ok(sharedKeyDebug && sharedKeyDebug.count >= 4,
-      `Phase 6-B: Shared key must still contain at least 4 entries — found ${sharedKeyDebug?.count ?? 'null'}: ${JSON.stringify(sharedKeyDebug)}`);
-    const aEntry = (sharedKeyDebug as any).entries.find((e: any) => e.id === convAId);
-    const bEntry = (sharedKeyDebug as any).entries.find((e: any) => e.id === convBId);
-    assert.equal(aEntry.owner, ACCOUNT_C_ID + '-a', 'Phase 6-B: Account A entry retains original owner in shared key');
-    assert.equal(bEntry.owner, ACCOUNT_C_ID + '-b', 'Phase 6-B: Account B entry retains original owner in shared key');
+    // Shared key must NOT contain our migrated entries.
+    assert.ok(!sharedKeyAfterAuth || !sharedKeyAfterAuth.ids.includes(convUnowned1Id),
+      'Phase 6-C: Shared key must not be modified by step-3 migration');
 
-    // ASSERTION P6-C: Prove the injected storage failure actually occurs.
+    // ASSERTION P6-D: IndexedDB scoped key also contains claimed entries.
+    const idbScopedData = await page.evaluate(async (uid): Promise<string | null> => {
+      try {
+        const dbRequest = indexedDB.open('aira-db', 1);
+        return new Promise((resolve) => {
+          dbRequest.onupgradeneeded = () => {
+            const db = (dbRequest.result as IDBDatabase);
+            if (!db.objectStoreNames.contains('conversations')) {
+              db.createObjectStore('conversations');
+            }
+          };
+          dbRequest.onsuccess = () => {
+            const db = (dbRequest.result as IDBDatabase);
+            try {
+              const tx = db.transaction('conversations', 'readonly');
+              const store = tx.objectStore('conversations');
+              const getReq = store.get('aira_conversations_user_' + uid);
+              getReq.onsuccess = () => resolve(getReq.result ? JSON.stringify(getReq.result) : null);
+            } catch { resolve(null); }
+          };
+          dbRequest.onerror = () => resolve(null);
+        });
+      } catch { return null; }
+    }, ACCOUNT_C_ID);
+
+    assert.ok(idbScopedData !== null, 'Phase 6-D: Scoped data must exist in IndexedDB');
+    const idbConvs = JSON.parse(idbScopedData!);
+    assert.equal(idbConvs.length, 2, `Phase 6-D: IndexedDB scoped key must have 2 entries — found ${idbConvs?.length ?? 'null'}`);
+
+    // ASSERTION P6-E: Prove the injected storage failure actually occurs.
     let writeFailed = false;
 
     // Capture original setItem in a closure to avoid cross-navigation issues with window properties.
@@ -404,17 +445,17 @@ try {
       return true;
     });
 
-    assert.ok(interceptorInstalled, 'Phase 6-C: Interceptor must install successfully');
+    assert.ok(interceptorInstalled, 'Phase 6-E: Interceptor must install successfully');
 
     try {
       await page.evaluate(() => {
-        (window as any).__storageFailKey = 'aira_conversations_v1';
+        (window as any).__storageFailKey = 'aira_conversations_user_' + ACCOUNT_C_ID;
         localStorage.setItem((window as any).__storageFailKey, '{"test":true}');
       });
-      assert.fail('Phase 6-C: Storage failure must have been thrown');
+      assert.fail('Phase 6-E: Storage failure must have been thrown');
     } catch (err) {
       const msg = (err instanceof Error) ? err.message : String(err);
-      assert.ok(msg.includes('Simulated quota exceeded'), `Phase 6-C: Must see simulated error — got "${msg}"`);
+      assert.ok(msg.includes('Simulated quota exceeded'), `Phase 6-E: Must see simulated error — got "${msg}"`);
       writeFailed = true;
     }
 
@@ -428,7 +469,7 @@ try {
       delete (window as any).__storageFailKey;
     });
 
-    assert.ok(writeFailed, 'Phase 6-C: Injected storage failure must have been triggered');
+    assert.ok(writeFailed, 'Phase 6-E: Injected storage failure must have been triggered');
 
     // ===== PHASE 7: Guest-mode isolation (loadConversations without userId) =====
     // Proves that unauthenticated guest mode reads from its ISOLATED key and never
