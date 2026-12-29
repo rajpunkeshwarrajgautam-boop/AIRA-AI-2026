@@ -953,32 +953,41 @@ export function loadConversations(userId?: string): Conversation[] {
         const parsed = JSON.parse(guestRaw);
         if (Array.isArray(parsed) && parsed.length > 0) {
           // Cross-account isolation: validate ALL conversations in the shared key,
-          // not just the first one. Tag only entries that belong to this user or
-          // have no owner tag (legacy data). Foreign-owned entries are preserved
-          // but NOT returned — they remain in localStorage for their rightful owner.
+          // not just the first one. Build an ownership-filtered array that includes
+          // only entries belonging to this user or with no owner tag (legacy data).
+          // Foreign-owned entries are preserved in localStorage but never returned.
+          const owned: typeof parsed = [];
           let hasOwned = false;
+
           for (const conv of parsed) {
             if (!conv || !conv.id) continue;
-            const owner = (conv as unknown as Record<string, string | undefined>)[CONVERSATION_OWNER_FIELD];
+            const c = conv as unknown as Record<string, string | undefined>;
+            const owner = c[CONVERSATION_OWNER_FIELD];
+
             if (typeof owner === 'string' && owner.length > 0) {
-              // Already tagged: keep foreign-owned entries in localStorage but don't return them
-              if (owner !== userId) continue;
+              // Already tagged: include only if it belongs to this user
+              if (owner === userId) {
+                owned.push(conv);
+                hasOwned = true;
+              }
+              // Foreign-owned: skip — leave in localStorage untouched
             } else {
-              // No owner tag (legacy): tag as current user's and include it
-              (conv as unknown as Record<string, string | undefined>)[CONVERSATION_OWNER_FIELD] = userId;
+              // No owner tag (legacy): claim as current user's and include
+              c[CONVERSATION_OWNER_FIELD] = userId;
+              owned.push(conv);
               hasOwned = true;
             }
           }
 
           if (hasOwned) {
-            inMemoryConversations.set(key, parsed.filter(c => c && c.id));
+            inMemoryConversations.set(key, owned);
             setGuestOwner(userId);
             // Persist ALL entries back to localStorage so foreign-owned data is preserved.
-            // Only the current user's untagged/owned entries are returned for display.
+            // Only the current user's authorized entries are returned for display.
             if (typeof localStorage !== 'undefined') {
               try { localStorage.setItem(STORAGE_KEYS.CONVERSATIONS, JSON.stringify(parsed)); } catch {}
             }
-            return inMemoryConversations.get(key)!;
+            return owned;
           }
 
           // No owned or legacy entries found — this user has no data here.

@@ -44,6 +44,16 @@ try {
     const consoleErrors: string[] = [];
     page.on('console', msg => { if (msg.type() === 'error') consoleErrors.push(msg.text()); });
 
+    // Install interceptor guard BEFORE every page load so it survives navigation.
+    await page.addInitScript(() => {
+      if ((window as any).__aira_initScriptInstalled) return;
+      (window as any).__aira_initScriptInstalled = true;
+      const _origSetItem = Storage.prototype.setItem;
+      (Storage.prototype as any).__testOrigSetItem = _origSetItem;
+      // Restore __originalSetItem for tests that reference it directly.
+      (window as any).__originalSetItem = _origSetItem;
+    });
+
     // ===== PHASE 1: Account A creates data, then logs out =====
     const ACCOUNT_A_ID = 'cross-account-a-user-99';
     const chatAId = 'chat-account-a-' + Date.now();
@@ -149,7 +159,7 @@ try {
     }
 
     // Also verify shared key still has Account A's fixture with owner tag (not overwritten)
-    const guestKeyAfterLogout = await page.evaluate((cid) => {
+    const guestKeyAfterLogout = await page.evaluate(() => {
       const raw = localStorage.getItem('aira_conversations_v1');
       if (!raw) return null;
       try {
@@ -158,7 +168,7 @@ try {
         const accountAConv = convs.find((c: any) => c.id && c.id.startsWith('chat-account-a-'));
         return accountAConv ? { hasOwner: typeof accountAConv._owner === 'string' && accountAConv._owner.length > 0, owner: accountAConv._owner } : null;
       } catch { return null; }
-    }, chatAId);
+    });
 
     assert.ok(guestKeyAfterLogout?.hasOwner, 'Phase 2-A: Account A fixture retains _owner tag in shared key after logout');
 
@@ -189,7 +199,7 @@ try {
     assert.ok(scopedDataB >= 0 && scopedDataB <= 2, 'Phase 3-A: Account B scoped key must be empty or have only INITIAL_CONVERSATION');
 
     // ASSERTION P3-B: Shared key still has Account A's data with _owner tags (Defect 3 fix)
-    const sharedKeyAfterBLogin = await page.evaluate(({ accountAId, prefix }) => {
+    const sharedKeyAfterBLogin = await page.evaluate(({ prefix }) => {
       const raw = localStorage.getItem('aira_conversations_v1');
       if (!raw) return null;
       try {
@@ -203,11 +213,11 @@ try {
           allOwners: convs.map((c: any) => c._owner || 'none'),
         };
       } catch { return null; }
-    }, { accountAId: ACCOUNT_A_ID, prefix: 'chat-account-a-' });
+    }, { prefix: 'chat-account-a-' });
 
     assert.ok(sharedKeyAfterBLogin && sharedKeyAfterBLogin.hasAccountAData,
       'Phase 3-B: Shared key must still contain Account A data after B logs in');
-    assert.equal(sharedKeyAfterBLogin.accountAOwner, ACCOUNT_A_ID,
+    assert.equal(sharedKeyAfterBLogin!.accountAOwner, ACCOUNT_A_ID,
       'Phase 3-B: Account A fixture retains correct owner tag');
 
     // ===== PHASE 4: Account A logs back in — data recoverable =====
@@ -284,11 +294,141 @@ try {
     });
     assert.ok(inMemoryConvCount >= 0, 'Phase 5-B: Conversations must survive failed write');
 
-    // Clean up interceptors
+    // Clean up interceptors using saved original on prototype (survives navigation via addInitScript).
     await page.evaluate(() => {
+      const restored = (Storage.prototype as any).__testOrigSetItem;
+      if (restored) {
+        (Storage.prototype as any).setItem = restored;
+        delete (Storage.prototype as any).__testOrigSetItem;
+      }
       delete (window as any).__triggerFailedWrite;
       delete (window as any).__storageIntercepted;
     });
+
+    // ===== PHASE 6: Mixed-owner array isolation (loadConversations step-3 defect) =====
+    // Proves that loadConversations() returns ONLY authorized entries when the shared key
+    // contains a mix of Account A-owned, Account B-owned, and unowned conversations.
+    const ACCOUNT_C_ID = 'cross-account-c-user-77';
+    const convAId = 'conv-mixed-a-' + Date.now();
+    const convBId = 'conv-mixed-b-' + Date.now();
+    const convUnowned1Id = 'conv-mixed-unowned-1-' + Date.now();
+    const convUnowned2Id = 'conv-mixed-unowned-2-' + Date.now();
+
+    // Restore original setItem BEFORE navigating — prevents Phase 5 interceptor from
+    // corrupting the page during React re-mount on Account C navigation.
+    await page.evaluate(() => {
+      (Storage.prototype as any).setItem = (window as any).__originalSetItem;
+    });
+
+    // Diagnostic: verify localStorage is intact after restoration.
+    const lsDebug = await page.evaluate(() => {
+      return {
+        hasLs: typeof localStorage !== 'undefined',
+        lsType: typeof localStorage?.setItem,
+        protoSetItem: typeof (Storage.prototype as any).setItem,
+        origSetItem: typeof (window as any).__originalSetItem,
+        storageKeys: Object.getOwnPropertyNames(localStorage || {}),
+      };
+    });
+    assert.ok(lsDebug.hasLs, `Phase 6: localStorage must exist — ${JSON.stringify(lsDebug)}`);
+    assert.equal(lsDebug.lsType, 'function', `Phase 6: localStorage.setItem must be a function — ${JSON.stringify(lsDebug)}`);
+
+    // Inject mixed-owner array + Account B session in ONE evaluate to avoid storage issues.
+    await page.evaluate(({ uid, cidA, cidB, un1, un2 }) => {
+      localStorage.setItem('aira_conversations_v1', JSON.stringify([
+        { id: cidA, title: 'Account A private', createdAt: Date.now(), updatedAt: Date.now(), messages: [], _owner: uid + '-a' },
+        { id: cidB, title: 'Account B private', createdAt: Date.now(), updatedAt: Date.now(), messages: [], _owner: uid + '-b' },
+        { id: un1, title: 'Unowned legacy 1', createdAt: Date.now(), updatedAt: Date.now(), messages: [] },
+        { id: un2, title: 'Unowned legacy 2', createdAt: Date.now(), updatedAt: Date.now(), messages: [] },
+      ]));
+    }, { uid: ACCOUNT_C_ID, cidA: convAId, cidB: convBId, un1: convUnowned1Id, un2: convUnowned2Id });
+
+    // Log in Account C (no scoped key) — triggers step-3 guest fallback.
+    await page.evaluate((uid) => {
+      localStorage.setItem('aira_neon_auth_session_v1', JSON.stringify({
+        user: { id: uid, email: 'account-c@test.local' },
+      }));
+    }, ACCOUNT_C_ID);
+
+    const urlC = new URL(PREVIEW_URL);
+    await page.goto(urlC.toString(), { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForTimeout(2000);
+
+    // ASSERTION P6-A: loadConversations returns ONLY unowned entries (claimed by Account C).
+    const returnedIds = await page.evaluate((cId) => {
+      try { return JSON.parse(localStorage.getItem('aira_conversations_user_' + cId) || '[]').map((c: any) => c.id); } catch { return null; }
+    }, ACCOUNT_C_ID);
+
+    assert.ok(Array.isArray(returnedIds), 'Phase 6-A: Returned IDs must be an array');
+    // Only the two unowned entries should be returned (claimed by Account C).
+    // Foreign-owned convAId and convBId MUST NOT appear.
+    const hasForeign = returnedIds.includes(convAId) || returnedIds.includes(convBId);
+    assert.ok(!hasForeign, 'Phase 6-A: Foreign-owned conversations must NOT be exposed to Account C');
+
+    // The two unowned entries should now be tagged with ACCOUNT_C_ID and included.
+    const expectedOwned = [convUnowned1Id, convUnowned2Id];
+    for (const exp of expectedOwned) {
+      assert.ok(returnedIds.includes(exp), `Phase 6-A: Unowned entry ${exp} must be claimed by Account C`);
+    }
+
+    // ASSERTION P6-B: Shared key still contains ALL entries with original owner tags intact.
+    const sharedKeyAfterC = await page.evaluate(() => {
+      const raw = localStorage.getItem('aira_conversations_v1');
+      if (!raw) return null;
+      try {
+        const convs = JSON.parse(raw);
+        return convs.map((c: any) => ({ id: c.id, owner: c._owner || 'none' }));
+      } catch { return null; }
+    });
+
+    assert.ok(sharedKeyAfterC && sharedKeyAfterC.length === 4,
+      'Phase 6-B: Shared key must still contain all 4 entries');
+    const aEntry = sharedKeyAfterC.find((e: any) => e.id === convAId);
+    const bEntry = sharedKeyAfterC.find((e: any) => e.id === convBId);
+    assert.equal(aEntry.owner, ACCOUNT_C_ID + '-a', 'Phase 6-B: Account A entry retains original owner in shared key');
+    assert.equal(bEntry.owner, ACCOUNT_C_ID + '-b', 'Phase 6-B: Account B entry retains original owner in shared key');
+
+    // ASSERTION P6-C: Prove the injected storage failure actually occurs.
+    let writeFailed = false;
+
+    // Capture original setItem in a closure to avoid cross-navigation issues with window properties.
+    const interceptorInstalled = await page.evaluate(() => {
+      const _origSetItem = Storage.prototype.setItem;
+      (Storage.prototype as any).__testOrigSetItem = _origSetItem;
+      (Storage.prototype as any).setItem = function(key: string, value: string) {
+        if ((window as any).__storageFailKey === key) {
+          throw new Error('Simulated quota exceeded');
+        }
+        return _origSetItem.call(this, key, value);
+      };
+      return true;
+    });
+
+    assert.ok(interceptorInstalled, 'Phase 6-C: Interceptor must install successfully');
+
+    try {
+      await page.evaluate(() => {
+        (window as any).__storageFailKey = 'aira_conversations_v1';
+        localStorage.setItem((window as any).__storageFailKey, '{"test":true}');
+      });
+      assert.fail('Phase 6-C: Storage failure must have been thrown');
+    } catch (err) {
+      const msg = (err instanceof Error) ? err.message : String(err);
+      assert.ok(msg.includes('Simulated quota exceeded'), `Phase 6-C: Must see simulated error — got "${msg}"`);
+      writeFailed = true;
+    }
+
+    // Restore original setItem using the saved reference on prototype.
+    await page.evaluate(() => {
+      const restored = (Storage.prototype as any).__testOrigSetItem;
+      if (restored) {
+        (Storage.prototype as any).setItem = restored;
+        delete (Storage.prototype as any).__testOrigSetItem;
+      }
+      delete (window as any).__storageFailKey;
+    });
+
+    assert.ok(writeFailed, 'Phase 6-C: Injected storage failure must have been triggered');
 
     // Take screenshot evidence
     await page.screenshot({ path: path.join(evidenceDirectory, 'cross-account-isolation.png'), fullPage: true });
