@@ -332,10 +332,43 @@ try {
     assert.ok(lsDebug.hasLs, `Phase 6: localStorage must exist — ${JSON.stringify(lsDebug)}`);
     assert.equal(lsDebug.lsType, 'function', `Phase 6: localStorage.setItem must be a function — ${JSON.stringify(lsDebug)}`);
 
-    // Clear any owned data from earlier phases that contaminated the guest namespace,
-    // then inject unowned conversations into the ISOLATED guest key (simulating legacy guest data).
+    // Clear ALL conversation-related storage keys from earlier phases — this is the only way to get a clean slate.
+    // Without this, React's saveConversations useEffect writes stale in-memory data back during navigation,
+    // contaminating the guest namespace with Account A's foreign-owned entry BEFORE step-3 reads it.
+    await page.evaluate(() => {
+      Object.keys(localStorage).filter(k => k.includes('conversation') || k === 'aira_active_chat_id_v1').forEach(k => localStorage.removeItem(k));
+      try {
+        const dbReq = indexedDB.open('aira-db');
+        let cleared = 0;
+        dbReq.onsuccess = () => {
+          const d = dbReq.result;
+          if (d) {
+            ['conversations', 'metadata'].forEach((s) => {
+              try {
+                const tx = d.transaction(s, 'readwrite');
+                const st = tx.objectStore(s);
+                st.clear();
+                tx.oncomplete = () => { cleared++; };
+              } catch { /* ignore */ }
+            });
+            setTimeout(() => { if (cleared === 0) d.close(); }, 500);
+          }
+        };
+      } catch { /* ignore IndexedDB errors */ }
+    });
+
+    // Diagnostic: verify all conversation keys are gone before injecting unowned entries.
+    const preInjectDebug = await page.evaluate(() => ({
+      guestKey: localStorage.getItem('aira_conversations_guest_v1'),
+      sharedKey: localStorage.getItem('aira_conversations_v1'),
+      scopedKeys: Object.keys(localStorage).filter(k => k.startsWith('aira_conversations_user_')),
+      remainingLsKeys: Object.keys(localStorage),
+    }));
+    assert.equal(preInjectDebug.guestKey, null, `Phase 6: Guest key must be null before injection — found ${JSON.stringify(preInjectDebug.guestKey?.substring?.(0,80))}`);
+    assert.equal(preInjectDebug.scopedKeys.length, 0, `Phase 6: No scoped keys should remain — found ${preInjectDebug.scopedKeys.length}`);
+
+    // Inject unowned conversations into the ISOLATED guest key (simulating legacy guest data).
     await page.evaluate(({ uid1, uid2 }) => {
-      localStorage.removeItem('aira_conversations_guest_v1');
       localStorage.setItem('aira_conversations_guest_v1', JSON.stringify([
         { id: uid1, title: 'Legacy guest chat 1', createdAt: Date.now(), updatedAt: Date.now(), messages: [] },
         { id: uid2, title: 'Legacy guest chat 2', createdAt: Date.now(), updatedAt: Date.now(), messages: [] },
@@ -376,13 +409,12 @@ try {
     await page.waitForTimeout(2000);
 
     // DIAGNOSTIC: check guest key state immediately after navigation (before P6-A).
-    const postNavGuest = await page.evaluate(() => {
-      return {
-        raw: localStorage.getItem('aira_conversations_guest_v1'),
-        count: (() => { try { return JSON.parse(localStorage.getItem('aira_conversations_guest_v1') || '[]').length; } catch { return -1; } })(),
-        scopedCount: (() => { try { return JSON.parse(localStorage.getItem('aira_conversations_user_cross-account-c-user-77') || '[]').length; } catch { return -1; } }),
-      };
-    });
+    const postNavGuest = await page.evaluate((cId) => {
+      const gRaw = localStorage.getItem('aira_conversations_guest_v1');
+      let gCount = -1; try { const a = JSON.parse(gRaw || '[]'); if (Array.isArray(a)) gCount = a.length; } catch {}
+      let sCount = -1; try { const b = JSON.parse(localStorage.getItem('aira_conversations_user_' + cId) || '[]'); if (Array.isArray(b)) sCount = b.length; } catch {}
+      return { raw: gRaw, count: gCount, scopedCount: sCount };
+    }, ACCOUNT_C_ID);
     console.log('[Phase 6] Post-nav guest state:', JSON.stringify(postNavGuest, null, 2));
 
     // ASSERTION P6-A: loadConversations returns ONLY the claimed entries in Account C's scoped key.
