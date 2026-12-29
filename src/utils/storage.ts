@@ -1052,11 +1052,50 @@ export function loadConversations(userId?: string): Conversation[] {
 export function saveConversations(conversations: Conversation[], userId?: string): void {
   const key = getConversationsStorageKey(userId);
 
-  // Guard: never write to the shared guest key without a userId.
-  // Writing under aira_conversations_v1 from an unauthenticated context would
-  // overwrite foreign-owned records that authenticated users previously stored.
+  // Guard: when saving to the shared guest key without a userId (guest mode),
+  // strip any account-owned entries before persisting so we never overwrite or
+  // expose foreign-owned records.  Unowned / legacy entries are legitimate guest
+  // data and MUST be persisted for durable guest conversation storage.
   if (!userId && key === STORAGE_KEYS.CONVERSATIONS) {
     inMemoryConversations.set(key, conversations);
+
+    const safeForGuestPersist = (convs: Conversation[]) =>
+      convs.filter((c: unknown) => {
+        if (!c || typeof c !== 'object') return true; // keep non-objects (defensive)
+        const entry = c as Record<string, string | undefined>;
+        const owner = entry[CONVERSATION_OWNER_FIELD];
+        // Keep only entries with NO _owner tag (legacy / guest-created).
+        return !(typeof owner === 'string' && owner.length > 0);
+      });
+
+    const safeConvs = safeForGuestPersist(conversations);
+    if (!safeConvs.length) return; // nothing safe to persist
+
+    // Persist unowned entries to IndexedDB
+    if (isIndexedDbSupported()) {
+      void idbSet(STORES.CONVERSATIONS, key, safeConvs).catch(() => {});
+    }
+
+    // Persist unowned entries to localStorage with quota protection
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem(key, JSON.stringify(safeConvs));
+        storageHealthState.status = 'healthy';
+      } catch (e: unknown) {
+        storageHealthState.lastQuotaErrorAt = Date.now();
+        storageHealthState.status = isIndexedDbSupported() ? 'healthy' : 'degraded_quota';
+
+        const isQuota = e instanceof Error && (
+          e.name === 'QuotaExceededError' ||
+          e.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+          e.message?.toLowerCase().includes('quota')
+        );
+
+        if (isQuota) {
+          evictVerifiedLocalStorageBlobsSync();
+        }
+      }
+    }
     return;
   }
 
