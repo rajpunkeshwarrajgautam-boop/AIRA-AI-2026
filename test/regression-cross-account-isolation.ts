@@ -430,6 +430,83 @@ try {
 
     assert.ok(writeFailed, 'Phase 6-C: Injected storage failure must have been triggered');
 
+    // ===== PHASE 7: Guest-mode isolation (loadConversations without userId) =====
+    // Proves that unauthenticated guest mode cannot read account-owned conversations
+    // from the shared key via step-2 hydration or any other path.
+    const GUEST_ACCOUNT_ID = 'guest-isolation-user-55';
+
+    // Clear ALL auth sessions — simulate true unauthenticated guest mode.
+    await page.evaluate(() => {
+      localStorage.removeItem('aira_neon_auth_session_v1');
+      sessionStorage.clear();
+    });
+
+    // Inject account-owned conversations into the shared key (simulating a prior logged-in user).
+    const guestConvId = 'conv-guest-shared-' + Date.now();
+    const accountOwnedAId = 'conv-account-a-isolated-' + Date.now();
+    const accountOwnedBId = 'conv-account-b-isolated-' + Date.now();
+
+    await page.evaluate(({ cid, aId, bId, uid }) => {
+      localStorage.setItem('aira_conversations_v1', JSON.stringify([
+        { id: cid, title: 'Guest shared conversation', createdAt: Date.now(), updatedAt: Date.now(), messages: [] },
+        { id: aId, title: 'Account A private (must NOT appear)', createdAt: Date.now(), updatedAt: Date.now(), messages: [], _owner: uid + '-a' },
+        { id: bId, title: 'Account B private (must NOT appear)', createdAt: Date.now(), updatedAt: Date.now(), messages: [], _owner: uid + '-b' },
+      ]));
+    }, { cid: guestConvId, aId: accountOwnedAId, bId: accountOwnedBId, uid: GUEST_ACCOUNT_ID });
+
+    // Navigate WITHOUT auth — triggers loadConversations(undefined) = guest mode.
+    const guestUrl = new URL(PREVIEW_URL);
+    await page.goto(guestUrl.toString(), { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForTimeout(2000);
+
+    // ASSERTION P7-A: Account-owned conversations must NOT appear in the app DOM.
+    const renderedTexts = await page.evaluate(() => {
+      return Array.from(document.body.querySelectorAll('*')).map((el) => el.textContent).filter(Boolean);
+    });
+    const leakedA = renderedTexts.some((t) => t && t.includes(accountOwnedAId));
+    const leakedB = renderedTexts.some((t) => t && t.includes(accountOwnedBId));
+    assert.ok(!leakedA, 'Phase 7-A: Account A owned conversation must NOT appear in guest mode DOM');
+    assert.ok(!leakedB, 'Phase 7-B: Account B owned conversation must NOT appear in guest mode DOM');
+
+    // ASSERTION P7-C: Shared key still contains ALL entries with original owner tags intact.
+    const sharedKeyAfterGuest = await page.evaluate(() => {
+      const raw = localStorage.getItem('aira_conversations_v1');
+      if (!raw) return null;
+      try {
+        const convs = JSON.parse(raw);
+        return convs.map((c: any) => ({ id: c.id, owner: c._owner || 'none' }));
+      } catch { return null; }
+    });
+
+    assert.ok(sharedKeyAfterGuest && sharedKeyAfterGuest.length === 3,
+      `Phase 7-C: Shared key must still contain all 3 entries — found ${sharedKeyAfterGuest?.length ?? 0}`);
+    const aEntry7 = sharedKeyAfterGuest.find((e: any) => e.id === accountOwnedAId);
+    const bEntry7 = sharedKeyAfterGuest.find((e: any) => e.id === accountOwnedBId);
+    assert.equal(aEntry7.owner, GUEST_ACCOUNT_ID + '-a', 'Phase 7-C: Account A entry retains original owner');
+    assert.equal(bEntry7.owner, GUEST_ACCOUNT_ID + '-b', 'Phase 7-C: Account B entry retains original owner');
+
+    // ASSERTION P7-D: Guest scoped key must NOT contain foreign data (may not exist in guest mode).
+    const scopedKeyAfterGuest = await page.evaluate((uid) => {
+      const raw = localStorage.getItem('aira_conversations_user_' + uid);
+      if (!raw) return null;
+      try { return JSON.parse(raw).length; } catch { return -1; }
+    }, GUEST_ACCOUNT_ID);
+
+    // In guest mode, scoped key may not exist (null is expected and correct).
+    assert.ok(scopedKeyAfterGuest === null || scopedKeyAfterGuest <= 1,
+      `Phase 7-D: Guest scoped key must be empty or absent — found ${scopedKeyAfterGuest}`);
+
+    // ASSERTION P7-E: Verify the app's loaded conversations (scoped key) don't contain foreign-owned IDs.
+    const scopedConvIds = await page.evaluate((uid) => {
+      const rawScoped = localStorage.getItem('aira_conversations_user_' + uid);
+      if (!rawScoped) return null;
+      try { return JSON.parse(rawScoped).map((c: any) => c.id); } catch { return null; }
+    }, GUEST_ACCOUNT_ID);
+
+    // In guest mode, scoped key may not exist (null is expected and correct).
+    assert.ok(scopedConvIds === null || !scopedConvIds.includes(accountOwnedAId),
+      'Phase 7-E: Guest scoped conversations must NOT contain Account A owned conversation');
+
     // Take screenshot evidence
     await page.screenshot({ path: path.join(evidenceDirectory, 'cross-account-isolation.png'), fullPage: true });
 

@@ -929,14 +929,29 @@ export function loadConversations(userId?: string): Conversation[] {
     if (typeof localStorage !== 'undefined') {
       const raw = localStorage.getItem(key);
       if (raw) {
-        const parsed = JSON.parse(raw);
+        let parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          inMemoryConversations.set(key, parsed);
-          // Trigger safe background reconciliation instead of blind idbSet!
-          if (isIndexedDbSupported()) {
-            void hydrateStorageFromIndexedDb(userId);
+          // Guest mode: exclude account-owned entries from the shared key.
+          // Entries with an _owner tag belong to authenticated accounts and must not
+          // leak into unauthenticated guest mode. Only return truly shared/legacy data.
+          if (!userId) {
+            parsed = parsed.filter((c: unknown) => {
+              if (!c || typeof c !== 'object') return false;
+              const entry = c as Record<string, string | undefined>;
+              const owner = entry[CONVERSATION_OWNER_FIELD];
+              // Exclude entries that have a non-empty _owner tag (account-owned).
+              return !(typeof owner === 'string' && owner.length > 0);
+            });
           }
-          return parsed;
+
+          if (parsed.length > 0) {
+            inMemoryConversations.set(key, parsed);
+            // Trigger safe background reconciliation instead of blind idbSet!
+            if (isIndexedDbSupported()) {
+              void hydrateStorageFromIndexedDb(userId);
+            }
+            return parsed;
+          }
         }
       }
     }
