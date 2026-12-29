@@ -381,6 +381,15 @@ try {
     }
 
     // ASSERTION P6-B: Guest namespace is cleared after migration.
+    const storageDebug = await page.evaluate(() => {
+      return {
+        guestKey: localStorage.getItem('aira_conversations_guest_v1'),
+        sharedKey: localStorage.getItem('aira_conversations_v1'),
+        scopedKeys: Object.keys(localStorage).filter(k => k.startsWith('aira_conversations_user_')),
+        allStorageKeys: Object.keys(localStorage),
+      };
+    });
+
     const guestKeyAfterAuth = await page.evaluate(() => {
       return localStorage.getItem('aira_conversations_guest_v1');
     });
