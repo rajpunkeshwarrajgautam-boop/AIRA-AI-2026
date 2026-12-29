@@ -332,8 +332,10 @@ try {
     assert.ok(lsDebug.hasLs, `Phase 6: localStorage must exist — ${JSON.stringify(lsDebug)}`);
     assert.equal(lsDebug.lsType, 'function', `Phase 6: localStorage.setItem must be a function — ${JSON.stringify(lsDebug)}`);
 
-    // Inject unowned conversations into the ISOLATED guest key (simulating legacy guest data).
+    // Clear any owned data from earlier phases that contaminated the guest namespace,
+    // then inject unowned conversations into the ISOLATED guest key (simulating legacy guest data).
     await page.evaluate(({ uid1, uid2 }) => {
+      localStorage.removeItem('aira_conversations_guest_v1');
       localStorage.setItem('aira_conversations_guest_v1', JSON.stringify([
         { id: uid1, title: 'Legacy guest chat 1', createdAt: Date.now(), updatedAt: Date.now(), messages: [] },
         { id: uid2, title: 'Legacy guest chat 2', createdAt: Date.now(), updatedAt: Date.now(), messages: [] },
@@ -390,10 +392,13 @@ try {
       };
     });
 
+    // DIAGNOSTIC: log storage state before assertion
+    console.log('[P6-B DEBUG] storageDebug:', JSON.stringify(storageDebug, null, 2));
+
     const guestKeyAfterAuth = await page.evaluate(() => {
       return localStorage.getItem('aira_conversations_guest_v1');
     });
-    assert.ok(guestKeyAfterAuth === null, 'Phase 6-B: Guest key must be removed after all entries claimed');
+    assert.ok(guestKeyAfterAuth === null, `Phase 6-B: Guest key must be removed after all entries claimed. guestKey value: ${JSON.stringify(guestKeyAfterAuth?.substring(0, 200))}, allKeys: ${JSON.stringify(storageDebug.allStorageKeys)}`);
 
     // ASSERTION P6-C: Shared key is untouched (never touched by step-3 migration).
     const sharedKeyAfterAuth = await page.evaluate(() => {
