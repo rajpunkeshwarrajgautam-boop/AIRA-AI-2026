@@ -95,10 +95,9 @@ const MODE_CONTEXT: Record<WorkspaceMode, string> = {
 
 function App() {
   useAnimatedFavicon();
-  // Fallback for test harnesses: when neonAuth returns null (e.g. no auth server),
-  // check __aira_test_auth_user from localStorage as a secondary source for the user ID.
-  // This enables E2E tests to set auth context via page.evaluate() after navigation
-  // without needing to mock window.neonAuth at hydration time.
+  // Test harness fallback: when neonAuth returns null (e.g. no auth server),
+  // accept __aira_test_auth_user from localStorage or _test_user_id URL param.
+  // Only activates in absence of real auth — never bypasses a live session.
   const getInitialUserId = (): string | null => {
     // 1. Direct neonAuth call
     const direct = neonAuth.getCurrentUser()?.id || null;
