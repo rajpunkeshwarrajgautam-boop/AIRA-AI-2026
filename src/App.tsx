@@ -803,17 +803,13 @@ useEffect(() => {
               if (guestConvs && guestConvs.length > 0) {
                 conversationsOwnerRef.current = null;
                 setConversations(guestConvs);
-                console.warn(
-                  '[App] Auth error after logout — preserving guest-mode localStorage conversations'
-                );
               } else {
-                console.warn('[App] Auth error after logout; no local fallback available:', errMsg);
+                // Auth error after logout — no local fallback available
               }
             } else if (wasAuthenticated) {
               // Same epoch, still authenticated: transient auth error during login.
               // Preserve cached account state — token refresh will retry automatically.
               pendingSessionChatIdRef.current = null;
-              console.warn('[App] Transient auth error during login; preserving cached account conversations:', errMsg);
             } else {
               // Already in guest mode: transient 401 on fresh tab — no-op, local state is correct.
               console.debug('[App] Guest-mode transient auth error; ignoring');
@@ -821,7 +817,6 @@ useEffect(() => {
           } else {
             pendingSessionChatIdRef.current = null;
             // Non-auth server error (500, network timeout, etc.): cached local state remains active
-            console.warn('[App] Server fetch failed (non-auth):', errMsg);
           }
         }
       } else {
@@ -859,9 +854,6 @@ useEffect(() => {
         const shouldPreserveInMemory = (!hasRealSession && (!ownerFromNeonAuth || currentUserId !== null));
 
         if (shouldPreserveInMemory) {
-          console.warn(
-            '[App] Auth state change with no session — preserving in-memory conversations'
-          );
           transientGuestModeRef.current = true;
         } else {
           setConversations(guestConvs);

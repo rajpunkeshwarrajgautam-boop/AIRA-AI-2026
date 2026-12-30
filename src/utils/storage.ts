@@ -802,7 +802,6 @@ export async function hydrateStorageFromIndexedDb(userId?: string): Promise<Stor
     // 1. Reconcile Conversations
     try {
       const idbData = await idbGet<Conversation[]>(STORES.CONVERSATIONS, key);
-      console.error(`[hydrateStorage] scopedKey=${key} idbData=${idbData ? JSON.stringify(idbData.map((e:any) => e.id)).substring(0,200) : 'null'}`);
       let localConvs: Conversation[] = [];
       if (typeof localStorage !== 'undefined') {
         const raw = localStorage.getItem(key);
@@ -981,10 +980,6 @@ export function loadConversations(userId?: string): Conversation[] {
       } else if (testAuthUser) {
         userId = testAuthUser;
       }
-
-      if (typeof console !== 'undefined' && console.error) {
-        console.error(`[loadConversations] FALLBACK rawInput=${_rawInput ?? 'null'} hasNeonAuth=${hasNeonAuth} getCurrentUserResult=${getCurrentUserResult} testAuthUser=${testAuthUser ?? 'null'} resolvedUserId=${userId ?? 'null'}`);
-      }
     } catch {
       // Non-blocking — fall through to true guest mode
     }
@@ -996,16 +991,8 @@ export function loadConversations(userId?: string): Conversation[] {
   // This prevents cross-key contamination where cache uses shared key but storage reads from guest key.
   const cacheKey = userId ? key : getGuestConversationsStorageKey();
 
-  // DIAGNOSTIC: log execution path for test debugging
-  if (typeof console !== 'undefined' && console.error) {
-    console.error(`[loadConversations] userId=${userId ?? 'null'} key=${key} cacheKey=${cacheKey}`);
-  }
-
   // 1. Check in-memory cache first
   const cached = inMemoryConversations.get(cacheKey);
-  if (typeof console !== 'undefined' && console.error) {
-    console.error(`[loadConversations] STEP_CACHE: userId=${userId} cacheHit=${!!cached && cached.length > 0}`);
-  }
 
   if (cached && cached.length > 0) {
     return cached;
@@ -1017,13 +1004,7 @@ export function loadConversations(userId?: string): Conversation[] {
       // Guest mode reads from its ISOLATED key — never the shared key.
       // This prevents any overlap with account-owned scoped data.
       const readKey = userId ? key : getGuestConversationsStorageKey();
-      if (typeof console !== 'undefined' && console.error) {
-        console.error(`[loadConversations] STEP2: readKey=${readKey}`);
-      }
       const raw = localStorage.getItem(readKey);
-      if (typeof console !== 'undefined' && console.error) {
-        console.error(`[loadConversations] STEP2: rawFromReadKey=${raw ?? 'null'} (length=${raw?.length})`);
-      }
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -1079,15 +1060,9 @@ export function loadConversations(userId?: string): Conversation[] {
                 }
                 return filtered;
               }
-              if (typeof console !== 'undefined' && console.error) {
-                console.error(`[loadConversations] STEP2a: legacy filtered.length=${filtered.length} — returning`);
-              }
             }
           } catch { /* corrupt legacy data — ignore */ }
         }
-      }
-      if (typeof console !== 'undefined' && console.error) {
-        console.error(`[loadConversations] STEP2a: no legacy return, falling through to STEP3`);
       }
     }
   } catch {
@@ -1098,9 +1073,6 @@ export function loadConversations(userId?: string): Conversation[] {
   // also check the old shared key as a fallback source (for data written before any migration).
   if (userId) {
     const legacyRaw = localStorage.getItem(STORAGE_KEYS.CONVERSATIONS);
-    if (typeof console !== 'undefined' && console.error) {
-      console.error(`[loadConversations] STEP2b: userId=${userId} checking legacy key ${STORAGE_KEYS.CONVERSATIONS} raw=${legacyRaw ?? 'null'}`);
-    }
     try {
       if (legacyRaw) {
         try {
@@ -1164,14 +1136,8 @@ export function loadConversations(userId?: string): Conversation[] {
   const migrationDestKey = migrationUserId ? getConversationsStorageKey(migrationUserId) : key;
 
   if (migrationUserId) {
-    if (typeof console !== 'undefined' && console.error) {
-      console.error(`[loadConversations] STEP3: userId=${migrationUserId} entering guest migration`);
-    }
     try {
       const guestRaw = localStorage.getItem(getGuestConversationsStorageKey());
-      if (typeof console !== 'undefined' && console.error) {
-        console.error(`[loadConversations] STEP3: guestRaw length=${guestRaw?.length ?? 'null'}`);
-      }
       if (guestRaw) {
         const parsed = JSON.parse(guestRaw);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -1198,18 +1164,8 @@ export function loadConversations(userId?: string): Conversation[] {
               owned.push(claimed as typeof parsed[number]);
             }
           }
-          if (typeof console !== 'undefined' && console.error) {
-            console.error(`[loadConversations] STEP3: parsed.length=${parsed.length} owned.length=${owned.length}, ownedIds=[${(owned as unknown as Record<string, string | undefined>[]).map((o: any) => o.id).join(',')}]`);
-          }
-
-          // Debug: log each entry's owner before classification
-          if (typeof console !== 'undefined' && console.error) {
-            const owners = parsed.map((e: any, i: number) => `${i}:${e.id} _owner=${JSON.stringify(e._owner)}`).join('; ');
-            console.error(`[loadConversations] STEP3: entries=[${owners}]`);
-          }
 
           if (owned.length > 0) {
-            console.error(`[loadConversations] STEP3: owned.length=${owned.length}, ids=[${(owned as unknown as Record<string, string | undefined>[]).map((o: Record<string, string | undefined>) => o.id).join(',')}]`);
             inMemoryConversations.set(cacheKey, owned);
             setGuestOwner(migrationUserId);
             // Persist claimed entries to the user's scoped key — verify before cleanup.
@@ -1264,39 +1220,28 @@ export function loadConversations(userId?: string): Conversation[] {
               // Remove only the migrated record IDs from localStorage guest key, preserving unmatched foreign-owned entries.
               try {
                 const rawGuest = localStorage.getItem(guestKey);
-                console.error(`[loadConversations] partial delete: guestRaw length=${rawGuest?.length ?? 'null'}, ownedIds=[${(owned as unknown as Record<string, string | undefined>[]).map((o: Record<string, string | undefined>) => o.id).join(',')}]`);
                 if (rawGuest) {
                   const parsedGuest = JSON.parse(rawGuest);
-                  console.error(`[loadConversations] partial delete: guest entries=${parsedGuest.length}, each=[${parsedGuest.map((e: any) => `${e.id} _owner=${e._owner}`).join('; ')}]`);
                   const guestArray: typeof parsed = [];
                   for (const item of parsedGuest) {
                     if (!item || !item.id) continue;
                     const isInOwned = (owned as unknown as Record<string, string | undefined>[]).some(
                       (o: Record<string, string | undefined>) => o.id === item.id
                     );
-                    console.error(`[loadConversations] partial delete: keeping=${!isInOwned} id=${item.id}`);
                     // Keep only entries whose ID is NOT in the migrated set.
                     if (!isInOwned) {
                       guestArray.push(item);
                     }
                   }
-                  console.error(`[loadConversations] partial delete: final guestCount=${guestArray.length}`);
-                  const preOverwriteCheck = localStorage.getItem(guestKey);
-                  console.error(`[loadConversations] partial delete: wrote ${JSON.stringify(guestArray.map((e:any) => ({id:e.id, owner:e._owner})))}, verify=[${(JSON.parse(preOverwriteCheck||'[]') as any[]).map((e:any) => e.id).join(',')}]`);
-                  console.error(`[loadConversations] partial delete: guestKey="${guestKey}" typeofLS=${typeof localStorage}`);
-                  const beforeWrite = JSON.stringify(guestArray.map((e:any) => e.id));
                   localStorage.setItem(guestKey, JSON.stringify(guestArray));
-                  const afterRead = JSON.parse(localStorage.getItem(guestKey) || '[]') as any[];
-                  console.error(`[loadConversations] partial delete: IMMEDIATE_VERIFY wrote=${beforeWrite} readBack=[${afterRead.map((e:any) => e.id).join(',')}]`);
                 }
               } catch (e) {
-                console.error(`[loadConversations] partial delete error: ${e}`);
+                // Non-blocking — stale guest data is harmless
               }
 
               // Remove only the migrated record IDs from IndexedDB guest key.
               if (isIndexedDbSupported()) {
                 void idbGet(STORES.CONVERSATIONS, guestKey).then((guestData: any) => {
-                  console.error(`[loadConversations] IDB cleanup: guestData=${guestData ? JSON.stringify(guestData.map((e:any) => e.id)).substring(0,200) : 'null'}`);
                   if (!guestData || !Array.isArray(guestData)) return;
                   const remaining = guestData.filter((item: any) => {
                     if (!item || !item.id) return false;
@@ -1337,10 +1282,6 @@ export function loadConversations(userId?: string): Conversation[] {
  */
 export function saveConversations(conversations: Conversation[], userId?: string): void {
   const key = getConversationsStorageKey(userId);
-
-  if (typeof console !== 'undefined' && console.error) {
-    console.error(`[saveConversations] userId=${userId ?? 'null'} key=${key} convIds=[${(conversations as any[]).map((c:any) => c.id).join(',')}]`);
-  }
 
   // Guest mode writes to its ISOLATED namespace — never touches the shared key.
 
