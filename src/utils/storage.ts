@@ -935,50 +935,15 @@ export async function hydrateProjectsFromIndexedDb(userId?: string): Promise<Pro
  * Initiates asynchronous deterministic reconciliation with IndexedDB without blind writes.
  */
 export function loadConversations(userId?: string): Conversation[] {
-  // DIAGNOSTIC: trace auth resolution path
-  const _rawInput = userId;
   if (typeof userId === 'undefined' || userId === null) {
     try {
       const hasNeonAuth = typeof window !== 'undefined' && !!(window as any).neonAuth;
-      let getCurrentUserResult: string = 'N/A';
-      if (hasNeonAuth) {
-        const nc = (window as any).neonAuth as { getCurrentUser?: () => unknown };
-        try { getCurrentUserResult = JSON.stringify(nc.getCurrentUser?.()); } catch { getCurrentUserResult = 'error'; }
-      } else {
-        getCurrentUserResult = 'no window.neonAuth';
-      }
-
-      // Test harness transport: URL query param _test_user_id survives isolated→main-world boundary.
-      let urlTestUserId: string | null = null;
-      if (typeof window !== 'undefined' && typeof window.location?.search === 'string') {
-        try {
-          const params = new URLSearchParams(window.location.search);
-          urlTestUserId = params.get('_test_user_id');
-        } catch {}
-      }
-
-      // localStorage fallback for tests that set it post-navigation (main world).
-      let testAuthUser: string | null = null;
-      if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
-        try {
-          const rawTestAuth = localStorage.getItem('__aira_test_auth_user');
-          if (rawTestAuth) {
-            const parsed = JSON.parse(rawTestAuth);
-            testAuthUser = parsed?.id ?? null;
-          }
-        } catch {}
-      }
-
       const authUser = hasNeonAuth
         ? ((window as any).neonAuth as { getCurrentUser?: () => { id: string; email?: string } | null }).getCurrentUser?.()
         : null;
 
       if (authUser?.id) {
         userId = authUser.id;
-      } else if (urlTestUserId) {
-        userId = urlTestUserId;
-      } else if (testAuthUser) {
-        userId = testAuthUser;
       }
     } catch {
       // Non-blocking — fall through to true guest mode
@@ -1112,25 +1077,7 @@ export function loadConversations(userId?: string): Conversation[] {
 
   // 3. Authenticated user with no scoped data — migrate unowned entries from the
   // guest namespace so fresh accounts see their locally cached legacy conversations.
-  // Also run for test user IDs in URL params when userId is null (onAuthStateChange(null)
-  // may fire before React processes _test_user_id, leaving userId as null here).
-  const migrationUserId = userId ?? (() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const params = new URLSearchParams(window.location.search);
-        const testId = params.get('_test_user_id');
-        if (testId) return testId;
-      } catch {}
-      try {
-        const raw = localStorage.getItem('__aira_test_auth_user');
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed?.id) return parsed.id;
-        }
-      } catch {}
-    }
-    return null;
-  })();
+  const migrationUserId = userId ?? null;
 
   // Destination key for migration: always scoped to migrationUserId (even when userId is null).
   const migrationDestKey = migrationUserId ? getConversationsStorageKey(migrationUserId) : key;

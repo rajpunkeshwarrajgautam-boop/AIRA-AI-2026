@@ -95,30 +95,9 @@ const MODE_CONTEXT: Record<WorkspaceMode, string> = {
 
 function App() {
   useAnimatedFavicon();
-  // Test harness fallback: when neonAuth returns null (e.g. no auth server),
-  // accept __aira_test_auth_user from localStorage or _test_user_id URL param.
-  // Only activates in absence of real auth — never bypasses a live session.
   const getInitialUserId = (): string | null => {
-    // 1. Direct neonAuth call
-    const direct = neonAuth.getCurrentUser()?.id || null;
-    if (direct) return direct;
-    // 2. URL query parameter transport — survives isolated→main-world boundary
-    try {
-      if (typeof window !== 'undefined' && typeof window.location?.search === 'string') {
-        const params = new URLSearchParams(window.location.search);
-        const testUserId = params.get('_test_user_id');
-        if (testUserId) return testUserId;
-      }
-    } catch { /* non-blocking */ }
-    // 3. localStorage fallback for tests that set it post-navigation
-    try {
-      const rawTest = typeof localStorage !== 'undefined' ? localStorage.getItem('__aira_test_auth_user') : null;
-      if (rawTest) {
-        const parsed = JSON.parse(rawTest);
-        if (parsed?.id) return parsed.id;
-      }
-    } catch { /* non-blocking */ }
-    return null;
+    // Direct neonAuth call — the only production identity source.
+    return neonAuth.getCurrentUser()?.id ?? null;
   };
 
   const [currentUserId, setCurrentUserId] = useState<string | null>(() => getInitialUserId());
@@ -593,8 +572,7 @@ useEffect(() => {
   const authEpochRef = useRef(0);
   const conversationsOwnerRef = useRef<string | null>(currentUserId);
   // Tracks whether conversationsOwnerRef was set by an actual neonAuth state change.
-  // URL-based _test_user_id sets currentUserId but NOT this flag, so we can distinguish
-  // "neonAuth fired with no session after URL init" from a real logout.
+  // Distinguishes "first render with no auth" from a real logout event.
   let ownerFromNeonAuth = false;
   const projectsOwnerRef = useRef<string | null>(currentUserId);
   const settingsOwnerRef = useRef<string | null>(currentUserId);
@@ -845,11 +823,10 @@ useEffect(() => {
         // read in guest mode. Prevent setConversations from overwriting guest storage with
         // whatever loadConversations returns (which may be empty or contain only foreign entries).
         // Two conditions trigger preservation:
-        // 1) !ownerFromNeonAuth — conversationsOwnerRef was set during URL-based hydration,
-        //    not from a real auth event. neonAuth firing with null here means "no session"
-        //    rather than "user logged out".
-        // 2) currentUserId !== null — React hydrated with _test_user_id but hasn't processed
-        //    the state update yet (React batches updates synchronously).
+        // 1) !ownerFromNeonAuth — first render with no auth; neonAuth hasn't fired a real user yet,
+        //    so "no session" means initial guest state rather than a logout.
+        // 2) currentUserId !== null — an ID was set at init (from neonAuth); preserving prevents
+        //    clearing in-memory data during a genuine logout transition.
         const shouldPreserveInMemory = (!hasRealSession && (!ownerFromNeonAuth || currentUserId !== null));
 
         if (shouldPreserveInMemory) {

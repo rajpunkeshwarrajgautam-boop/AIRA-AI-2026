@@ -51,8 +51,7 @@ function recordResult(scenario: string, label: string, passed: boolean, detail?:
 async function runScenario(
   name: string,
   injectFixture: (page: Page) => Promise<void>,
-  assertPhase: (page: Page) => Promise<void>,
-  testUserId?: string
+  assertPhase: (page: Page) => Promise<void>
 ): Promise<void> {
   console.error(`[runScenario] Starting scenario ${name}`);
   const context = await (browser as Browser).newContext({ viewport: { width: 1440, height: 900 } });
@@ -93,9 +92,7 @@ async function runScenario(
     console.error(`[runScenario ${name}] injectFixture done, navigating...`);
 
     const baseNavUrl = APP_BASE_URL.startsWith('http') ? APP_BASE_URL : 'http://' + APP_BASE_URL;
-    // Auth scenarios (B/C/E) use _test_user_id URL param to survive the isolated→main-world boundary.
-    const navUrl = testUserId ? baseNavUrl + '?_test_user_id=' + encodeURIComponent(testUserId) : baseNavUrl;
-    await page.goto(navUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.goto(baseNavUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.waitForTimeout(2000);
     console.error(`[runScenario ${name}] Navigated, calling assertPhase`);
 
@@ -243,7 +240,7 @@ const scenarioB = runScenario('b', async (page) => {
     recordResult('B', 'all scoped entries owned by current user', allOwnedByCurrentUser,
       `Some scoped entries have wrong owner`);
   }
-}, TEST_USER_B);
+});
 
 // ================================================================
 // SCENARIO C: Guest migration removes only migrated records from guest key.
@@ -305,7 +302,7 @@ const scenarioC = runScenario('c', async (page) => {
   // Unowned entries should have been claimed — not remain unowned in guest key.
   recordResult('C', 'unowned entries removed from guest key after claim', !result.hasUnownedInGuest,
     `Unowned entries still in guest key (count=${result.guestCount})`);
-}, TEST_USER_C);
+});
 
 // ================================================================
 // SCENARIO D: Guest memory cache uses correct key (no cross-key contamination).
@@ -394,9 +391,10 @@ const scenarioE = runScenario('e', async (page) => {
   recordResult('E', 'foreign entry retains original owner tag', !!guestKeyAfterMigration && guestKeyAfterMigration.owner === FOREIGN_OWNER,
     `Foreign entry owner changed to ${guestKeyAfterMigration?.owner ?? 'null'}`);
 
-  // Use the test user ID (from URL param) for precise scoped key lookup instead of wildcard scan.
+  // Read the test user ID from neonAuth mock state (not URL param — injection vector removed).
   const testUserId = await page.evaluate(() => {
-    try { return new URLSearchParams(window.location.search).get('_test_user_id'); } catch { return null; }
+    const state = (window as any).__aira_neonState;
+    return state?.user?.id ?? null;
   });
   const scopedKey = testUserId ? 'aira_conversations_user_' + testUserId : null;
 
@@ -428,7 +426,7 @@ const scenarioE = runScenario('e', async (page) => {
 
   recordResult('E', 'scoped key populated after mixed migration', !!scopedData && scopedData.count >= 2,
     `Scoped key has ${scopedData?.count ?? 'null'} entries (expected >= 2)`);
-}, TEST_USER_E);
+});
 
 // ================================================================
 // SCENARIO F: Destination write-failure recovery during step-3 migration.
