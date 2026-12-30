@@ -1,6 +1,6 @@
 import type { Conversation, Project, AppSettings } from '../types';
 import { AVAILABLE_MODELS, DEFAULT_SETTINGS } from './constants';
-import { idbGet, idbSet, idbDelete, openAiraDatabase, STORES, isIndexedDbSupported } from './indexedDbStorage';
+import { idbGet, idbSet, openAiraDatabase, STORES, isIndexedDbSupported } from './indexedDbStorage';
 
 export function normalizeStoredModelId(model: unknown): AppSettings['activeModel'] {
   // Existing users can carry formerly hosted models or legacy Claude alias IDs in localStorage.
@@ -1111,11 +1111,40 @@ export function loadConversations(userId?: string): Conversation[] {
               void idbSet(STORES.CONVERSATIONS, key, owned).catch(() => {});
             }
 
-            // Only clear the guest namespace AFTER verified destination persistence.
+            // Only clear the migrated records from guest namespace AFTER verified destination persistence.
             if (writeSucceeded) {
-              try { localStorage.removeItem(getGuestConversationsStorageKey()); } catch {}
+              const guestKey = getGuestConversationsStorageKey();
+
+              // Remove only the migrated record IDs from localStorage guest key, preserving unmatched foreign-owned entries.
+              try {
+                const rawGuest = localStorage.getItem(guestKey);
+                if (rawGuest) {
+                  const guestArray: typeof parsed = [];
+                  for (const item of JSON.parse(rawGuest)) {
+                    if (!item || !item.id) continue;
+                    // Keep only entries whose ID is NOT in the migrated set.
+                    if (!(owned as unknown as Record<string, string | undefined>[]).some(
+                      (o: Record<string, string | undefined>) => o.id === item.id
+                    )) {
+                      guestArray.push(item);
+                    }
+                  }
+                  localStorage.setItem(guestKey, JSON.stringify(guestArray));
+                }
+              } catch {}
+
+              // Remove only the migrated record IDs from IndexedDB guest key.
               if (isIndexedDbSupported()) {
-                void idbDelete(STORES.CONVERSATIONS, getGuestConversationsStorageKey()).catch(() => {});
+                void idbGet(STORES.CONVERSATIONS, guestKey).then((guestData: any) => {
+                  if (!guestData || !Array.isArray(guestData)) return;
+                  const remaining = guestData.filter((item: any) => {
+                    if (!item || !item.id) return false;
+                    return !(owned as unknown as Record<string, string | undefined>[]).some(
+                      (o: Record<string, string | undefined>) => o.id === item.id
+                    );
+                  });
+                  void idbSet(STORES.CONVERSATIONS, guestKey, remaining).catch(() => {});
+                }).catch(() => {});
               }
             }
 
