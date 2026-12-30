@@ -220,6 +220,9 @@ jobs:
           test/agent-memory-account-isolation.test.ts
           test/browser-storage-migration-fidelity.test.ts
 
+      - name: Install Playwright browsers (migration isolation regression)
+        run: npx playwright install --with-deps chromium || true
+
       - name: Legacy migration isolation regression (A-F scenarios)
         timeout-minutes: 5
         env:
