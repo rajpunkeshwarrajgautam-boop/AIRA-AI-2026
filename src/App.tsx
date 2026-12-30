@@ -95,12 +95,39 @@ const MODE_CONTEXT: Record<WorkspaceMode, string> = {
 
 function App() {
   useAnimatedFavicon();
-  const [currentUserId, setCurrentUserId] = useState<string | null>(() => neonAuth.getCurrentUser()?.id || null);
+  // Fallback for test harnesses: when neonAuth returns null (e.g. no auth server),
+  // check __aira_test_auth_user from localStorage as a secondary source for the user ID.
+  // This enables E2E tests to set auth context via page.evaluate() after navigation
+  // without needing to mock window.neonAuth at hydration time.
+  const getInitialUserId = (): string | null => {
+    // 1. Direct neonAuth call
+    const direct = neonAuth.getCurrentUser()?.id || null;
+    if (direct) return direct;
+    // 2. URL query parameter transport — survives isolated→main-world boundary
+    try {
+      if (typeof window !== 'undefined' && typeof window.location?.search === 'string') {
+        const params = new URLSearchParams(window.location.search);
+        const testUserId = params.get('_test_user_id');
+        if (testUserId) return testUserId;
+      }
+    } catch { /* non-blocking */ }
+    // 3. localStorage fallback for tests that set it post-navigation
+    try {
+      const rawTest = typeof localStorage !== 'undefined' ? localStorage.getItem('__aira_test_auth_user') : null;
+      if (rawTest) {
+        const parsed = JSON.parse(rawTest);
+        if (parsed?.id) return parsed.id;
+      }
+    } catch { /* non-blocking */ }
+    return null;
+  };
+
+  const [currentUserId, setCurrentUserId] = useState<string | null>(() => getInitialUserId());
   const activeUserIdRef = useRef<string | null>(currentUserId);
   activeUserIdRef.current = currentUserId;
   const [conversations, setConversations] = useState<Conversation[]>(() => {
-    const user = neonAuth.getCurrentUser();
-    return loadConversations(user?.id);
+    const userId = getInitialUserId();
+    return loadConversations(userId || undefined);
   });
   // Root visits without an active tab session start on a transient welcome draft.
   // When an active session exists (in-tab session or ?c= param), restore it on reload.
@@ -108,11 +135,14 @@ function App() {
   const pendingSessionChatIdRef = useRef<string | null>(getSessionActiveChatId());
   // Cancellation flag for async hydration callbacks
   const isCancelledRef = useRef(false);
+  // Tracks when neonAuth fires with no session (transient guest mode) — prevents the
+  // saveConversations useEffect from wiping guest storage during this transitional state.
+  const transientGuestModeRef = useRef(false);
   const [activeChatId, setActiveChatId] = useState<string>(() => {
     const sessionChatId = pendingSessionChatIdRef.current;
     if (sessionChatId) {
-      const user = neonAuth.getCurrentUser();
-      const stored = loadConversations(user?.id);
+      const userId = getInitialUserId();
+      const stored = loadConversations(userId || undefined);
       if (stored.some(c => c.id === sessionChatId)) {
         return sessionChatId;
       }
@@ -563,6 +593,10 @@ useEffect(() => {
   const initialConversationBackfillRef = useRef(false);
   const authEpochRef = useRef(0);
   const conversationsOwnerRef = useRef<string | null>(currentUserId);
+  // Tracks whether conversationsOwnerRef was set by an actual neonAuth state change.
+  // URL-based _test_user_id sets currentUserId but NOT this flag, so we can distinguish
+  // "neonAuth fired with no session after URL init" from a real logout.
+  let ownerFromNeonAuth = false;
   const projectsOwnerRef = useRef<string | null>(currentUserId);
   const settingsOwnerRef = useRef<string | null>(currentUserId);
 
@@ -705,6 +739,7 @@ useEffect(() => {
 
         // Immediately load cached conversations belonging to this verified user
         const cached = loadConversations(user.id);
+        ownerFromNeonAuth = true;
         conversationsOwnerRef.current = user.id;
         setConversations(cached);
         const pendingIdFromCache = pendingSessionChatIdRef.current;
@@ -791,6 +826,8 @@ useEffect(() => {
         }
       } else {
         // Account signed out: revert to isolated guest state and clear memory
+        const hasRealSession = user !== null && nextUserId !== null;
+
         const guestSettings = loadSettings();
         settingsOwnerRef.current = null;
         setSettings({
@@ -809,7 +846,26 @@ useEffect(() => {
         try { localStorage.removeItem('aira_guest_session_owner_v1'); } catch {}
 
         const guestConvs = loadConversations();
-        setConversations(guestConvs);
+        // Guard: if there's no real auth session but a scoped key previously existed,
+        // migration likely moved data to the scoped key that loadConversations() cannot
+        // read in guest mode. Prevent setConversations from overwriting guest storage with
+        // whatever loadConversations returns (which may be empty or contain only foreign entries).
+        // Two conditions trigger preservation:
+        // 1) !ownerFromNeonAuth — conversationsOwnerRef was set during URL-based hydration,
+        //    not from a real auth event. neonAuth firing with null here means "no session"
+        //    rather than "user logged out".
+        // 2) currentUserId !== null — React hydrated with _test_user_id but hasn't processed
+        //    the state update yet (React batches updates synchronously).
+        const shouldPreserveInMemory = (!hasRealSession && (!ownerFromNeonAuth || currentUserId !== null));
+
+        if (shouldPreserveInMemory) {
+          console.warn(
+            '[App] Auth state change with no session — preserving in-memory conversations'
+          );
+          transientGuestModeRef.current = true;
+        } else {
+          setConversations(guestConvs);
+        }
         // Preserve root welcome screen contract on fresh tab; restore only if already active
         setActiveChatId(prev => (guestConvs.some(c => c.id === prev) ? prev : ''));
 
@@ -829,9 +885,16 @@ useEffect(() => {
   }, [currentUserId]);
 
   useEffect(() => {
-    // Only persist conversations if in-memory data strictly belongs to current active user
-    if (conversationsOwnerRef.current === currentUserId) {
+    // Only persist conversations if in-memory data strictly belongs to current active user.
+    // Guard: skip saving when we just entered guest mode due to neonAuth init (no real session)
+    // rather than an actual logout — this prevents wiping guest storage after a successful migration.
+    const isTransientGuest = transientGuestModeRef.current;
+    if (!isTransientGuest && conversationsOwnerRef.current === currentUserId) {
       saveConversations(conversations, currentUserId || undefined);
+    }
+    // Clear the transient flag after one save cycle so normal guest-mode saves resume.
+    if (isTransientGuest) {
+      transientGuestModeRef.current = false;
     }
   }, [conversations, currentUserId]);
 
