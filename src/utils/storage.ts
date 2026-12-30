@@ -937,8 +937,12 @@ export async function hydrateProjectsFromIndexedDb(userId?: string): Promise<Pro
 export function loadConversations(userId?: string): Conversation[] {
   const key = getConversationsStorageKey(userId);
 
+  // For guests, use the isolated guest key everywhere — including in-memory cache.
+  // This prevents cross-key contamination where cache uses shared key but storage reads from guest key.
+  const cacheKey = userId ? key : getGuestConversationsStorageKey();
+
   // 1. Check in-memory cache first
-  const cached = inMemoryConversations.get(key);
+  const cached = inMemoryConversations.get(cacheKey);
   if (cached && cached.length > 0) {
     return cached;
   }
@@ -953,7 +957,7 @@ export function loadConversations(userId?: string): Conversation[] {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          inMemoryConversations.set(key, parsed);
+          inMemoryConversations.set(cacheKey, parsed);
           // Trigger safe background reconciliation instead of blind idbSet!
           if (isIndexedDbSupported()) {
             void hydrateStorageFromIndexedDb(userId);
@@ -970,13 +974,41 @@ export function loadConversations(userId?: string): Conversation[] {
           try {
             const parsed = JSON.parse(legacyRaw);
             if (Array.isArray(parsed) && parsed.length > 0) {
-              // Migrate to the current key so future reads don't hit this path.
-              localStorage.setItem(readKey, legacyRaw);
-              inMemoryConversations.set(key, parsed);
-              if (isIndexedDbSupported()) {
-                void hydrateStorageFromIndexedDb(userId);
+              // Filter by ownership before exposing any legacy records.
+              const filtered: typeof parsed = [];
+              for (const conv of parsed) {
+                if (!conv || !conv.id) continue;
+                const c = conv as unknown as Record<string, string | undefined>;
+                const owner = c[CONVERSATION_OWNER_FIELD];
+
+                if (userId && userId.length > 0) {
+                  // Auth user: include only unowned or self-owned entries.
+                  if (typeof owner === 'string' && owner.length > 0) {
+                    if (owner === userId) filtered.push(conv);
+                    // Foreign-owned: skip — preserve in shared key untouched.
+                  } else {
+                    // Unowned legacy entry for auth user: claim it.
+                    c[CONVERSATION_OWNER_FIELD] = userId;
+                    filtered.push(conv);
+                  }
+                } else {
+                  // Guest mode: include only unowned entries (no _owner tag).
+                  if (typeof owner !== 'string' || owner.length === 0) {
+                    filtered.push(conv);
+                  }
+                  // Foreign-owned: skip — preserve in shared key untouched.
+                }
               }
-              return parsed;
+
+              if (filtered.length > 0) {
+                // Persist only the ownership-filtered subset to current key.
+                localStorage.setItem(readKey, JSON.stringify(filtered));
+                inMemoryConversations.set(cacheKey, filtered);
+                if (isIndexedDbSupported()) {
+                  void hydrateStorageFromIndexedDb(userId);
+                }
+                return filtered;
+              }
             }
           } catch { /* corrupt legacy data — ignore */ }
         }
@@ -994,21 +1026,33 @@ export function loadConversations(userId?: string): Conversation[] {
       if (legacyRaw) {
         try {
           const parsed = JSON.parse(legacyRaw);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            // Tag all entries with current userId and write to scoped key.
+          if (parsed.length > 0) {
+            // Filter by ownership: only include unowned or self-owned entries.
+            const filtered: typeof parsed = [];
             for (const conv of parsed) {
               if (!conv || !conv.id) continue;
               const c = conv as unknown as Record<string, string | undefined>;
-              if (!(CONVERSATION_OWNER_FIELD in c)) {
+              const owner = c[CONVERSATION_OWNER_FIELD];
+
+              if (typeof owner === 'string' && owner.length > 0) {
+                // Already tagged: include only if it belongs to this user.
+                if (owner === userId) filtered.push(conv);
+                // Foreign-owned: skip — preserve in shared key untouched.
+              } else {
+                // No owner tag (legacy): claim as current user's and include.
                 c[CONVERSATION_OWNER_FIELD] = userId;
+                filtered.push(conv);
               }
             }
-            localStorage.setItem(key, legacyRaw);
-            inMemoryConversations.set(key, parsed);
-            if (isIndexedDbSupported()) {
-              void idbSet(STORES.CONVERSATIONS, key, parsed).catch(() => {});
+
+            if (filtered.length > 0) {
+              localStorage.setItem(key, JSON.stringify(filtered));
+              inMemoryConversations.set(cacheKey, filtered);
+              if (isIndexedDbSupported()) {
+                void idbSet(STORES.CONVERSATIONS, key, filtered).catch(() => {});
+              }
+              return filtered;
             }
-            return parsed;
           }
         } catch { /* corrupt legacy data — ignore */ }
       }
@@ -1045,20 +1089,36 @@ export function loadConversations(userId?: string): Conversation[] {
           }
 
           if (owned.length > 0) {
-            inMemoryConversations.set(key, owned);
+            inMemoryConversations.set(cacheKey, owned);
             setGuestOwner(userId);
-            // Persist claimed entries to the user's scoped key.
+            // Persist claimed entries to the user's scoped key — verify before cleanup.
+            let writeSucceeded = false;
             if (typeof localStorage !== 'undefined') {
-              try { localStorage.setItem(key, JSON.stringify(owned)); } catch {}
+              try {
+                const writePayload = JSON.stringify(owned);
+                localStorage.setItem(key, writePayload);
+                // Verify the write succeeded by reading it back.
+                const restored = localStorage.getItem(key);
+                writeSucceeded = Array.isArray(JSON.parse(restored || '[]')) &&
+                  JSON.stringify(owned) === JSON.stringify(JSON.parse(restored || '[]'));
+              } catch {
+                // Write or verification failed — preserve source data intact.
+                writeSucceeded = false;
+              }
             }
+
             if (isIndexedDbSupported()) {
               void idbSet(STORES.CONVERSATIONS, key, owned).catch(() => {});
             }
-            // Clear the guest namespace — all entries have been claimed.
-            try { localStorage.removeItem(getGuestConversationsStorageKey()); } catch {}
-            if (isIndexedDbSupported()) {
-              void idbDelete(STORES.CONVERSATIONS, getGuestConversationsStorageKey()).catch(() => {});
+
+            // Only clear the guest namespace AFTER verified destination persistence.
+            if (writeSucceeded) {
+              try { localStorage.removeItem(getGuestConversationsStorageKey()); } catch {}
+              if (isIndexedDbSupported()) {
+                void idbDelete(STORES.CONVERSATIONS, getGuestConversationsStorageKey()).catch(() => {});
+              }
             }
+
             return owned;
           }
 
