@@ -628,7 +628,8 @@ export function deleteConversationRecord(id: string, userId?: string): void {
   const now = Date.now();
   recordEntityDeletion(id, 'conversation', now);
 
-  const key = getConversationsStorageKey(userId);
+  // Use isolated guest key for unauthenticated users; scoped key for auth users.
+  const key = userId ? getConversationsStorageKey(userId) : getGuestConversationsStorageKey();
   const currentConvs = inMemoryConversations.get(key) || [];
   const updated = currentConvs.filter(c => c.id !== id);
   inMemoryConversations.set(key, updated);
@@ -789,7 +790,8 @@ export interface StorageHydrationResult {
  * never overwrite newer IndexedDB state.
  */
 export async function hydrateStorageFromIndexedDb(userId?: string): Promise<StorageHydrationResult> {
-  const key = getConversationsStorageKey(userId);
+  // Use isolated guest key for unauthenticated users; scoped key for auth users.
+  const key = userId ? getConversationsStorageKey(userId) : getGuestConversationsStorageKey();
   let reconciledConvs: Conversation[] | null = null;
   let reconciledProjects: Project[] | null = null;
 
