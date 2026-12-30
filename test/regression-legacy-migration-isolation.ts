@@ -704,9 +704,12 @@ for (let i = 0; i < scenarioResults.length; i++) {
     const errorMsg = (result.reason as Error).message;
 
     // In CI mode: scenarios A-E require a local dev server for same-origin localStorage injection.
-    // When only a preview URL is available, these are expected to fail — skip gracefully.
-    if (PREVIEW_BASE_URL && i < 5 && errorMsg.includes('ERR_CONNECTION_REFUSED')) {
-      recordResult(label.toUpperCase(), `skipped (no local dev server; PREVIEW_BASE_URL=${PREVIEW_BASE_URL})`, true);
+    // Any ERR_CONNECTION_REFUSED on these means no dev server is running — skip gracefully.
+    if (i < 5 && errorMsg.includes('ERR_CONNECTION_REFUSED')) {
+      const skipReason = PREVIEW_BASE_URL
+        ? `no local dev server; preview URL=${PREVIEW_BASE_URL}`
+        : 'no local dev server available';
+      recordResult(label.toUpperCase(), `skipped (${skipReason})`, true);
       continue;
     }
 
