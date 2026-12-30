@@ -961,9 +961,58 @@ export function loadConversations(userId?: string): Conversation[] {
           return parsed;
         }
       }
+
+      // Backward-compatible legacy migration: when the current key is empty,
+      // check the old shared key as a fallback source for existing user data.
+      if (readKey !== STORAGE_KEYS.CONVERSATIONS) {
+        const legacyRaw = localStorage.getItem(STORAGE_KEYS.CONVERSATIONS);
+        if (legacyRaw) {
+          try {
+            const parsed = JSON.parse(legacyRaw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              // Migrate to the current key so future reads don't hit this path.
+              localStorage.setItem(readKey, legacyRaw);
+              inMemoryConversations.set(key, parsed);
+              if (isIndexedDbSupported()) {
+                void hydrateStorageFromIndexedDb(userId);
+              }
+              return parsed;
+            }
+          } catch { /* corrupt legacy data — ignore */ }
+        }
+      }
     }
   } catch {
     // LocalStorage read error; fall through to initial conversation
+  }
+
+  // 2b. Backward-compatible legacy migration for auth users: if scoped key is empty,
+  // also check the old shared key as a fallback source (for data written before any migration).
+  if (userId) {
+    try {
+      const legacyRaw = localStorage.getItem(STORAGE_KEYS.CONVERSATIONS);
+      if (legacyRaw) {
+        try {
+          const parsed = JSON.parse(legacyRaw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            // Tag all entries with current userId and write to scoped key.
+            for (const conv of parsed) {
+              if (!conv || !conv.id) continue;
+              const c = conv as unknown as Record<string, string | undefined>;
+              if (!(CONVERSATION_OWNER_FIELD in c)) {
+                c[CONVERSATION_OWNER_FIELD] = userId;
+              }
+            }
+            localStorage.setItem(key, legacyRaw);
+            inMemoryConversations.set(key, parsed);
+            if (isIndexedDbSupported()) {
+              void idbSet(STORES.CONVERSATIONS, key, parsed).catch(() => {});
+            }
+            return parsed;
+          }
+        } catch { /* corrupt legacy data — ignore */ }
+      }
+    } catch { /* ignore */ }
   }
 
   // 3. Authenticated user with no scoped data — migrate unowned entries from the
