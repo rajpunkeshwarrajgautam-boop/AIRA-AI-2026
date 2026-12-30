@@ -17,7 +17,7 @@ declare const process: { env?: Record<string, string | undefined> };
  *   E. Mixed-owner migration preserves foreign records intact.
  */
 
-const URL = ((process as any).env?.AIRA_FRONTEND_TEST_URL as string | undefined) || 'http://127.0.0.1:5174/';
+const APP_BASE_URL = ((process as any).env?.AIRA_FRONTEND_TEST_URL as string | undefined) || 'http://127.0.0.1:5174/';
 
 let browser: Browser | null = null;
 try {
@@ -92,7 +92,7 @@ async function runScenario(
     await injectFixture(page);
     console.error(`[runScenario ${name}] injectFixture done, navigating...`);
 
-    const baseNavUrl = URL.startsWith('http') ? URL : 'http://' + URL;
+    const baseNavUrl = APP_BASE_URL.startsWith('http') ? APP_BASE_URL : 'http://' + APP_BASE_URL;
     // Auth scenarios (B/C/E) use _test_user_id URL param to survive the isolated→main-world boundary.
     const navUrl = testUserId ? baseNavUrl + '?_test_user_id=' + encodeURIComponent(testUserId) : baseNavUrl;
     await page.goto(navUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
