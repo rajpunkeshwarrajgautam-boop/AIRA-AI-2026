@@ -1115,90 +1115,108 @@ export function loadConversations(userId?: string): Conversation[] {
           if (owned.length > 0) {
             inMemoryConversations.set(cacheKey, owned);
             setGuestOwner(migrationUserId);
-            // Persist claimed entries to the user's scoped key — verify before cleanup.
+
+            // ── Destination persistence + verification ───────────────────────────────
+            // Write to localStorage synchronously and verify.
             let writeSucceeded = false;
             if (typeof localStorage !== 'undefined') {
               try {
                 const writePayload = JSON.stringify(owned);
                 localStorage.setItem(migrationDestKey, writePayload);
-                // Verify the write succeeded by reading it back.
                 const restored = localStorage.getItem(migrationDestKey);
                 writeSucceeded = Array.isArray(JSON.parse(restored || '[]')) &&
                   JSON.stringify(owned) === JSON.stringify(JSON.parse(restored || '[]'));
               } catch {
-                // Write or verification failed — preserve source data intact.
                 writeSucceeded = false;
               }
             }
 
-            // Verify IndexedDB destination persistence before proceeding with source cleanup.
-            // loadConversations is synchronous (returns Conversation[]), so we use Promise chaining
-            // to verify the write and clean up on failure — localStorage verification gates the sync path.
-            if (isIndexedDbSupported()) {
-              const writePromise = idbSet(STORES.CONVERSATIONS, key, owned)
-                .then(() => idbGet(STORES.CONVERSATIONS, key))
-                .then((verifyData: unknown) => {
-                  const ok = Array.isArray(verifyData) &&
-                    JSON.stringify(owned) === JSON.stringify(verifyData);
-                  if (!ok) {
-                    // Verification failed — clean up the failed destination write.
-                    void idbDelete(STORES.CONVERSATIONS, key).catch(() => {});
-                    if (typeof localStorage !== 'undefined') {
-                      try { localStorage.removeItem(migrationDestKey); } catch {}
-                    }
-                  }
-                  return ok;
-                })
-                .catch(() => false);
-
-              // If verification succeeds later, re-write in case the first write was lost.
-              writePromise.then((ok: boolean) => {
-                if (ok) void idbSet(STORES.CONVERSATIONS, key, owned).catch(() => {});
-              });
-            } else {
-              // No IndexedDB support — localStorage write is the only destination.
-            }
-
-            // Proceed with source cleanup when synchronous verification passes.
-            // Async IDB verification will clean up on failure via the promise chain above.
+            // Verify IndexedDB destination persistence. Source cleanup is deferred to a
+            // microtask that only runs after BOTH localStorage AND IDB verification succeed,
+            // preventing the race where sync source cleanup fires before async IDB fails.
             if (writeSucceeded) {
               const guestKey = getGuestConversationsStorageKey();
 
-              // Remove only the migrated record IDs from localStorage guest key, preserving unmatched foreign-owned entries.
-              try {
-                const rawGuest = localStorage.getItem(guestKey);
-                if (rawGuest) {
-                  const parsedGuest = JSON.parse(rawGuest);
-                  const guestArray: typeof parsed = [];
-                  for (const item of parsedGuest) {
-                    if (!item || !item.id) continue;
-                    const isInOwned = (owned as unknown as Record<string, string | undefined>[]).some(
-                      (o: Record<string, string | undefined>) => o.id === item.id
-                    );
-                    // Keep only entries whose ID is NOT in the migrated set.
-                    if (!isInOwned) {
-                      guestArray.push(item);
-                    }
-                  }
-                  localStorage.setItem(guestKey, JSON.stringify(guestArray));
-                }
-              } catch (e) {
-                // Non-blocking — stale guest data is harmless
-              }
-
-              // Remove only the migrated record IDs from IndexedDB guest key.
               if (isIndexedDbSupported()) {
-                void idbGet(STORES.CONVERSATIONS, guestKey).then((guestData: any) => {
-                  if (!guestData || !Array.isArray(guestData)) return;
-                  const remaining = guestData.filter((item: any) => {
-                    if (!item || !item.id) return false;
-                    return !(owned as unknown as Record<string, string | undefined>[]).some(
-                      (o: Record<string, string | undefined>) => o.id === item.id
-                    );
-                  });
-                  void idbSet(STORES.CONVERSATIONS, guestKey, remaining).catch(() => {});
-                }).catch(() => {});
+                // Queue deferred cleanup — it runs only after this microtask tick completes,
+                // giving the verification promise time to settle first.
+                Promise.resolve().then(() => {
+                  return idbSet(STORES.CONVERSATIONS, key, owned)
+                    .then(() => idbGet(STORES.CONVERSATIONS, key))
+                    .then((verifyData: unknown) => {
+                      const ok = Array.isArray(verifyData) &&
+                        JSON.stringify(owned) === JSON.stringify(verifyData);
+
+                      if (!ok) {
+                        // Destination verification failed — clean up the bad write.
+                        void idbDelete(STORES.CONVERSATIONS, key).catch(() => {});
+                        try { localStorage.removeItem(migrationDestKey); } catch {}
+                        return false;
+                      }
+                      return true;
+                    })
+                    .catch(() => false)
+                    .then((idbOk: boolean) => {
+                      // Only clean source if BOTH destinations are verified.
+                      if (idbOk) {
+                        // Clean up migrated IDs from guest namespace (source preservation).
+                        try {
+                          const rawGuest = localStorage.getItem(guestKey);
+                          if (rawGuest) {
+                            const parsedGuest = JSON.parse(rawGuest);
+                            const guestArray: typeof parsed = [];
+                            for (const item of parsedGuest) {
+                              if (!item || !item.id) continue;
+                              const isInOwned = owned.some(
+                                (o: Record<string, string | undefined>) => o.id === item.id
+                              );
+                              if (!isInOwned) guestArray.push(item);
+                            }
+                            localStorage.setItem(guestKey, JSON.stringify(guestArray));
+                          }
+                        } catch { /* stale guest data is harmless */ }
+
+                        if (isIndexedDbSupported()) {
+                          void idbGet(STORES.CONVERSATIONS, guestKey).then((guestData: any) => {
+                            if (!guestData || !Array.isArray(guestData)) return;
+                            const remaining = guestData.filter((item: any) => {
+                              if (!item || !item.id) return false;
+                              return !owned.some(
+                                (o: Record<string, string | undefined>) => o.id === item.id
+                              );
+                            });
+                            void idbSet(STORES.CONVERSATIONS, guestKey, remaining).catch(() => {});
+                          }).catch(() => {});
+                        }
+                      } else {
+                        // IDB verification failed — preserve source data intact.
+                        // Also remove the bad localStorage destination write.
+                        try { localStorage.removeItem(migrationDestKey); } catch {}
+                      }
+                    });
+                });
+              } else {
+                // No IndexedDB support — localStorage is the only destination; safe to clean source.
+                try {
+                  const rawGuest = localStorage.getItem(guestKey);
+                  if (rawGuest) {
+                    const parsedGuest = JSON.parse(rawGuest);
+                    const guestArray: typeof parsed = [];
+                    for (const item of parsedGuest) {
+                      if (!item || !item.id) continue;
+                      const isInOwned = owned.some(
+                        (o: Record<string, string | undefined>) => o.id === item.id
+                      );
+                      if (!isInOwned) guestArray.push(item);
+                    }
+                    localStorage.setItem(guestKey, JSON.stringify(guestArray));
+                  }
+                } catch { /* stale guest data is harmless */ }
+
+                // No IndexedDB guest key to clean.
               }
+            } else {
+              // localStorage write failed — preserve source and destination intact.
             }
 
             return owned;
