@@ -220,6 +220,15 @@ jobs:
           test/agent-memory-account-isolation.test.ts
           test/browser-storage-migration-fidelity.test.ts
 
+      - name: Install Playwright browsers (migration isolation regression)
+        run: npx playwright install --with-deps chromium || true
+
+      - name: Legacy migration isolation regression (A-F scenarios)
+        timeout-minutes: 5
+        env:
+          PREVIEW_BASE_URL: ${{ github.event.pull_request && format('https://{0}--aira-frontend.vercel.app', github.event.pull_request.number) || '' }}
+        run: npx tsx test/regression-legacy-migration-isolation.ts
+
       - name: Projects storage synchronous fidelity and thenable deadlock regression
         timeout-minutes: 7
         run: npm run test:projects-storage-regression

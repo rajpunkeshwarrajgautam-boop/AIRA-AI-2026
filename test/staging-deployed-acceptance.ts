@@ -51,7 +51,7 @@ try {
       await input.waitFor({ state: 'visible', timeout: 25000 });
       // Inject fixture data into localStorage, then do a full reload so React's lazy
       // state initializer (useState(() => loadConversations(...))) picks it up on mount.
-      await page.evaluate(() => {
+      await page.evaluate(({ chatId }) => {
         const messages = Array.from({ length: 48 }, (_, i) => ({
           id: 'stage-scroll-' + i,
           role: i % 2 === 0 ? 'user' : 'assistant',
@@ -60,27 +60,27 @@ try {
             : 'Staging fixture ' + i + ' ' + 'Content for long chat scroll. '.repeat(25),
           timestamp: Date.now() + i
         }));
-        const chat = { id:'staging-deployed-fixture', title:'Deployed staging acceptance',
+        const chat = { id: chatId, title:'Deployed staging acceptance',
           createdAt:Date.now(), updatedAt:Date.now(), messages };
 
-        // Always write to guest key. Also detect active user session and write to the
-        // user-scoped key so React picks up fixtures regardless of auth state.
+        // Always write to BOTH guest key and a synthetic user-scoped key.
+        // This ensures React picks up fixtures regardless of auth state:
+        // - Guest key: loaded when no auth session exists
+        // - User-scoped key: loaded when a fake NeonAuth session is present but
+        //   the user has zero prior server conversations (storage layer falls back
+        //   to guest key, but having data in both keys avoids any ambiguity).
+        const FAKE_USER_ID = 'staging-acceptance-fake-user';
         localStorage.setItem('aira_conversations_v1', JSON.stringify([chat]));
+        localStorage.setItem('aira_conversations_user_' + FAKE_USER_ID, JSON.stringify([chat]));
         localStorage.setItem('aira_active_chat_id_v1', chat.id);
         sessionStorage.setItem('aira_active_chat_session', chat.id);
 
-        const sessionRaw = localStorage.getItem('aira_neon_auth_session_v1');
-        if (sessionRaw) {
-          try {
-            const parsed = JSON.parse(sessionRaw);
-            if (parsed && parsed.user && parsed.user.id) {
-              const userKey = 'aira_conversations_user_' + parsed.user.id;
-              localStorage.setItem(userKey, JSON.stringify([chat]));
-              localStorage.setItem('aira_active_chat_id_v1', chat.id);
-            }
-          } catch {}
-        }
-      });
+        // Also inject a fake NeonAuth session so the `if (user)` branch is taken.
+        // This simulates ensureGuestSession succeeding — the scenario that triggers the bug path.
+        localStorage.setItem('aira_neon_auth_session_v1', JSON.stringify({
+          user: { id: FAKE_USER_ID, email: 'staging-acceptance@test.local' },
+        }));
+      }, { chatId: 'staging-deployed-fixture' });
       const chatUrl = new URL(parsed.toString());
       chatUrl.searchParams.set('c', 'staging-deployed-fixture');
 
@@ -208,6 +208,30 @@ try {
       // checking conversation selection and the theme controls.
       const sidebarOpener = page.getByRole('button', { name: 'Open sidebar navigation' });
       if (await sidebarOpener.isVisible().catch(() => false)) await sidebarOpener.click();
+
+      // At narrow viewports (<1280 px) the sidebar renders as a right-side drawer
+      // animated with Framer Motion.  The conversation buttons live inside that
+      // drawer and are not hit-testable until the spring animation places them at
+      // x=0 (fully on-screen).  Wait for the drawer to arrive before querying its
+      // children — otherwise Playwright's accessibility tree reports no matching
+      // button because every item is still off-screen.
+      if (viewport.width < 1280) {
+        await page.waitForFunction(() => {
+          const drawer = document.querySelector('[data-testid="sidebar-drawer"]');
+          if (!drawer) return false;
+          const box = drawer.getBoundingClientRect();
+          return box.left >= -1 && Math.abs(box.right - window.innerWidth) <= 1 && box.width > 150;
+        }, { timeout: 6000 });
+
+        // Also wait for at least one conversation button to be rendered inside the drawer.
+        // The list items use staggered Framer Motion animations that may not have completed
+        // even after the drawer itself has arrived in viewport.
+        await page.waitForFunction(() => {
+          const buttons = document.querySelectorAll('[data-testid="sidebar-drawer"] button[aria-label^="Open conversation:"]');
+          return buttons.length > 0;
+        }, { timeout: 5000 });
+      }
+
       const conversationButton = page.getByRole('button', { name: 'Open conversation: Deployed staging acceptance' });
       await conversationButton.waitFor({ state: 'visible', timeout: 15000 });
       await conversationButton.focus();
