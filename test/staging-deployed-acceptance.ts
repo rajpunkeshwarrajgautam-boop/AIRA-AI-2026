@@ -65,12 +65,12 @@ try {
 
         // Always write to BOTH guest key and a synthetic user-scoped key.
         // This ensures React picks up fixtures regardless of auth state:
-        // - Guest key: loaded when no auth session exists
+        // - Guest key (aira_conversations_guest_v1): loaded when no auth session exists.
+        //   The app reads from this key in guest mode via getGuestConversationsStorageKey().
         // - User-scoped key: loaded when a fake NeonAuth session is present but
-        //   the user has zero prior server conversations (storage layer falls back
-        //   to guest key, but having data in both keys avoids any ambiguity).
+        //   the user has zero prior server conversations.
         const FAKE_USER_ID = 'staging-acceptance-fake-user';
-        localStorage.setItem('aira_conversations_v1', JSON.stringify([chat]));
+        localStorage.setItem('aira_conversations_guest_v1', JSON.stringify([chat]));
         localStorage.setItem('aira_conversations_user_' + FAKE_USER_ID, JSON.stringify([chat]));
         localStorage.setItem('aira_active_chat_id_v1', chat.id);
         sessionStorage.setItem('aira_active_chat_session', chat.id);
@@ -124,7 +124,7 @@ try {
           // Check for any math-related elements.
           const mathEls = Array.from(document.querySelectorAll('.aira-math-block, .aira-math-embedded'));
           // Capture localStorage state to detect if fixture data was overwritten by async hydration.
-          const convRaw = localStorage.getItem('aira_conversations_v1');
+          const convRaw = localStorage.getItem('aira_conversations_guest_v1');
           let convData: unknown = null;
           try { convData = JSON.parse(convRaw || '[]'); } catch {}
           return {
