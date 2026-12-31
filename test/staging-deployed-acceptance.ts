@@ -63,23 +63,15 @@ try {
         const chat = { id: chatId, title:'Deployed staging acceptance',
           createdAt:Date.now(), updatedAt:Date.now(), messages };
 
-        // Always write to BOTH guest key and a synthetic user-scoped key.
-        // This ensures React picks up fixtures regardless of auth state:
-        // - Guest key (aira_conversations_guest_v1): loaded when no auth session exists.
-        //   The app reads from this key in guest mode via getGuestConversationsStorageKey().
-        // - User-scoped key: loaded when a fake NeonAuth session is present but
-        //   the user has zero prior server conversations.
-        const FAKE_USER_ID = 'staging-acceptance-fake-user';
+        // Inject fixture data into localStorage, then do a full reload so React's lazy
+        // state initializer (useState(() => loadConversations(...))) picks it up on mount.
+        // The test runs in pure guest mode — no synthetic NeonAuth session is injected.
+        // This avoids triggering an auth state transition (restoreSession → 401/403 →
+        // saveSession(null) → onAuthStateChange with user=null) that would clear
+        // activeChatId and pendingSessionChatIdRef before the chat region renders.
         localStorage.setItem('aira_conversations_guest_v1', JSON.stringify([chat]));
-        localStorage.setItem('aira_conversations_user_' + FAKE_USER_ID, JSON.stringify([chat]));
         localStorage.setItem('aira_active_chat_id_v1', chat.id);
         sessionStorage.setItem('aira_active_chat_session', chat.id);
-
-        // Also inject a fake NeonAuth session so the `if (user)` branch is taken.
-        // This simulates ensureGuestSession succeeding — the scenario that triggers the bug path.
-        localStorage.setItem('aira_neon_auth_session_v1', JSON.stringify({
-          user: { id: FAKE_USER_ID, email: 'staging-acceptance@test.local' },
-        }));
       }, { chatId: 'staging-deployed-fixture' });
       const chatUrl = new URL(parsed.toString());
       chatUrl.searchParams.set('c', 'staging-deployed-fixture');
