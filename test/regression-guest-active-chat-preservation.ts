@@ -139,8 +139,8 @@ try {
     );
     assert.equal(storedActiveChat, chatId, 'activeChatId must be preserved');
 
-    // ASSERTION 5: Conversation list must not be empty (proves conversations weren't wiped)
-    // Check the guest key since we only wrote there to force step-3 fallback.
+    // ASSERTION 5: Conversation list must not be empty (proves conversations weren't wiped).
+    // Shared key is preserved untouched — migration only reads from it, never wipes it.
     const convCount = await page.evaluate(() => {
       const raw = localStorage.getItem('aira_conversations_v1');
       if (!raw) return -1;
@@ -148,16 +148,30 @@ try {
     });
     assert.ok(convCount > 0, `Conversation list must not be empty but found ${convCount}`);
 
-    // ASSERTION 6: Verify owner tag was set on guest conversations (cross-account isolation)
-    const hasOwnerTag = await page.evaluate(() => {
-      const raw = localStorage.getItem('aira_conversations_v1');
-      if (!raw) return false;
-      try {
-        const convs = JSON.parse(raw);
-        return typeof (convs[0] as any)._owner === 'string' && (convs[0] as any)._owner.length > 0;
-      } catch { return false; }
-    });
-    assert.ok(hasOwnerTag, 'Guest conversations must have _owner tag after step-3 migration');
+    // ASSERTION 6: Verify owner tag was set on migrated conversations (cross-account isolation).
+    // The auth user claims unowned entries from the shared key and writes them to the user-scoped key.
+    const userId = 'fake-regression-user-id-12345';
+    const scopedKey = `aira_conversations_user_${userId}`;
+    const scopedRaw = await page.evaluate((key) => localStorage.getItem(key), scopedKey);
+    assert.ok(scopedRaw, `User-scoped key ${scopedKey} must exist after migration`);
+    const scopedConvs = JSON.parse(scopedRaw || '[]');
+    assert.ok(
+      scopedConvs.length > 0,
+      'User-scoped key must contain migrated conversations'
+    );
+    assert.ok(
+      scopedConvs.every((c) => typeof c._owner === 'string' && c._owner === userId),
+      'All migrated entries must have _owner tag set to current user'
+    );
+
+    // ASSERTION 6b: Shared key must be preserved untouched (no cross-account data modification).
+    const sharedRaw = await page.evaluate(() => localStorage.getItem('aira_conversations_v1'));
+    assert.ok(sharedRaw, 'Shared key must be preserved after migration');
+    const sharedConvs = JSON.parse(sharedRaw || '[]');
+    assert.ok(
+      sharedConvs.length > 0,
+      'Shared key entries must be preserved (not wiped by migration)'
+    );
 
     console.log('PASS: regression-guest-active-chat — activeChatId preserved despite authed account with zero server conversations (step-3 guest fallback verified)');
   } finally { await context.close(); }
