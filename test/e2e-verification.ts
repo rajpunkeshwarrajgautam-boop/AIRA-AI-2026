@@ -1,8 +1,10 @@
 import { chromium } from 'playwright';
 
+const channel: 'msedge' | undefined = (process.env.PLAYWRIGHT_CHANNEL as 'msedge' | undefined) || (process.platform === 'win32' ? 'msedge' : undefined);
+
 async function runE2E() {
   process.stdout.write('Starting Playwright E2E UI Verification...\n');
-  const browser = await chromium.launch({ headless: true, channel: 'msedge' });
+  const browser = await chromium.launch({ headless: true, channel });
   const context = await browser.newContext();
   const page = await context.newPage();
 
@@ -60,7 +62,7 @@ async function runE2E() {
           modelUsed: 'nvidia/nemotron-3-super-120b-a12b'
         }]
       };
-      localStorage.setItem('aira_conversations_v1', JSON.stringify([conversation]));
+      localStorage.setItem('aira_conversations_guest_v1', JSON.stringify([conversation]));
       localStorage.setItem('aira_active_chat_id_v1', conversation.id);
     })()`);
     await page.reload({ waitUntil: 'domcontentloaded' });
@@ -133,7 +135,7 @@ async function runE2E() {
         updatedAt: now,
         messages
       };
-      localStorage.setItem('aira_conversations_v1', JSON.stringify([conversation]));
+      localStorage.setItem('aira_conversations_guest_v1', JSON.stringify([conversation]));
       localStorage.setItem('aira_active_chat_id_v1', conversation.id);
     })()`);
     await page.reload({ waitUntil: 'domcontentloaded' });

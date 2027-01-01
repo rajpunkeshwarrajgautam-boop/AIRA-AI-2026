@@ -1,0 +1,43 @@
+- generic [ref=f14e3]:
+  - link "Skip to chat" [ref=f14e4] [cursor=pointer]:
+    - /url: "#aira-chat-input"
+  - main [ref=f14e5]:
+    - generic [ref=f14e6]:
+      - generic [ref=f14e8]:
+        - button "Open sidebar navigation" [ref=f14e9] [cursor=pointer]
+        - img "AIRA Identity" [ref=f14e13]
+      - generic [ref=f14e24]:
+        - button "Bookmark conversation" [ref=f14e25] [cursor=pointer]
+        - button "Share conversation" [ref=f14e28] [cursor=pointer]
+    - region "Welcome to AIRA" [ref=f14e36]:
+      - img "AIRA Identity" [ref=f14e38]
+      - heading "What are we working on?" [level=1] [ref=f14e52]
+      - paragraph [ref=f14e53]: Ask a question, write code, or start an agent.
+      - group "Start with AIRA" [ref=f14e54]:
+        - button "Research" [ref=f14e55] [cursor=pointer]
+        - button "Code" [ref=f14e56] [cursor=pointer]
+        - button "Automate" [ref=f14e57] [cursor=pointer]
+      - button "Start with a blank chat" [ref=f14e58] [cursor=pointer]
+      - group [ref=f14e59]:
+        - 'generic "Welcome style: Minimal" [ref=f14e60] [cursor=pointer]'
+    - generic [ref=f14e62]:
+      - generic [ref=f14e63]:
+        - status [ref=f14e64]: "Chat mode. Natural language reasoning and capability dispatch. Selected model: Aira Auto."
+        - textbox "Message Aira" [ref=f14e65]:
+          - /placeholder: Ask anything, conduct research, or request visual creations...
+        - generic [ref=f14e66]:
+          - generic [ref=f14e67]:
+            - button "Attach documents or images" [ref=f14e68] [cursor=pointer]
+            - group "Execution Mode" [ref=f14e71]:
+              - button "Chat" [pressed] [ref=f14e72] [cursor=pointer]
+              - button "Agent PLUS" [ref=f14e76] [cursor=pointer]:
+                - generic [ref=f14e80]: Agent
+                - generic [ref=f14e81]: PLUS
+            - button "Normal" [ref=f14e87] [cursor=pointer]
+          - generic [ref=f14e92]:
+            - button "Aira Auto Router · 128K tokens" [ref=f14e95] [cursor=pointer]:
+              - generic [ref=f14e100]:
+                - generic [ref=f14e101]: Aira Auto
+                - generic [ref=f14e103]: Router · 128K tokens
+            - button "Send message" [disabled] [ref=f14e107]
+      - generic [ref=f14e110]: Aira can make mistakes. Verify important information.

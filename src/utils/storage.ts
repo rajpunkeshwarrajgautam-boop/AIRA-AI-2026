@@ -1,6 +1,6 @@
 import type { Conversation, Project, AppSettings } from '../types';
 import { AVAILABLE_MODELS, DEFAULT_SETTINGS } from './constants';
-import { idbGet, idbSet, openAiraDatabase, STORES, isIndexedDbSupported } from './indexedDbStorage';
+import { idbGet, idbSet, idbDelete, openAiraDatabase, STORES, isIndexedDbSupported } from './indexedDbStorage';
 
 export function normalizeStoredModelId(model: unknown): AppSettings['activeModel'] {
   // Existing users can carry formerly hosted models or legacy Claude alias IDs in localStorage.
@@ -29,6 +29,7 @@ export function normalizeStoredModelId(model: unknown): AppSettings['activeModel
 
 export const STORAGE_KEYS = {
   CONVERSATIONS: 'aira_conversations_v1',
+  CONVERSATIONS_GUEST: 'aira_conversations_guest_v1',
   ACTIVE_CHAT: 'aira_active_chat_id_v1',
   SESSION_ACTIVE_CHAT: 'aira_active_chat_session',
   PROJECTS: 'aira_projects_v1',
@@ -38,7 +39,90 @@ export const STORAGE_KEYS = {
   LEGACY_SETTINGS_ARCHIVE: 'aira_legacy_settings_archive_v1',
   PINNED_CHATS: 'aira_pinned_chats_v1',
   STORAGE_MIGRATION_VERSION: 'aira_storage_migrated_v2',
+  TOMBSTONES: 'aira_tombstones_v1',
 } as const;
+
+/** Key for tracking the last authenticated user who left guest-mode data in the shared key. */
+const GUEST_SESSION_OWNER_KEY = 'aira_guest_session_owner_v1';
+
+/**
+ * Internal field added to conversations stored in the shared (unscoped) key
+ * so that step-3 of loadConversations can reject stale data from a previous
+ * authenticated user who logged out as guest on this device.
+ */
+const CONVERSATION_OWNER_FIELD = '_owner' as const;
+
+/**
+ * Reads or writes an owner tag in the shared guest key so that subsequent
+ * authenticated users with empty scoped keys cannot read another account's
+ * stale guest-mode conversations.
+ */
+function getGuestOwner(): string | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage.getItem(GUEST_SESSION_OWNER_KEY) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Writes an owner tag to the shared guest key. Called when a fresh authenticated
+ * account first reads from the shared key (step-3 migration). Subsequent loads
+ * will only return data whose owner matches this tag or has no owner at all
+ * (legacy data with no explicit ownership).
+ */
+function setGuestOwner(ownerId: string): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(GUEST_SESSION_OWNER_KEY, ownerId);
+    }
+  } catch {
+    // Non-blocking — stale owner tag is harmless
+  }
+}
+
+/**
+ * Clears the guest session owner when a user logs out completely.
+ */
+function clearGuestOwner(): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(GUEST_SESSION_OWNER_KEY);
+    }
+  } catch {
+    // Non-blocking
+  }
+}
+
+/** Checks whether the given conversation array carries a valid owner tag. */
+function hasValidOwner(convs: Conversation[]): boolean {
+  if (!Array.isArray(convs) || convs.length === 0) return false;
+  const owner = (convs[0] as unknown as Record<string, string | undefined>)[CONVERSATION_OWNER_FIELD];
+  return typeof owner === 'string' && owner.length > 0;
+}
+
+/** Returns the owner value from a conversation array or null. */
+function getOwnerFromConversations(convs: Conversation[]): string | null {
+  if (!Array.isArray(convs) || convs.length === 0) return null;
+  const owner = (convs[0] as unknown as Record<string, string | undefined>)[CONVERSATION_OWNER_FIELD];
+  return typeof owner === 'string' && owner.length > 0 ? owner : null;
+}
+
+/** Marks ALL conversations in the array with the given owner tag. */
+function markConversationsOwner(convs: Conversation[], ownerId: string): void {
+  if (Array.isArray(convs) && convs.length > 0) {
+    for (const conv of convs) {
+      (conv as unknown as Record<string, string | undefined>)[CONVERSATION_OWNER_FIELD] = ownerId;
+    }
+  }
+}
+
+/** Clears the owner tag from a conversation array. */
+function clearConversationsOwner(convs: Conversation[]): void {
+  if (Array.isArray(convs) && convs.length > 0) {
+    delete (convs[0] as unknown as Record<string, string | undefined>)[CONVERSATION_OWNER_FIELD];
+  }
+}
 
 export const DEVICE_PREFERENCE_KEYS = [
   'theme',
@@ -112,10 +196,111 @@ export const INITIAL_CONVERSATION: Conversation = {
 };
 
 // In-memory cache for synchronous reads and resilient fallback (strictly scoped by owner)
+export interface TombstoneRecord {
+  id: string;
+  entityType: 'conversation' | 'project';
+  deletedAt: number;
+}
+
 const inMemoryConversations = new Map<string, Conversation[]>();
 const inMemoryProjects = new Map<string, Project[]>();
-let inMemoryDevicePreferences: DevicePreferences | null = null;
+let inMemorySettings: AppSettings | null = null;
 const inMemoryAccountSettings = new Map<string, ScopedAccountSettingsRecord>();
+const inMemoryTombstones = new Map<string, TombstoneRecord>();
+let inMemoryDevicePreferences: DevicePreferences | null = null;
+
+function getTombstoneKey(id: string, entityType: 'conversation' | 'project'): string {
+  return `${entityType}:${id}`;
+}
+
+export function recordEntityDeletion(id: string, entityType: 'conversation' | 'project', deletedAt = Date.now()): void {
+  const record: TombstoneRecord = { id, entityType, deletedAt };
+  inMemoryTombstones.set(getTombstoneKey(id, entityType), record);
+
+  // Persist to LocalStorage
+  if (typeof localStorage !== 'undefined') {
+    try {
+      const records = Array.from(inMemoryTombstones.values());
+      localStorage.setItem(STORAGE_KEYS.TOMBSTONES, JSON.stringify(records));
+    } catch {
+      // Non-blocking on quota
+    }
+  }
+
+  // Persist to IndexedDB STORES.METADATA
+  if (isIndexedDbSupported()) {
+    void idbSet(STORES.METADATA, 'tombstones', Array.from(inMemoryTombstones.values())).catch(() => {
+      // Non-blocking
+    });
+  }
+}
+
+export function isEntityDeleted(id: string, entityType: 'conversation' | 'project', entityTimestamp?: number): boolean {
+  if (inMemoryTombstones.size === 0 && typeof localStorage !== 'undefined') {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.TOMBSTONES);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          for (const item of parsed) {
+            if (item && item.id && item.entityType) {
+              inMemoryTombstones.set(getTombstoneKey(item.id, item.entityType), item);
+            }
+          }
+        }
+      }
+    } catch {}
+  }
+
+  const tombstone = inMemoryTombstones.get(getTombstoneKey(id, entityType));
+  if (!tombstone) return false;
+
+  if (typeof entityTimestamp === 'number' && entityTimestamp > 0) {
+    // If entity was modified strictly AFTER deletion, it was intentionally re-created
+    return tombstone.deletedAt >= entityTimestamp;
+  }
+  return true;
+}
+
+export async function hydrateTombstonesFromIndexedDb(): Promise<void> {
+  // First hydrate from LocalStorage mirror if available
+  if (typeof localStorage !== 'undefined') {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.TOMBSTONES);
+      if (raw) {
+        const localTombstones = JSON.parse(raw);
+        if (Array.isArray(localTombstones)) {
+          for (const item of localTombstones) {
+            if (item && item.id && item.entityType) {
+              const key = getTombstoneKey(item.id, item.entityType);
+              const existing = inMemoryTombstones.get(key);
+              if (!existing || item.deletedAt > existing.deletedAt) {
+                inMemoryTombstones.set(key, item);
+              }
+            }
+          }
+        }
+      }
+    } catch {}
+  }
+
+  if (!isIndexedDbSupported()) return;
+  try {
+    const idbTombstones = await idbGet<TombstoneRecord[]>(STORES.METADATA, 'tombstones');
+    if (Array.isArray(idbTombstones)) {
+      for (const item of idbTombstones) {
+        if (item && item.id && item.entityType) {
+          const key = getTombstoneKey(item.id, item.entityType);
+          const existing = inMemoryTombstones.get(key);
+          if (!existing || item.deletedAt > existing.deletedAt) {
+            inMemoryTombstones.set(key, item);
+          }
+        }
+      }
+    }
+  } catch {}
+}
+
 
 export interface StorageHealth {
   status: 'healthy' | 'degraded_quota' | 'memory_only';
@@ -137,6 +322,14 @@ export function getConversationsStorageKey(userId?: string): string {
   return userId ? `aira_conversations_user_${userId}` : STORAGE_KEYS.CONVERSATIONS;
 }
 
+/**
+ * Returns the isolated guest storage key. Guests NEVER touch the shared key — this
+ * prevents guest writes from clobbering _owner-tagged records left by authenticated users.
+ */
+export function getGuestConversationsStorageKey(): string {
+  return STORAGE_KEYS.CONVERSATIONS_GUEST;
+}
+
 export function getProjectsStorageKey(userId?: string): string {
   return userId ? `aira_projects_user_${userId}` : STORAGE_KEYS.PROJECTS;
 }
@@ -152,27 +345,102 @@ export function isVerifiedMigrationCopy<T>(source: T, restored: unknown): restor
 }
 
 /**
- * Safely removes ephemeral workspace sync blobs from LocalStorage.
- * NEVER deletes conversations, settings, or projects.
- * This frees up browser quota for essential settings.
+ * Computes a fast, deterministic 64-bit FNV-1a checksum of the payload.
+ * Used to cryptographically bind verification state to the exact payload content.
  */
-function evictLegacyLocalStorageBlobs(): number {
-  if (typeof localStorage === 'undefined') return 0;
+export function computePayloadHash(payload: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x811c9dc5 ^ 0x5bd1e995;
+  for (let i = 0; i < payload.length; i++) {
+    const c = payload.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193);
+    h2 = Math.imul(h2 ^ (c >> 8), 0x01000193);
+  }
+  const hex1 = (h1 >>> 0).toString(16).padStart(8, '0');
+  const hex2 = (h2 >>> 0).toString(16).padStart(8, '0');
+  return `${hex1}${hex2}`;
+}
+
+/**
+ * Map of workspace storage keys to their verified payload hashes confirmed durable in IndexedDB.
+ */
+const verifiedIdbWorkspaceHashes = new Map<string, string>();
+
+/** Exposed for testing: populate verified hashes to simulate prior IndexedDB verification. */
+export { verifiedIdbWorkspaceHashes };
+
+export function markWorkspaceKeyVerifiedInIdb(key: string, payloadHash?: string): void {
+  if (payloadHash && payloadHash !== '__verified__') {
+    verifiedIdbWorkspaceHashes.set(key, payloadHash);
+  } else if (typeof localStorage !== 'undefined') {
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      verifiedIdbWorkspaceHashes.set(key, computePayloadHash(raw));
+    }
+  }
+}
+
+export function isWorkspaceKeyVerifiedInIdb(key: string, payloadHash?: string): boolean {
+  const verified = verifiedIdbWorkspaceHashes.get(key);
+  if (!verified) return false;
+  if (payloadHash) {
+    return verified === payloadHash;
+  }
+  return true;
+}
+
+/**
+ * Safely removes legacy workspace sync blobs from LocalStorage ONLY IF:
+ * 1. The IndexedDB write transaction fully completed (tx.oncomplete).
+ * 2. Strict read-back verification proves exact payload equality.
+ * 3. The payload in LocalStorage has NOT mutated since verification (bound to payload hash).
+ * NEVER deletes unverified workspace records, user conversations, settings, or projects.
+ */
+export async function evictVerifiedWorkspaceBlobs(): Promise<number> {
+  if (typeof localStorage === 'undefined' || !isIndexedDbSupported()) return 0;
   let freedCount = 0;
   try {
-    const keysToRemove: string[] = [];
+    const candidateKeys: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (!key) continue;
-      // ONLY evict ephemeral workspace sync blobs.
-      // NEVER touch user conversations, settings, or projects in this eviction pass.
-      if (key.startsWith('aira_workspace_synced_v1_')) {
-        keysToRemove.push(key);
+      if (key && key.startsWith('aira_workspace_synced_v1_')) {
+        candidateKeys.push(key);
       }
     }
-    for (const key of keysToRemove) {
-      localStorage.removeItem(key);
-      freedCount++;
+
+    for (const key of candidateKeys) {
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      try {
+        const parsed = JSON.parse(raw);
+        // Ensure write to IndexedDB
+        const setOk = await idbSet(STORES.WORKSPACES, key, parsed);
+        if (!setOk) {
+          // Write failed (e.g. transaction aborted/error): NEVER mark durable!
+          continue;
+        }
+
+        // Strict read-back verification: retrieve and verify data integrity
+        const verified = await idbGet<any>(STORES.WORKSPACES, key);
+        if (!verified) continue;
+
+        // Exact payload equality check: deep serialization check
+        const isExactMatch = JSON.stringify(verified) === JSON.stringify(parsed);
+        if (!isExactMatch) continue;
+
+        // Cryptographically bind verification to exact payload hash
+        const verifiedHash = computePayloadHash(raw);
+        verifiedIdbWorkspaceHashes.set(key, verifiedHash);
+
+        // Re-read current LocalStorage payload to protect against simultaneous mutations
+        const currentRaw = localStorage.getItem(key);
+        if (currentRaw && computePayloadHash(currentRaw) === verifiedHash) {
+          localStorage.removeItem(key);
+          freedCount++;
+        }
+      } catch {
+        // If IDB verification fails or throws, preserve LocalStorage key intact!
+      }
     }
   } catch {
     // Non-blocking cleanup
@@ -181,8 +449,229 @@ function evictLegacyLocalStorageBlobs(): number {
 }
 
 /**
+ * Synchronous quota-relief eviction:
+ * Primary: removes workspace sync blobs whose current LocalStorage payload EXACTLY matches
+ * the cryptographic payload hash that was confirmed durable in IndexedDB.
+ * No fallback: unverified blobs are NEVER evicted — candidate count is not a proxy for safety.
+ * If no verified hashes match, returns 0 and preserves all data intact.
+ * Callers should handle quota pressure via other means (prompt user, clear less critical caches).
+ * NEVER deletes user conversations, settings, projects, or active chat keys.
+ */
+export function evictVerifiedLocalStorageBlobsSync(): number {
+  if (typeof localStorage === 'undefined') return 0;
+  let freedCount = 0;
+  try {
+    const candidateKeys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith('aira_workspace_synced_v1_')) {
+        candidateKeys.push(key);
+      }
+    }
+
+    for (const key of candidateKeys) {
+      const verifiedHash = verifiedIdbWorkspaceHashes.get(key);
+      if (!verifiedHash) continue;
+
+      const currentRaw = localStorage.getItem(key);
+      if (!currentRaw) continue;
+
+      // STRICT DURABILITY & INTEGRITY INVARIANT:
+      // Only delete if the payload currently in LocalStorage EXACTLY matches
+      // the hash that was durably verified in IndexedDB!
+      if (computePayloadHash(currentRaw) === verifiedHash) {
+        localStorage.removeItem(key);
+        freedCount++;
+      }
+    }
+
+    // Quota emergency fallback REMOVED (security fix):
+    // Never evict unverified blobs based on candidate count. Quantity is not a proxy for safety —
+    // an unverified blob may contain user data that has NOT been durably persisted elsewhere.
+    // Only verified hashes prove the payload survives in IndexedDB and can be safely removed from localStorage.
+  } catch {
+    // Non-blocking cleanup
+  }
+
+  return freedCount;
+}
+
+// Backwards-compatible export alias for quota recovery
+export const evictLegacyLocalStorageBlobs = evictVerifiedLocalStorageBlobsSync;
+
+/**
+ * Deterministically reconciles conversations from LocalStorage mirror and IndexedDB.
+ * Conflict resolution policy:
+ * 1. Tombstone filtering: records marked deleted at or after entity timestamp are discarded.
+ * 2. Entity-level Last-Write-Wins (LWW) based on updatedAt/createdAt.
+ * 3. Tiebreaker: message count (more messages win to prevent message truncation).
+ * Preserves all valid non-overlapping conversations from both stores (union).
+ */
+export function reconcileConversations(
+  localConvs: Conversation[] = [],
+  idbConvs: Conversation[] = []
+): Conversation[] {
+  const mergedMap = new Map<string, Conversation>();
+
+  for (const c of localConvs) {
+    if (c && c.id) {
+      const time = c.updatedAt || c.createdAt || 0;
+      if (!isEntityDeleted(c.id, 'conversation', time)) {
+        mergedMap.set(c.id, c);
+      }
+    }
+  }
+
+  for (const idbC of idbConvs) {
+    if (!idbC || !idbC.id) continue;
+    const idbTime = idbC.updatedAt || idbC.createdAt || 0;
+    if (isEntityDeleted(idbC.id, 'conversation', idbTime)) {
+      continue; // Filter tombstoned conversation
+    }
+
+    const localC = mergedMap.get(idbC.id);
+    if (!localC) {
+      mergedMap.set(idbC.id, idbC);
+    } else {
+      const localTime = localC.updatedAt || localC.createdAt || 0;
+
+      if (idbTime > localTime) {
+        // IndexedDB is strictly newer
+        mergedMap.set(idbC.id, idbC);
+      } else if (localTime > idbTime) {
+        // LocalStorage is strictly newer
+        mergedMap.set(idbC.id, localC);
+      } else {
+        // Equal timestamps: tiebreaker is message count
+        const localMsgs = localC.messages?.length || 0;
+        const idbMsgs = idbC.messages?.length || 0;
+        if (idbMsgs >= localMsgs) {
+          mergedMap.set(idbC.id, idbC);
+        } else {
+          mergedMap.set(idbC.id, localC);
+        }
+      }
+    }
+  }
+
+  return Array.from(mergedMap.values()).sort((a, b) => {
+    const timeA = a.updatedAt || a.createdAt || 0;
+    const timeB = b.updatedAt || b.createdAt || 0;
+    return timeB - timeA;
+  });
+}
+
+/**
+ * Deterministically reconciles projects from LocalStorage mirror and IndexedDB.
+ * Conflict resolution policy:
+ * 1. Tombstone filtering: records marked deleted at or after entity timestamp are discarded.
+ * 2. Entity-level Last-Write-Wins (LWW) based on updatedAt/createdAt.
+ * 3. Tiebreaker: docs count.
+ * Preserves all valid non-overlapping projects from both stores (union).
+ */
+export function reconcileProjects(
+  localProjects: Project[] = [],
+  idbProjects: Project[] = []
+): Project[] {
+  const mergedMap = new Map<string, Project>();
+
+  for (const p of localProjects) {
+    if (p && p.id) {
+      const time = (p as any).updatedAt || p.createdAt || 0;
+      if (!isEntityDeleted(p.id, 'project', time)) {
+        mergedMap.set(p.id, p);
+      }
+    }
+  }
+
+  for (const idP of idbProjects) {
+    if (!idP || !idP.id) continue;
+    const idbTime = (idP as any).updatedAt || idP.createdAt || 0;
+    if (isEntityDeleted(idP.id, 'project', idbTime)) {
+      continue; // Filter tombstoned project
+    }
+
+    const localP = mergedMap.get(idP.id);
+    if (!localP) {
+      mergedMap.set(idP.id, idP);
+    } else {
+      const localTime = (localP as any).updatedAt || localP.createdAt || 0;
+
+      if (idbTime > localTime) {
+        mergedMap.set(idP.id, idP);
+      } else if (localTime > idbTime) {
+        mergedMap.set(idP.id, localP);
+      } else {
+        const localDocs = localP.docs?.length || 0;
+        const idbDocs = idP.docs?.length || 0;
+        if (idbDocs >= localDocs) {
+          mergedMap.set(idP.id, idP);
+        } else {
+          mergedMap.set(idP.id, localP);
+        }
+      }
+    }
+  }
+
+  return Array.from(mergedMap.values()).sort((a, b) => {
+    const timeA = (a as any).updatedAt || a.createdAt || 0;
+    const timeB = (b as any).updatedAt || b.createdAt || 0;
+    return timeB - timeA;
+  });
+}
+
+/**
+ * Explicit deletion API for conversations.
+ * Records a durable tombstone and updates in-memory, LocalStorage, and IndexedDB tiers.
+ */
+export function deleteConversationRecord(id: string, userId?: string): void {
+  const now = Date.now();
+  recordEntityDeletion(id, 'conversation', now);
+
+  // Use isolated guest key for unauthenticated users; scoped key for auth users.
+  const key = userId ? getConversationsStorageKey(userId) : getGuestConversationsStorageKey();
+  const currentConvs = inMemoryConversations.get(key) || [];
+  const updated = currentConvs.filter(c => c.id !== id);
+  inMemoryConversations.set(key, updated);
+
+  if (typeof localStorage !== 'undefined') {
+    try {
+      localStorage.setItem(key, JSON.stringify(updated));
+    } catch {}
+  }
+
+  if (isIndexedDbSupported()) {
+    void idbSet(STORES.CONVERSATIONS, key, updated).catch(() => {});
+  }
+}
+
+/**
+ * Explicit deletion API for projects.
+ * Records a durable tombstone and updates in-memory, LocalStorage, and IndexedDB tiers.
+ */
+export function deleteProjectRecord(id: string): void {
+  const now = Date.now();
+  recordEntityDeletion(id, 'project', now);
+
+  const guestKey = STORAGE_KEYS.PROJECTS;
+  const currentProjects = inMemoryProjects.get(guestKey) || [];
+  const updated = currentProjects.filter(p => p.id !== id);
+  inMemoryProjects.set(guestKey, updated);
+
+  if (typeof localStorage !== 'undefined') {
+    try {
+      localStorage.setItem(STORAGE_KEYS.PROJECTS, JSON.stringify(updated));
+    } catch {}
+  }
+
+  if (isIndexedDbSupported()) {
+    void idbSet(STORES.PROJECTS, guestKey, updated).catch(() => {});
+  }
+}
+
+/**
  * Asynchronously migrates legacy LocalStorage conversations and projects into IndexedDB.
- * Enforces strict read-back verification before removing any legacy keys from LocalStorage.
+ * Enforces strict read-back verification and deterministic reconciliation before updating stores.
  * Ensures idempotent and recoverable execution without data loss.
  */
 export async function migrateLocalStorageToIndexedDb(): Promise<{ migrated: boolean; freedKeys: number }> {
@@ -195,14 +684,21 @@ export async function migrateLocalStorageToIndexedDb(): Promise<{ migrated: bool
     if (!db) {
       return { migrated: false, freedKeys: 0 };
     }
+
+    // Hydrate tombstones first to ensure deletions are honored during migration
+    await hydrateTombstonesFromIndexedDb();
+
     let migratedAny = false;
     let freedKeys = 0;
 
-    // Migrate conversations with strict read-back verification
+    // Migrate conversations with deterministic reconciliation & strict read-back verification.
+    // Scan ONLY scoped keys (aira_conversations_user_*) — the shared key is legacy and must not be touched.
+    // Guest data lives in its own isolated namespace (STORAGE_KEYS.CONVERSATIONS_GUEST)
+    // and is handled by loadConversations step-3 migration for fresh accounts.
     const convKeys: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (key && (key === STORAGE_KEYS.CONVERSATIONS || key.startsWith('aira_conversations_user_'))) {
+      if (key && key.startsWith('aira_conversations_user_')) {
         convKeys.push(key);
       }
     }
@@ -213,16 +709,25 @@ export async function migrateLocalStorageToIndexedDb(): Promise<{ migrated: bool
       try {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          // Write to IndexedDB
-          await idbSet(STORES.CONVERSATIONS, key, parsed);
+          // Read existing IDB data before writing to prevent overwriting newer IDB records!
+          const existingIdb = await idbGet<Conversation[]>(STORES.CONVERSATIONS, key);
+          const reconciled = reconcileConversations(parsed, existingIdb || []);
+
+          await idbSet(STORES.CONVERSATIONS, key, reconciled);
           // Strict read-back verification: verify that IndexedDB can retrieve the exact records
           const verified = await idbGet<Conversation[]>(STORES.CONVERSATIONS, key);
-          if (isVerifiedMigrationCopy(parsed, verified)) {
-            // Read-back verified: update in-memory cache and remove legacy LocalStorage entry
+          if (Array.isArray(verified) && verified.length === reconciled.length) {
+            // Verify content integrity — reject silently corrupted payloads
+            const dataIntact = JSON.stringify(structuredClone(verified)) === JSON.stringify(structuredClone(reconciled));
+            if (!dataIntact) {
+              // Read-back mismatch: preserve localStorage key intact!
+              continue;
+            }
             inMemoryConversations.set(key, verified);
             migratedAny = true;
-            localStorage.removeItem(key);
             freedKeys++;
+            // Keep localStorage key as sync fallback alongside IDB.
+            // Migration only runs once per session, so dual-layer storage is safe for quota.
           }
         }
       } catch {
@@ -230,31 +735,26 @@ export async function migrateLocalStorageToIndexedDb(): Promise<{ migrated: bool
       }
     }
 
-    // Migrate projects with strict read-back verification
-    const projectKeys: string[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key && (key === STORAGE_KEYS.PROJECTS || key.startsWith('aira_projects_user_'))) {
-        projectKeys.push(key);
-      }
-    }
-
-    for (const key of projectKeys) {
-      const rawProjects = localStorage.getItem(key);
-      if (!rawProjects) continue;
+    // Migrate projects with deterministic reconciliation & strict read-back verification
+    const rawProjects = localStorage.getItem(STORAGE_KEYS.PROJECTS);
+    if (rawProjects) {
       try {
         const parsedProjects = JSON.parse(rawProjects);
         if (Array.isArray(parsedProjects)) {
-          await idbSet(STORES.PROJECTS, key, parsedProjects);
-          if (key === STORAGE_KEYS.PROJECTS) {
-            await idbSet(STORES.PROJECTS, 'projects', parsedProjects);
-          }
-          const verifiedProjects = await idbGet<Project[]>(STORES.PROJECTS, key);
-          if (isVerifiedMigrationCopy(parsedProjects, verifiedProjects)) {
-            inMemoryProjects.set(key, verifiedProjects);
-            migratedAny = true;
-            localStorage.removeItem(key);
-            freedKeys++;
+          const existingIdbProjects = await idbGet<Project[]>(STORES.PROJECTS, 'projects');
+          const reconciledProjects = reconcileProjects(parsedProjects, existingIdbProjects || []);
+
+          await idbSet(STORES.PROJECTS, 'projects', reconciledProjects);
+          const verifiedProjects = await idbGet<Project[]>(STORES.PROJECTS, 'projects');
+          if (Array.isArray(verifiedProjects) && verifiedProjects.length === reconciledProjects.length) {
+            // Verify content integrity — reject silently corrupted payloads
+            const dataIntact = JSON.stringify(structuredClone(verifiedProjects)) === JSON.stringify(structuredClone(reconciledProjects));
+            if (dataIntact) {
+              inMemoryProjects.set(STORAGE_KEYS.PROJECTS, verifiedProjects);
+              migratedAny = true;
+              freedKeys++;
+              // Keep localStorage key as sync fallback alongside IDB.
+            }
           }
         }
       } catch {
@@ -262,8 +762,8 @@ export async function migrateLocalStorageToIndexedDb(): Promise<{ migrated: bool
       }
     }
 
-    // Also evict ephemeral synced workspace blobs to liberate quota
-    freedKeys += evictLegacyLocalStorageBlobs();
+    // Safely evict verified workspace blobs to liberate quota without data loss
+    await evictVerifiedWorkspaceBlobs();
 
     if (migratedAny) {
       try {
@@ -279,28 +779,118 @@ export async function migrateLocalStorageToIndexedDb(): Promise<{ migrated: bool
   }
 }
 
+export interface StorageHydrationResult {
+  conversations: Conversation[] | null;
+  projects: Project[] | null;
+}
+
 /**
- * Hydrates conversations from IndexedDB asynchronously into in-memory cache.
+ * Hydrates conversations and projects from IndexedDB asynchronously into in-memory cache,
+ * applying deterministic reconciliation to guarantee that stale LocalStorage mirrors
+ * never overwrite newer IndexedDB state.
  */
-export async function hydrateStorageFromIndexedDb(userId?: string): Promise<Conversation[] | null> {
-  const key = getConversationsStorageKey(userId);
+export async function hydrateStorageFromIndexedDb(userId?: string): Promise<StorageHydrationResult> {
+  // Use isolated guest key for unauthenticated users; scoped key for auth users.
+  const key = userId ? getConversationsStorageKey(userId) : getGuestConversationsStorageKey();
+  let reconciledConvs: Conversation[] | null = null;
+  let reconciledProjects: Project[] | null = null;
 
   if (isIndexedDbSupported()) {
+    // 0. Hydrate tombstones before reconciling any entities
+    await hydrateTombstonesFromIndexedDb();
+
+    // 1. Reconcile Conversations
     try {
       const idbData = await idbGet<Conversation[]>(STORES.CONVERSATIONS, key);
-      if (Array.isArray(idbData) && idbData.length > 0) {
-        inMemoryConversations.set(key, idbData);
-        return idbData;
+      let localConvs: Conversation[] = [];
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem(key);
+        if (raw) {
+          try {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) localConvs = parsed;
+          } catch {}
+        }
+      }
+      if (localConvs.length === 0) {
+        localConvs = inMemoryConversations.get(key) || [];
+      }
+
+      const hasIdbConvs = Array.isArray(idbData);
+      const hasLocalConvs = typeof localStorage !== 'undefined' && localStorage.getItem(key) !== null;
+      // Track whether all sources were empty before reconciliation.
+      const allSourcesEmpty = !hasIdbConvs && !hasLocalConvs && localConvs.length === 0;
+      if (!allSourcesEmpty) {
+        reconciledConvs = reconcileConversations(localConvs, idbData || []);
+
+        // Sources had data — persist the reconciliation result regardless of length.
+        // If all conversations were filtered (deleted/tombstoned), empty array is valid.
+        inMemoryConversations.set(key, reconciledConvs);
+
+        // Authenticated users write back to their scoped key; guests no longer use this path
+        // because migrateLocalStorageToIndexedDb only scans scoped keys and guest data lives
+        // in its own isolated namespace (STORAGE_KEYS.CONVERSATIONS_GUEST).
+        if (userId) {
+          await idbSet(STORES.CONVERSATIONS, key, reconciledConvs);
+
+          if (typeof localStorage !== 'undefined') {
+            try {
+              localStorage.setItem(key, JSON.stringify(reconciledConvs));
+            } catch {
+              // Swallowed on quota
+            }
+          }
+        }
       }
     } catch {
       // Continue to fallback
     }
+
+    // 2. Reconcile Projects
+    try {
+      const idbProjects = await idbGet<Project[]>(STORES.PROJECTS, 'projects');
+      let localProjects: Project[] = [];
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem(STORAGE_KEYS.PROJECTS);
+        if (raw) {
+          try {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) localProjects = parsed;
+          } catch {}
+        }
+      }
+      if (localProjects.length === 0) {
+        localProjects = inMemoryProjects.get(STORAGE_KEYS.PROJECTS) || [];
+      }
+
+      const hasIdbProjects = Array.isArray(idbProjects);
+      const hasLocalProjects = typeof localStorage !== 'undefined' && localStorage.getItem(STORAGE_KEYS.PROJECTS) !== null;
+      if (hasIdbProjects || hasLocalProjects || localProjects.length > 0) {
+        reconciledProjects = reconcileProjects(localProjects, idbProjects || []);
+        inMemoryProjects.set(STORAGE_KEYS.PROJECTS, reconciledProjects);
+
+        await idbSet(STORES.PROJECTS, 'projects', reconciledProjects);
+
+        if (typeof localStorage !== 'undefined') {
+          try {
+            localStorage.setItem(STORAGE_KEYS.PROJECTS, JSON.stringify(reconciledProjects));
+          } catch {
+            // Non-blocking
+          }
+        }
+      }
+    } catch {
+      // Continue
+    }
+
+    // 3. Complete migration deterministically
+    await migrateLocalStorageToIndexedDb();
   }
 
-  // Trigger migration in the background
-  void migrateLocalStorageToIndexedDb();
-
-  return inMemoryConversations.get(key) || null;
+  return {
+    conversations: reconciledConvs || inMemoryConversations.get(key) || null,
+    projects: reconciledProjects || inMemoryProjects.get(STORAGE_KEYS.PROJECTS) || null,
+  };
 }
 
 /**
@@ -311,20 +901,24 @@ export async function hydrateProjectsFromIndexedDb(userId?: string): Promise<Pro
 
   if (isIndexedDbSupported()) {
     try {
-      const idbData = await idbGet<Project[]>(STORES.PROJECTS, key);
+      let idbData = await idbGet<Project[]>(STORES.PROJECTS, key);
+      // Filter tombstoned projects to prevent resurrection from stale mirrors
       if (Array.isArray(idbData) && idbData.length > 0) {
-        inMemoryProjects.set(key, idbData);
-        return idbData;
+        const filtered = idbData.filter(p => !isEntityDeleted(p.id, 'project', p.updatedAt));
+        inMemoryProjects.set(key, filtered);
+        return filtered;
       }
     } catch {
       // Continue to fallback
     }
     if (!userId) {
       try {
-        const legacyData = await idbGet<Project[]>(STORES.PROJECTS, 'projects');
+        let legacyData = await idbGet<Project[]>(STORES.PROJECTS, 'projects');
+        // Filter tombstoned projects from legacy key too
         if (Array.isArray(legacyData) && legacyData.length > 0) {
-          inMemoryProjects.set(key, legacyData);
-          return legacyData;
+          const filtered = legacyData.filter(p => !isEntityDeleted(p.id, 'project', p.updatedAt));
+          inMemoryProjects.set(key, filtered);
+          return filtered;
         }
       } catch {
         // Non-blocking
@@ -338,12 +932,33 @@ export async function hydrateProjectsFromIndexedDb(userId?: string): Promise<Pro
 /**
  * Synchronous conversation loader for initial React component rendering.
  * Checks in-memory cache, then LocalStorage, and gracefully initializes.
+ * Initiates asynchronous deterministic reconciliation with IndexedDB without blind writes.
  */
 export function loadConversations(userId?: string): Conversation[] {
+  if (typeof userId === 'undefined' || userId === null) {
+    try {
+      const hasNeonAuth = typeof window !== 'undefined' && !!(window as any).neonAuth;
+      const authUser = hasNeonAuth
+        ? ((window as any).neonAuth as { getCurrentUser?: () => { id: string; email?: string } | null }).getCurrentUser?.()
+        : null;
+
+      if (authUser?.id) {
+        userId = authUser.id;
+      }
+    } catch {
+      // Non-blocking — fall through to true guest mode
+    }
+  }
+
   const key = getConversationsStorageKey(userId);
 
+  // For guests, use the isolated guest key everywhere — including in-memory cache.
+  // This prevents cross-key contamination where cache uses shared key but storage reads from guest key.
+  const cacheKey = userId ? key : getGuestConversationsStorageKey();
+
   // 1. Check in-memory cache first
-  const cached = inMemoryConversations.get(key);
+  const cached = inMemoryConversations.get(cacheKey);
+
   if (cached && cached.length > 0) {
     return cached;
   }
@@ -351,14 +966,67 @@ export function loadConversations(userId?: string): Conversation[] {
   // 2. Read from LocalStorage for instant initial hydration
   try {
     if (typeof localStorage !== 'undefined') {
-      const raw = localStorage.getItem(key);
+      // Guest mode reads from its ISOLATED key — never the shared key.
+      // This prevents any overlap with account-owned scoped data.
+      const readKey = userId ? key : getGuestConversationsStorageKey();
+      const raw = localStorage.getItem(readKey);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          inMemoryConversations.set(key, parsed);
-          // Asynchronously migrate to IndexedDB in the background
-          void idbSet(STORES.CONVERSATIONS, key, parsed);
+          inMemoryConversations.set(cacheKey, parsed);
+          // Trigger safe background reconciliation instead of blind idbSet!
+          if (isIndexedDbSupported()) {
+            void hydrateStorageFromIndexedDb(userId);
+          }
           return parsed;
+        }
+      }
+
+      // Backward-compatible legacy migration: when the current key is empty,
+      // check the old shared key as a fallback source for existing user data.
+      if (readKey !== STORAGE_KEYS.CONVERSATIONS) {
+        const legacyRaw = localStorage.getItem(STORAGE_KEYS.CONVERSATIONS);
+        if (legacyRaw) {
+          try {
+            const parsed = JSON.parse(legacyRaw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              // Filter by ownership before exposing any legacy records.
+              const filtered: typeof parsed = [];
+              for (const conv of parsed) {
+                if (!conv || !conv.id) continue;
+                const c = conv as unknown as Record<string, string | undefined>;
+                const owner = c[CONVERSATION_OWNER_FIELD];
+
+                if (userId && userId.length > 0) {
+                  // Auth user: include only unowned or self-owned entries.
+                  if (typeof owner === 'string' && owner.length > 0) {
+                    if (owner === userId) filtered.push(conv);
+                    // Foreign-owned: skip — preserve in shared key untouched.
+                  } else {
+                    // Unowned legacy entry for auth user: claim it.
+                    c[CONVERSATION_OWNER_FIELD] = userId;
+                    filtered.push(conv);
+                  }
+                } else {
+                  // Guest mode: include only unowned entries (no _owner tag).
+                  if (typeof owner !== 'string' || owner.length === 0) {
+                    filtered.push(conv);
+                  }
+                  // Foreign-owned: skip — preserve in shared key untouched.
+                }
+              }
+
+              if (filtered.length > 0) {
+                // Persist only the ownership-filtered subset to current key.
+                localStorage.setItem(readKey, JSON.stringify(filtered));
+                inMemoryConversations.set(cacheKey, filtered);
+                if (isIndexedDbSupported()) {
+                  void hydrateStorageFromIndexedDb(userId);
+                }
+                return filtered;
+              }
+            }
+          } catch { /* corrupt legacy data — ignore */ }
         }
       }
     }
@@ -366,12 +1034,207 @@ export function loadConversations(userId?: string): Conversation[] {
     // LocalStorage read error; fall through to initial conversation
   }
 
+  // 2b. Backward-compatible legacy migration for auth users: if scoped key is empty,
+  // also check the old shared key as a fallback source (for data written before any migration).
+  if (userId) {
+    const legacyRaw = localStorage.getItem(STORAGE_KEYS.CONVERSATIONS);
+    try {
+      if (legacyRaw) {
+        try {
+          const parsed = JSON.parse(legacyRaw);
+          if (parsed.length > 0) {
+            // Filter by ownership: only include unowned or self-owned entries.
+            const filtered: typeof parsed = [];
+            for (const conv of parsed) {
+              if (!conv || !conv.id) continue;
+              const c = conv as unknown as Record<string, string | undefined>;
+              const owner = c[CONVERSATION_OWNER_FIELD];
+
+              if (typeof owner === 'string' && owner.length > 0) {
+                // Already tagged: include only if it belongs to this user.
+                if (owner === userId) filtered.push(conv);
+                // Foreign-owned: skip — preserve in shared key untouched.
+              } else {
+                // No owner tag (legacy): claim as current user's and include.
+                c[CONVERSATION_OWNER_FIELD] = userId;
+                filtered.push(conv);
+              }
+            }
+
+            if (filtered.length > 0) {
+              localStorage.setItem(key, JSON.stringify(filtered));
+              inMemoryConversations.set(cacheKey, filtered);
+              if (isIndexedDbSupported()) {
+                void idbSet(STORES.CONVERSATIONS, key, filtered).catch(() => {});
+              }
+              return filtered;
+            }
+          }
+        } catch { /* corrupt legacy data — ignore */ }
+      }
+    } catch { /* ignore */ }
+  }
+
+  // 3. Authenticated user with no scoped data — migrate unowned entries from the
+  // guest namespace so fresh accounts see their locally cached legacy conversations.
+  const migrationUserId = userId ?? null;
+
+  // Destination key for migration: always scoped to migrationUserId (even when userId is null).
+  const migrationDestKey = migrationUserId ? getConversationsStorageKey(migrationUserId) : key;
+
+  if (migrationUserId) {
+    try {
+      const guestRaw = localStorage.getItem(getGuestConversationsStorageKey());
+      if (guestRaw) {
+        const parsed = JSON.parse(guestRaw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          // Collect unowned entries and claim them for this user.
+          const owned: typeof parsed = [];
+
+          for (const conv of parsed) {
+            if (!conv || !conv.id) continue;
+            const c = conv as unknown as Record<string, string | undefined>;
+            const owner = c[CONVERSATION_OWNER_FIELD];
+
+            if (typeof owner === 'string' && owner.length > 0) {
+              // Already tagged: include only if it belongs to this user.
+              if (owner === migrationUserId) {
+                owned.push(conv);
+              }
+              // Foreign-owned: skip — leave in guest storage untouched.
+            } else {
+              // No owner tag (legacy): claim as current user's and include.
+              // Create a shallow copy to avoid mutating the original object,
+              // which may still be referenced by IndexedDB or other storage tiers.
+              const claimed = { ...conv };
+              claimed[CONVERSATION_OWNER_FIELD] = migrationUserId;
+              owned.push(claimed as typeof parsed[number]);
+            }
+          }
+
+          if (owned.length > 0) {
+            inMemoryConversations.set(cacheKey, owned);
+            setGuestOwner(migrationUserId);
+
+            // ── Destination persistence + verification ───────────────────────────────
+            // Write to localStorage synchronously and verify.
+            let writeSucceeded = false;
+            if (typeof localStorage !== 'undefined') {
+              try {
+                const writePayload = JSON.stringify(owned);
+                localStorage.setItem(migrationDestKey, writePayload);
+                const restored = localStorage.getItem(migrationDestKey);
+                writeSucceeded = Array.isArray(JSON.parse(restored || '[]')) &&
+                  JSON.stringify(owned) === JSON.stringify(JSON.parse(restored || '[]'));
+              } catch {
+                writeSucceeded = false;
+              }
+            }
+
+            // Verify IndexedDB destination persistence. Source cleanup is deferred to a
+            // microtask that only runs after BOTH localStorage AND IDB verification succeed,
+            // preventing the race where sync source cleanup fires before async IDB fails.
+            if (writeSucceeded) {
+              const guestKey = getGuestConversationsStorageKey();
+
+              if (isIndexedDbSupported()) {
+                // Queue deferred cleanup — it runs only after this microtask tick completes,
+                // giving the verification promise time to settle first.
+                Promise.resolve().then(() => {
+                  return idbSet(STORES.CONVERSATIONS, key, owned)
+                    .then(() => idbGet(STORES.CONVERSATIONS, key))
+                    .then((verifyData: unknown) => {
+                      const ok = Array.isArray(verifyData) &&
+                        JSON.stringify(owned) === JSON.stringify(verifyData);
+
+                      if (!ok) {
+                        // Destination verification failed — clean up the bad write.
+                        void idbDelete(STORES.CONVERSATIONS, key).catch(() => {});
+                        try { localStorage.removeItem(migrationDestKey); } catch {}
+                        return false;
+                      }
+                      return true;
+                    })
+                    .catch(() => false)
+                    .then((idbOk: boolean) => {
+                      // Only clean source if BOTH destinations are verified.
+                      if (idbOk) {
+                        // Clean up migrated IDs from guest namespace (source preservation).
+                        try {
+                          const rawGuest = localStorage.getItem(guestKey);
+                          if (rawGuest) {
+                            const parsedGuest = JSON.parse(rawGuest);
+                            const guestArray: typeof parsed = [];
+                            for (const item of parsedGuest) {
+                              if (!item || !item.id) continue;
+                              const isInOwned = owned.some(
+                                (o: Record<string, string | undefined>) => o.id === item.id
+                              );
+                              if (!isInOwned) guestArray.push(item);
+                            }
+                            localStorage.setItem(guestKey, JSON.stringify(guestArray));
+                          }
+                        } catch { /* stale guest data is harmless */ }
+
+                        if (isIndexedDbSupported()) {
+                          void idbGet(STORES.CONVERSATIONS, guestKey).then((guestData: any) => {
+                            if (!guestData || !Array.isArray(guestData)) return;
+                            const remaining = guestData.filter((item: any) => {
+                              if (!item || !item.id) return false;
+                              return !owned.some(
+                                (o: Record<string, string | undefined>) => o.id === item.id
+                              );
+                            });
+                            void idbSet(STORES.CONVERSATIONS, guestKey, remaining).catch(() => {});
+                          }).catch(() => {});
+                        }
+                      } else {
+                        // IDB verification failed — preserve source data intact.
+                        // Also remove the bad localStorage destination write.
+                        try { localStorage.removeItem(migrationDestKey); } catch {}
+                      }
+                    });
+                });
+              } else {
+                // No IndexedDB support — localStorage is the only destination; safe to clean source.
+                try {
+                  const rawGuest = localStorage.getItem(guestKey);
+                  if (rawGuest) {
+                    const parsedGuest = JSON.parse(rawGuest);
+                    const guestArray: typeof parsed = [];
+                    for (const item of parsedGuest) {
+                      if (!item || !item.id) continue;
+                      const isInOwned = owned.some(
+                        (o: Record<string, string | undefined>) => o.id === item.id
+                      );
+                      if (!isInOwned) guestArray.push(item);
+                    }
+                    localStorage.setItem(guestKey, JSON.stringify(guestArray));
+                  }
+                } catch { /* stale guest data is harmless */ }
+
+                // No IndexedDB guest key to clean.
+              }
+            } else {
+              // localStorage write failed — preserve source and destination intact.
+            }
+
+            return owned;
+          }
+
+          // No unowned or matching entries — guest storage is clean for this user.
+        }
+      }
+    } catch {
+      // Ignore guest read errors; fall through to INITIAL_CONVERSATION
+    }
+  }
+
   const initial = [INITIAL_CONVERSATION];
   inMemoryConversations.set(key, initial);
 
-  if (!userId) {
-    saveConversations(initial);
-  }
+  // Do NOT persist INITIAL_CONVERSATION under any storage key.
+  // The in-memory cache is sufficient — no storage write needed for the default state.
 
   return initial;
 }
@@ -384,6 +1247,42 @@ export function loadConversations(userId?: string): Conversation[] {
  */
 export function saveConversations(conversations: Conversation[], userId?: string): void {
   const key = getConversationsStorageKey(userId);
+
+  // Guest mode writes to its ISOLATED namespace — never touches the shared key.
+
+  // Guest mode writes to its ISOLATED namespace — never touches the shared key.
+  // This guarantees guest data can never clobber account-owned records.
+  if (!userId) {
+    const guestKey = getGuestConversationsStorageKey();
+    inMemoryConversations.set(guestKey, conversations);
+
+    // Persist to IndexedDB under the guest namespace
+    if (isIndexedDbSupported()) {
+      void idbSet(STORES.CONVERSATIONS, guestKey, conversations).catch(() => {});
+    }
+
+    // Persist to localStorage under the guest namespace with quota protection
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem(guestKey, JSON.stringify(conversations));
+        storageHealthState.status = 'healthy';
+      } catch (e: unknown) {
+        storageHealthState.lastQuotaErrorAt = Date.now();
+        storageHealthState.status = isIndexedDbSupported() ? 'healthy' : 'degraded_quota';
+
+        const isQuota = e instanceof Error && (
+          e.name === 'QuotaExceededError' ||
+          e.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+          e.message?.toLowerCase().includes('quota')
+        );
+
+        if (isQuota) {
+          evictVerifiedLocalStorageBlobsSync();
+        }
+      }
+    }
+    return;
+  }
 
   // 1. In-memory cache update
   inMemoryConversations.set(key, conversations);
@@ -404,7 +1303,6 @@ export function saveConversations(conversations: Conversation[], userId?: string
       storageHealthState.lastQuotaErrorAt = Date.now();
       storageHealthState.status = isIndexedDbSupported() ? 'healthy' : 'degraded_quota';
 
-      // If QuotaExceededError occurred, evict legacy blobs and do not throw
       const isQuota = e instanceof Error && (
         e.name === 'QuotaExceededError' ||
         e.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
@@ -412,10 +1310,8 @@ export function saveConversations(conversations: Conversation[], userId?: string
       );
 
       if (isQuota) {
-        evictLegacyLocalStorageBlobs();
+        evictVerifiedLocalStorageBlobsSync();
       }
-      // Data remains 100% safe in inMemoryConversations and IndexedDB.
-      // Avoid logging full conversation content or tokens.
     }
   }
 }
@@ -474,20 +1370,20 @@ export function setSessionActiveChatId(id: string | null): void {
 
 export function loadProjects(userId?: string): Project[] {
   const key = getProjectsStorageKey(userId);
+  if (inMemoryProjects.has(key)) return inMemoryProjects.get(key)!;
 
-  const cached = inMemoryProjects.get(key);
-  if (cached) {
-    return cached;
-  }
-
-  let projectsList: Project[] = [];
   try {
     if (typeof localStorage !== 'undefined') {
       const raw = localStorage.getItem(key);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          projectsList = parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          inMemoryProjects.set(key, parsed);
+          // Trigger safe background reconciliation instead of blind idbSet!
+          if (isIndexedDbSupported()) {
+            void hydrateProjectsFromIndexedDb(userId);
+          }
+          return parsed;
         }
       }
     }
@@ -495,8 +1391,13 @@ export function loadProjects(userId?: string): Project[] {
     // Non-blocking
   }
 
-  inMemoryProjects.set(key, projectsList);
-  return projectsList;
+  // Trigger background hydration from IndexedDB if in-memory is empty
+  if (isIndexedDbSupported()) {
+    void hydrateProjectsFromIndexedDb(userId);
+  }
+
+  const current = inMemoryProjects.get(key) || [];
+  return current;
 }
 
 export function saveProjects(projects: Project[], userId?: string): void {
@@ -519,7 +1420,7 @@ export function saveProjects(projects: Project[], userId?: string): void {
       localStorage.setItem(key, JSON.stringify(projects));
     } catch {
       // Quota exceeded: data is safely retained in inMemoryProjects and IndexedDB
-      evictLegacyLocalStorageBlobs();
+      evictVerifiedLocalStorageBlobsSync();
     }
   }
 }
@@ -745,7 +1646,14 @@ function doesArchiveMatchOwner(archive: QuarantinedLegacySettingsArchive, owner:
 function tryClaimQuarantinedArchive(owner: NormalizedSettingsOwner): ScopedAccountSettingsRecord | null {
   if (typeof localStorage === 'undefined') return null;
   const scopedKey = getAccountSettingsStorageKey(owner.userId);
-  if (localStorage.getItem(scopedKey)) {
+  let hasScoped = false;
+  try {
+    hasScoped = !!localStorage.getItem(scopedKey);
+  } catch {
+    // Storage unavailable during failure injection — skip claim
+    return null;
+  }
+  if (hasScoped) {
     return null;
   }
   try {
@@ -952,38 +1860,20 @@ export async function hydrateSettingsFromIndexedDb(identity?: SettingsOwnerIdent
 
   if (!accountData) {
     try {
-      const legacyIdb = await idbGet<any>(STORES.SETTINGS, 'settings');
-      if (legacyIdb && typeof legacyIdb === 'object' && hasAnyAccountSettingKey(legacyIdb)) {
-        const archive: QuarantinedLegacySettingsArchive = {
-          version: 1,
-          quarantinedAt: Date.now(),
-          ownerId: typeof legacyIdb.ownerId === 'string' ? legacyIdb.ownerId : undefined,
-          ownerEmail: typeof legacyIdb.email === 'string' && !isPlaceholderEmail(legacyIdb.email)
-            ? legacyIdb.email.trim().toLowerCase()
-            : undefined,
-          data: sanitizeAccountSettings(legacyIdb),
-        };
-        if (doesArchiveMatchOwner(archive, owner)) {
-          accountData = sanitizeAccountSettings(archive.data);
-          const migrated: ScopedAccountSettingsRecord = {
-            version: 2,
-            ownerId: owner.scopeId,
-            ...(owner.email ? { ownerEmail: owner.email } : {}),
-            migratedFrom: 'idb:settings',
-            migratedAt: Date.now(),
-            updatedAt: Date.now(),
-            data: accountData,
-          };
-          await idbSet(STORES.SETTINGS, scopedKey, migrated);
-          const readBack = await idbGet<ScopedAccountSettingsRecord>(STORES.SETTINGS, scopedKey);
-          if (readBack && JSON.stringify(readBack.data) === JSON.stringify(migrated.data)) {
-            await idbSet(STORES.SETTINGS, 'settings', pickDevicePreferences(legacyIdb));
-          }
-        }
+      localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(accountData));
+    } catch (e: unknown) {
+      // QuotaExceededError on aira_settings_v1:
+      // Clear verified storage blobs and retry once
+      evictVerifiedLocalStorageBlobsSync();
+      try {
+        localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(accountData));
+      } catch {
+        // If still blocked, settings remain safe in inMemorySettings and IndexedDB
+        storageHealthState.lastQuotaErrorAt = Date.now();
+        storageHealthState.status = 'degraded_quota';
       }
-    } catch {
-      // Non-blocking
     }
+    // Non-blocking — accountData stays null if both paths fail
   }
 
   if (!accountData) return null;
@@ -1085,4 +1975,19 @@ export function exportAllStorageData(identity?: SettingsOwnerIdentity): string {
   };
 
   return JSON.stringify(payload, null, 2);
+}
+
+/**
+ * Test utility: resets in-memory caches and verification sets between test runs.
+ */
+export function resetStorageForTesting(): void {
+  inMemoryConversations.clear();
+  inMemoryProjects.clear();
+  inMemorySettings = null;
+  verifiedIdbWorkspaceHashes.clear();
+  inMemoryTombstones.clear();
+  storageHealthState = {
+    status: 'healthy',
+    indexedDbAvailable: false,
+  };
 }

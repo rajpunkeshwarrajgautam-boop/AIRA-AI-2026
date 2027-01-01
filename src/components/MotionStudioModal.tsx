@@ -15,10 +15,11 @@ import {
   VolumeX,
   ExternalLink,
   Check,
-  Copy,
-  Gauge
+  Copy
 } from 'lucide-react';
-import { SHOWCASE_SCENES, type ShowcaseScene } from '../video/types';
+import { SHOWCASE_SCENES } from '../video/types';
+import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useAnnounce } from '../hooks/useAnnounce';
 
 interface MotionStudioModalProps {
   isOpen: boolean;
@@ -39,7 +40,10 @@ export const MotionStudioModal: React.FC<MotionStudioModalProps> = ({
   const [copiedCode, setCopiedCode] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
+  useFocusTrap({ isActive: isOpen, onEscape: onClose });
+
   const containerRef = useRef<HTMLDivElement>(null);
+  const { announce } = useAnnounce();
   const scene = SHOWCASE_SCENES[currentSceneIndex] || SHOWCASE_SCENES[0];
   const totalScenes = SHOWCASE_SCENES.length;
   const SCENE_DURATION_MS = 5000; // 5 seconds per scene
@@ -120,7 +124,7 @@ export const AiraVideoShowcase: React.FC = () => {
 const MainSequence = () => {
   // 6 Scenes x 150 frames (5 seconds each)
   return (
-    <div style={{ backgroundColor: '#0e121a', width: '100%', height: '100%', color: '#f2f5f9' }}>
+    <div style={{ backgroundColor: '#0a1a1a', width: '100%', height: '100%', color: '#fffaf0' }}>
       <Sequence from={0} durationInFrames={150}>
         <SceneIntro />
       </Sequence>
@@ -144,6 +148,7 @@ const MainSequence = () => {
 };`;
     navigator.clipboard.writeText(code);
     setCopiedCode(true);
+    announce('Remotion code copied to clipboard', 'polite');
     setTimeout(() => setCopiedCode(false), 2000);
   }, []);
 
@@ -163,6 +168,7 @@ const MainSequence = () => {
       aria-modal="true"
       aria-labelledby="motion-studio-title"
     >
+      <div className="sr-only" aria-live="polite" aria-atomic="true" />
       <div
         ref={containerRef}
         className={`w-full max-w-6xl h-[92vh] flex flex-col studio-shell border border-[var(--color-studio-rule)] shadow-lg overflow-hidden ${
@@ -326,9 +332,9 @@ const MainSequence = () => {
                   {/* Real Metrics Grid */}
                   {scene.metrics && scene.metrics.length > 0 && (
                     <div className="pt-2 flex flex-wrap items-center gap-2 border-t border-white/10">
-                      {scene.metrics.map((m, i) => (
+                      {scene.metrics.map((m) => (
                         <div
-                          key={i}
+                          key={m.label}
                           className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-xs"
                         >
                           <span className="text-stone-400 font-medium">{m.label}:</span>
@@ -459,7 +465,7 @@ export const AIRA_SHOWCASE_COMPOSITION: React.FC = () => {
 
 const AiraTrailerTimeline = () => {
   return (
-    <div style={{ backgroundColor: '#0e121a', width: '100%', height: '100%', fontFamily: 'Mona Sans, sans-serif' }}>
+    <div style={{ backgroundColor: '#0a1a1a', width: '100%', height: '100%', fontFamily: 'Mona Sans, sans-serif' }}>
       {/* Scene 1: Intelligent Router & Truthful Architecture (0-5s) */}
       <Sequence from={0} durationInFrames={150}>
         <SceneCard title="AIRA AI 2026" headline="Cognitive Architecture" badge="Router" />

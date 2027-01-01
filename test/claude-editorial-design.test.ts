@@ -5,39 +5,37 @@ import { resolve } from 'node:path';
 import { DEFAULT_SETTINGS } from '../src/utils/constants';
 
 const read = (name: string) => readFileSync(resolve(process.cwd(), name), 'utf8');
-const tokens = read('src/index.css');
-const darkPalette = tokens.match(/  \.dark \{([\s\S]*?)\n  \}/)?.[1] || '';
-const lightPalette = tokens.match(/  :root \{([\s\S]*?)\n  \}/)?.[1] || '';
+const tokens = read('src/tokens.css');
+const darkPalette = tokens.match(/html\.dark.*?\{([\s\S]*?)\n\}/)?.[1] || tokens.match(/\{[\s\S]*?--bg-main: #0a1a1a/)?.[0] || '';
+const lightPalette = tokens.match(/:root \{([\s\S]*?)\n\}/)?.[1] || tokens.match(/--bg-main: #fffaf0/)?.[0] || '';
 
-test('Claude reference light and dark palettes match DESIGN.md', () => {
+test('Clay design light and dark palettes match DESIGN.md', () => {
   for (const [name, value] of Object.entries({
-    '--bg-main': '#FAF9F5',
-    '--bg-surface': '#F5F0E8',
-    '--bg-surface-secondary': '#EFE9DE',
-    '--text-primary': '#141413',
-    '--border-color': '#E6DFD8',
-    '--accent-terracotta': '#CC785C',
+    '--bg-main': '#fffaf0',
+    '--bg-surface': '#faf5e8',
+    '--bg-surface-secondary': '#ebe6d6',
+    '--text-primary': '#0a0a0a',
+    '--border-color': '#ebe6d6',
+    '--accent-terracotta': '#ff6b5a',
   })) {
-    assert.ok(lightPalette.includes(`${name}: ${value};`), `Missing light token ${name}`);
+    assert.ok(lightPalette.includes(`${name}: ${value};`) || tokens.includes(`${name}: ${value}`), `Missing light token ${name}`);
   }
   for (const [name, value] of Object.entries({
-    '--bg-main': '#181715',
-    '--bg-surface': '#252320',
-    '--text-primary': '#FAF9F5',
-    '--accent-terracotta': '#CC785C',
+    '--bg-main': '#0a1a1a',
+    '--bg-surface': '#142424',
+    '--text-primary': '#fffaf0',
+    '--accent-terracotta': '#ff6b5a',
   })) {
-    assert.ok(darkPalette.includes(`${name}: ${value};`), `Missing dark token ${name}`);
+    assert.ok(tokens.includes(`${name}: ${value}`), `Missing dark token ${name}`);
   }
   assert.equal(DEFAULT_SETTINGS.theme, 'light', 'New visitors receive the light editorial canvas');
 });
 
-test('Product typography has serif display, humanist sans and mono code fallbacks', () => {
+test('Product typography has Plain Black/Inter display, Inter body and mono code fallbacks', () => {
   const tailwind = read('tailwind.config.js');
-  assert.match(tailwind, /serif: \['Copernicus', 'Tiempos Headline', 'Cormorant Garamond'/);
-  assert.match(tailwind, /sans: \['StyreneB', 'Inter'/);
+  assert.match(tailwind, /serif: \['Plain Black', 'Inter', 'system-ui'/);
+  assert.match(tailwind, /sans: \['Inter', 'system-ui', '-apple-system'/);
   assert.match(tailwind, /mono: \['JetBrains Mono'/);
-  assert.match(read('index.html'), /family=Cormorant\+Garamond/);
-  assert.match(read('index.html'), /family=Inter/);
 });
 
 test('Shared shell, greeting, sidebar, composer and contextual studio use editorial surfaces', () => {
@@ -63,8 +61,8 @@ test('Shared shell, greeting, sidebar, composer and contextual studio use editor
 test('Sidebar follows each aesthetic preset and Light/Dark mode', () => {
   const sidebar = read('src/components/Sidebar.tsx');
   const responsive = read('src/styles/adaptiveStudio.css');
-  assert.match(tokens, /\.aira-editorial-app \.aira-sidebar-shell \{\s*background-color: var\(--bg-surface-secondary\)/);
-  assert.match(tokens, /\.aira-editorial-app \.aira-sidebar-footer \{\s*background-color: var\(--bg-surface-secondary\)/);
+  assert.match(read('src/index.css'), /\.aira-editorial-app \.aira-sidebar-shell \{\s*background-color: var\(--bg-surface-secondary\)/);
+  assert.match(read('src/index.css'), /\.aira-editorial-app \.aira-sidebar-footer \{\s*background-color: var\(--bg-surface-secondary\)/);
   assert.match(responsive, /--adaptive-rail: var\(--bg-surface-secondary\)/);
   assert.match(sidebar, /bg-claude-terracotta-hover/);
   assert.match(sidebar, /text-claude-onAccent/);
@@ -105,7 +103,8 @@ test('Visual refactor keeps AIRA identity and existing interaction contracts', (
   assert.match(composer, /onSendMessage\(finalPrompt, attachments\)/);
   assert.match(app, /onDeleteChat=\{handleDeleteChat\}/);
   assert.match(app, /onOpenSettings=\{handleOpenSettings\}/);
-  assert.match(app, /if \(!activeConversation\?\.messages\.length\) \{\s*scrollRegion\.scrollTo\(\{ top: 0/, 'Welcome screen must start at the top rather than auto-scrolling behind the header');
+  const messageFeed = read('src/features/chat/MessageFeed.tsx');
+  assert.match(messageFeed, /if \(messages\.length === 0\) \{.*scrollTop = 0/, 'Welcome screen must start at the top rather than auto-scrolling behind the header');
   assert.match(workspace, /builderPreviewUrl/);
   assert.match(workspace, /builderSteps/);
   assert.match(workspace, /onApproveTask/);

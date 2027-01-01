@@ -1,0 +1,117 @@
+- generic [ref=f13e3]:
+  - dialog "Workspace navigation" [ref=f13e112]:
+    - generic [ref=f13e113]:
+      - generic [ref=f13e114]:
+        - img "AIRA Identity" [ref=f13e115]
+        - generic [ref=f13e126]: Aira
+      - button "Close sidebar navigation" [ref=f13e128] [cursor=pointer]
+    - button "Start new chat Ctrl N" [ref=f13e133] [cursor=pointer]:
+      - generic [ref=f13e134]: Start new chat
+      - generic [ref=f13e137]: Ctrl N
+    - generic [ref=f13e138]:
+      - button "Projects 0" [ref=f13e140] [cursor=pointer]:
+        - generic [ref=f13e141]: Projects
+        - generic [ref=f13e148]: "0"
+      - button "Open agent workspace" [ref=f13e150] [cursor=pointer]:
+        - generic [ref=f13e151]: Agent workspace
+      - generic [ref=f13e158]:
+        - generic [ref=f13e159]:
+          - button "Search all conversation content" [ref=f13e160] [cursor=pointer]
+          - textbox "Search workspace conversations" [ref=f13e164]:
+            - /placeholder: Search workspace...
+        - paragraph [ref=f13e165]: Search chats and messages · Enter
+      - generic [ref=f13e168]:
+        - generic [ref=f13e169]: Today
+        - generic [ref=f13e172]:
+          - 'button "Open conversation: New Aira workspace" [ref=f13e173] [cursor=pointer]':
+            - generic [ref=f13e176]: New Aira workspace
+          - button "Open conversation actions" [ref=f13e178] [cursor=pointer]
+    - generic [ref=f13e185]:
+      - button "Guest Workspace Usage" [ref=f13e186] [cursor=pointer]:
+        - generic [ref=f13e187]: Guest Workspace
+        - generic [ref=f13e190]: Usage
+      - generic [ref=f13e194]:
+        - button "Sign in to account and workspace menu" [ref=f13e196] [cursor=pointer]:
+          - generic [ref=f13e201]:
+            - generic [ref=f13e202]: Guest Workspace
+            - generic [ref=f13e203]: Sign in · Persistent sync
+        - button "Open settings" [ref=f13e205] [cursor=pointer]
+      - generic [ref=f13e209]:
+        - generic [ref=f13e210]: Theme
+        - generic [ref=f13e211]:
+          - button "Use light theme" [pressed] [ref=f13e212] [cursor=pointer]
+          - button "Use system theme" [ref=f13e220] [cursor=pointer]
+          - button "Use dark theme" [ref=f13e223] [cursor=pointer]
+  - link "Skip to chat" [ref=f13e4] [cursor=pointer]:
+    - /url: "#aira-chat-input"
+  - main [ref=f13e5]:
+    - generic [ref=f13e24]:
+      - button "Bookmark conversation" [ref=f13e25] [cursor=pointer]
+      - button "Share conversation" [ref=f13e28] [cursor=pointer]
+    - region "Welcome to AIRA" [ref=f13e36]:
+      - img "AIRA Identity" [ref=f13e38]
+      - heading "What are we working on?" [level=1] [ref=f13e52]
+      - paragraph [ref=f13e53]: Ask a question, write code, or start an agent.
+      - group "Start with AIRA" [ref=f13e54]:
+        - button "Research" [ref=f13e55] [cursor=pointer]
+        - button "Code" [ref=f13e56] [cursor=pointer]
+        - button "Automate" [ref=f13e57] [cursor=pointer]
+      - button "Start with a blank chat" [ref=f13e58] [cursor=pointer]
+      - group [ref=f13e59]:
+        - 'generic "Welcome style: Minimal" [ref=f13e60] [cursor=pointer]'
+    - generic [ref=f13e62]:
+      - generic [ref=f13e63]:
+        - status [ref=f13e64]: "Chat mode. Natural language reasoning and capability dispatch. Selected model: Aira Auto."
+        - textbox "Message Aira" [ref=f13e65]:
+          - /placeholder: Ask anything, conduct research, or request visual creations...
+        - generic [ref=f13e66]:
+          - generic [ref=f13e67]:
+            - button "Attach documents or images" [ref=f13e68] [cursor=pointer]
+            - group "Execution Mode" [ref=f13e71]:
+              - button "Chat" [pressed] [ref=f13e72] [cursor=pointer]
+              - button "Agent PLUS" [ref=f13e76] [cursor=pointer]:
+                - generic [ref=f13e80]: Agent
+                - generic [ref=f13e81]: PLUS
+            - button "Normal" [ref=f13e87] [cursor=pointer]
+          - generic [ref=f13e92]:
+            - button "Aira Auto Router · 128K tokens" [ref=f13e95] [cursor=pointer]:
+              - generic [ref=f13e100]:
+                - generic [ref=f13e101]: Aira Auto
+                - generic [ref=f13e103]: Router · 128K tokens
+            - button "Send message" [disabled] [ref=f13e107]
+      - generic [ref=f13e110]: Aira can make mistakes. Verify important information.
+  - dialog "Account Authentication" [ref=f13e276]:
+    - generic [ref=f13e278]:
+      - generic [ref=f13e279]:
+        - generic [ref=f13e285]:
+          - heading "Account Authentication" [level=2] [ref=f13e286]
+          - generic [ref=f13e287]: Direct OAuth (Google & GitHub) · Staging
+        - button "Close dialog" [ref=f13e290] [cursor=pointer]
+      - generic [ref=f13e294]:
+        - button "Sign In" [ref=f13e295] [cursor=pointer]
+        - button "Create Account" [ref=f13e296] [cursor=pointer]
+        - button "Recovery" [ref=f13e297] [cursor=pointer]
+      - generic [ref=f13e298]: Invalid email or password
+      - generic [ref=f13e300]:
+        - generic [ref=f13e301]:
+          - button "Continue with Google" [ref=f13e302] [cursor=pointer]
+          - button "Continue with GitHub" [ref=f13e309] [cursor=pointer]
+        - generic [ref=f13e313]: Or sign in with email credentials
+        - generic [ref=f13e318]:
+          - generic [ref=f13e319]:
+            - generic [ref=f13e320]: Email address
+            - textbox "name@example.com" [ref=f13e325]: cert-test-plus@aira.local
+          - generic [ref=f13e326]:
+            - generic [ref=f13e327]:
+              - generic [ref=f13e328]: Password
+              - button "Forgot password?" [ref=f13e329] [cursor=pointer]
+            - generic [ref=f13e330]:
+              - textbox "••••••••" [ref=f13e334]: plusCert2026
+              - button "Show password" [ref=f13e335] [cursor=pointer]
+          - generic [ref=f13e339]:
+            - checkbox "Preserve current guest workspace conversations" [checked] [ref=f13e340]
+            - generic [ref=f13e341] [cursor=pointer]: Preserve current guest workspace conversations
+          - button "Sign In with Email" [ref=f13e342] [cursor=pointer]
+      - generic [ref=f13e346]:
+        - generic [ref=f13e347]: Ed25519 Cryptographically Bound
+        - generic [ref=f13e352]: v2026.2.0

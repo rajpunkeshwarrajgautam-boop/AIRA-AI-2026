@@ -43,6 +43,7 @@
     "test:remediations": "npx tsx --test test/billing-remediation-security-matrix.test.ts test/staging-target-validation-security.test.ts test/oauth-evidence-privacy.test.ts test/agent-quota-concurrency.test.ts test/multi-tenant-http-isolation.test.ts test/provider-cancellation-http.test.ts",
     "test:vision-billing": "npx tsx --test test/vision-billing-integrity.test.ts test/commercial-vision-tariffs.test.ts",
     "test:recurring-subscriptions": "npx tsx --test test/cashfree-razorpay-recurring-lifecycle.test.ts",
+    "test:cashfree-plans": "npx tsx --test test/cashfree-recurring-plan-provisioning.test.ts",
     "test:invoice-concurrency": "npx tsx --test test/invoice-concurrency-integrity.test.ts",
     "test:invoice-crash-recovery": "npx tsx --test test/invoice-crash-recovery-postgres.test.ts",
     "test:payment-durability": "npx tsx --test test/payment-durability-postgres.test.ts",
@@ -99,6 +100,7 @@
     "staging:cutover:plan": "npx tsx scripts/staging-cutover-orchestrator.ts --plan",
     "staging:cutover:audit": "npx tsx scripts/staging-cutover-orchestrator.ts --rehearsal-audit",
     "verify:prod-readiness": "npx tsx scripts/verify-production-release-readiness.ts",
+    "billing:provision-cashfree-plans": "npx tsx scripts/provision-cashfree-plans.ts",
     "test:neon-auth-identity": "npx tsx test/neon-auth-identity.test.ts",
     "test:neon-auth-e2e": "npx tsx test/neon-auth-staging-e2e.test.ts",
     "test:auth-security": "npx tsx test/auth-security-authorization.test.ts",
@@ -127,13 +129,17 @@
     "test:lightning-provider": "tsx --test test/lightning-provider.test.ts",
     "typecheck:builder": "tsc --ignoreConfig --noEmit --target ES2023 --module nodenext --moduleResolution nodenext --esModuleInterop --skipLibCheck packages/builder-runtime/src/index.ts apps/api/src/builder-routes.ts",
     "test:builder:ui": "tsx test/builder-ui.ts",
+    "test:builder:ui-mocked": "npx tsx test/builder-ui-mocked.test.ts",
+    "test:builder:live": "node --import tsx test/builder-deployed-release-gate.test.ts",
+    "test:builder:browser-boundaries": "node --import tsx test/live-builder-staging-acceptance.test.ts",
     "test:cors": "tsx --test test/cors-origin-rejection.test.ts",
     "test:direct-oauth": "npx tsx --test test/auth-direct-oauth-lifecycle.test.ts",
     "test:oauth-sha-guard": "npx tsx --test test/oauth-phase2-certify-sha-guard.test.ts",
     "test:oauth-cert-engine": "npx tsx --test test/staging-oauth-certification-engine.test.ts",
     "test:gemini-empty-stream": "npx tsx --test test/gemini-fallback-empty-stream-regression.test.ts",
     "test:projects-storage-regression": "npx tsx --test test/projects-storage-regression.test.ts",
-    "test:storage-regression": "npx tsx --test test/projects-storage-regression.test.ts"
+    "test:storage-regression": "npx tsx --test test/projects-storage-regression.test.ts",
+    "test:migration-isolation": "npx tsx test/regression-legacy-migration-isolation.ts"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
@@ -146,6 +152,7 @@
     "dotenv": "^18.0.4",
     "e2b": "^2.64.0",
     "express": "^5.2.1",
+    "express-rate-limit": "^7.5.1",
     "firebase": "^12.19.0",
     "framer-motion": "^14.0.0",
     "gsap": "^3.15.0",
@@ -153,19 +160,23 @@
     "knex": "^3.3.0",
     "lucide-react": "^1.48.0",
     "marked": "^18.0.14",
+    "nodemailer": "^11.1.0",
     "pg": "^8.23.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
+    "react-virtuoso": "^4.18.22",
     "tailwind-merge": "^3.7.0",
     "uuid": "^14.0.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@sparticuz/chromium": "153.0.0",
     "@types/canvas-confetti": "^1.9.0",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "^24.13.3",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
@@ -182,7 +193,10 @@
   },
   "overrides": {
     "@grpc/grpc-js": "1.14.5",
-    "postcss-selector-parser": "7.1.6",
-    "body-parser": "^2.4.0"
+    "postcss-selector-parser": "7.1.8",
+    "body-parser": "^2.4.0",
+    "e2b": {
+      "tar": "8.2.4"
+    }
   }
 }

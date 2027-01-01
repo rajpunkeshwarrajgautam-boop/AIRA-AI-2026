@@ -1,0 +1,64 @@
+- generic [ref=f12e3]:
+  - link "Skip to chat" [ref=f12e4] [cursor=pointer]:
+    - /url: "#aira-chat-input"
+  - main [ref=f12e5]:
+    - generic [ref=f12e6]:
+      - generic [ref=f12e8]:
+        - button "Open sidebar navigation" [ref=f12e9] [cursor=pointer]
+        - img "AIRA Identity" [ref=f12e13]
+      - generic [ref=f12e24]:
+        - button "Bookmark conversation" [ref=f12e25] [cursor=pointer]
+        - button "Share conversation" [ref=f12e28] [cursor=pointer]
+    - generic [ref=f12e35]: Loading workspace…
+    - generic [ref=f12e38]:
+      - generic [ref=f12e39]:
+        - status [ref=f12e40]: "Chat mode. Natural language reasoning and capability dispatch. Selected model: Aira Auto."
+        - textbox "Message Aira" [ref=f12e41]:
+          - /placeholder: Ask anything, conduct research, or request visual creations...
+        - generic [ref=f12e42]:
+          - generic [ref=f12e43]:
+            - button "Attach documents or images" [ref=f12e44] [cursor=pointer]
+            - group "Execution Mode" [ref=f12e47]:
+              - button "Chat" [pressed] [ref=f12e48] [cursor=pointer]
+              - button "Agent PLUS" [ref=f12e52] [cursor=pointer]:
+                - generic [ref=f12e56]: Agent
+                - generic [ref=f12e57]: PLUS
+            - button "Normal" [ref=f12e63] [cursor=pointer]
+          - generic [ref=f12e68]:
+            - button "Aira Auto Router · 128K tokens" [ref=f12e71] [cursor=pointer]:
+              - generic [ref=f12e76]:
+                - generic [ref=f12e77]: Aira Auto
+                - generic [ref=f12e79]: Router · 128K tokens
+            - button "Send message" [disabled] [ref=f12e83]
+      - generic [ref=f12e86]: Aira can make mistakes. Verify important information.
+  - dialog "What's New in AIRA" [ref=f12e87]:
+    - generic [ref=f12e89]:
+      - generic [ref=f12e90]:
+        - generic [ref=f12e96]:
+          - heading "What's New in AIRA" [level=2] [ref=f12e97]
+          - paragraph [ref=f12e98]: Latest features and workspace enhancements
+        - generic [ref=f12e99]:
+          - button "View All Releases" [ref=f12e100] [cursor=pointer]
+          - button "Close" [ref=f12e101] [cursor=pointer]
+      - generic [ref=f12e106]:
+        - generic [ref=f12e107]:
+          - generic [ref=f12e108]: Feature
+          - generic [ref=f12e109]: 10 Nov 2026
+          - generic [ref=f12e110]: v2026.11.3
+        - generic [ref=f12e111]:
+          - heading "Intelligent Capability Discovery & Quota Gauges" [level=3] [ref=f12e112]
+          - paragraph [ref=f12e113]: Dynamic usage meters in Account Settings keep you informed of your chat limits, reasoning boosts, and credits in real time.
+        - generic [ref=f12e114]:
+          - heading "Key highlights" [level=4] [ref=f12e115]
+          - list [ref=f12e116]:
+            - listitem [ref=f12e117]:
+              - generic [ref=f12e121]: Real-time visual usage meters with reset countdowns
+            - listitem [ref=f12e122]:
+              - generic [ref=f12e126]: Contextual upgrade alerts when selecting advanced models or tools
+            - listitem [ref=f12e127]:
+              - generic [ref=f12e131]: Direct navigation from sidebar and account dropdown to My Plan & Usage
+      - generic [ref=f12e132]:
+        - button "Release history" [ref=f12e133] [cursor=pointer]
+        - generic [ref=f12e134]:
+          - button "Got it" [ref=f12e135] [cursor=pointer]
+          - button "Check Usage" [ref=f12e136] [cursor=pointer]

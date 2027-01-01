@@ -38,13 +38,19 @@ const STORAGE_KEYS = {
   SESSION: 'aira_neon_auth_session_v1'
 };
 
-// Staging Neon Auth service URL as configured on branch pr92-commercial-platform-isolated
+// Never silently fall back to a different Neon project — require explicit config in all environments.
+// However, do NOT throw at module load time: the browser build may run in guest mode (no auth needed)
+// and must not crash before React can render the UI. Defer validation until first use.
 const nodeProcess = (globalThis as any)?.process;
-const DEFAULT_AUTH_URL = nodeProcess?.env?.NEON_AUTH_BASE_URL
-  ? nodeProcess.env.NEON_AUTH_BASE_URL
-  : (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_NEON_AUTH_URL
-    ? (import.meta as any).env.VITE_NEON_AUTH_URL
-    : 'https://ep-ancient-sound-b3drtnp5.neonauth.c-4.ap-southeast-1.aws.neon.tech/neondb/auth');
+let resolvedAuthUrl: string | null = null;
+
+if (nodeProcess?.env?.NEON_AUTH_BASE_URL) {
+  resolvedAuthUrl = nodeProcess.env.NEON_AUTH_BASE_URL;
+} else if (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_NEON_AUTH_URL) {
+  resolvedAuthUrl = (import.meta as any).env.VITE_NEON_AUTH_URL;
+}
+
+// Defer throw to first use (constructor) so guest-mode builds don't crash at module load time.
 
 export class NeonAuthClient {
   private baseUrl: string;
@@ -75,7 +81,17 @@ export class NeonAuthClient {
         console.error('[NeonAuth] CRITICAL: VITE_NEON_AUTH_URL is missing in production environment. Refusing to fallback to staging URL.');
       }
     } else {
-      this.baseUrl = configuredUrl || DEFAULT_AUTH_URL;
+      // Use resolvedAuthUrl (from top-level) as fallback; may be null if unconfigured
+      this.baseUrl = configuredUrl || resolvedAuthUrl || '';
+
+      // Validate at first use, not module load time
+      if (!this.baseUrl && typeof window === 'undefined') {
+        throw new Error(
+          nodeProcess?.env?.NODE_ENV === 'production'
+            ? 'VITE_NEON_AUTH_URL must be configured in production environment.'
+            : 'NEON_AUTH_BASE_URL or VITE_NEON_AUTH_URL must be configured for non-production environments (staging/dev).'
+        );
+      }
     }
 
     // Legacy migration: purge unencrypted session tokens or raw JWTs from previous localStorage implementations
@@ -754,6 +770,197 @@ export class NeonAuthClient {
   }
 
   /**
+   * Sign in with a one-time password (OTP) sent to the user's email.
+   * Two-step flow: first call sendOtpCode(), then call signInWithOtp().
+   */
+  public async signInWithOtp(params: {
+    email: string;
+    code: string;
+    preserveGuestData?: boolean;
+  }): Promise<{ user: NeonUser; session: NeonSessionData }> {
+    const origin = (typeof window !== 'undefined' && window.location?.origin) || 'http://localhost:5173';
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'x-aira-csrf-protection': '1'
+    };
+    if (typeof window === 'undefined') {
+      headers['Origin'] = origin;
+    }
+
+    if (this.isBffMode()) {
+      const response = await fetch(`${this.getApiBase()}/api/auth/email-otp/sign-in`, {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+        body: JSON.stringify({
+          email: params.email.trim(),
+          code: params.code
+        })
+      });
+
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({ message: 'Sign in failed' }));
+        throw new Error(err.error || err.message || `OTP sign-in failed with status ${response.status}`);
+      }
+
+      const data = await response.json();
+      if (data.status !== 'AUTHENTICATED' || typeof data.user?.id !== 'string' || !data.user.id ||
+          typeof data.csrfToken !== 'string' || !data.csrfToken) {
+        throw new Error('Verification did not establish a valid account session. Please try again.');
+      }
+
+      // Confirm the first-party HttpOnly session cookie is accepted before
+      // publishing an authenticated client state. Never trust the POST body alone.
+      const sessionResponse = await fetch(`${this.getApiBase()}/api/auth/session`, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        credentials: 'include'
+      });
+      const sessionData = sessionResponse.ok ? await sessionResponse.json() : null;
+      if (sessionData?.status !== 'AUTHENTICATED' || sessionData.user?.id !== data.user.id ||
+          typeof sessionData.csrfToken !== 'string' || !sessionData.csrfToken) {
+        throw new Error('Verification did not establish a valid account session. Please try again.');
+      }
+      const user: NeonUser = sessionData.user;
+      this.csrfToken = sessionData.csrfToken;
+
+      const session: NeonSessionData = {
+        user,
+        token: 'bff_session',
+        csrfToken: sessionData.csrfToken
+      };
+
+      this.saveSession(session);
+
+      if (params.preserveGuestData) {
+        try {
+          await this.linkGuestSessionToServer();
+        } catch (err) {
+          console.warn('Server guest linking notice:', err);
+        }
+      }
+
+      return { user, session };
+    }
+
+    // Direct Neon Auth Service Mode
+    if (!this.baseUrl) {
+      throw new Error('Neon Auth service is unconfigured in production environment (missing VITE_NEON_AUTH_URL)');
+    }
+
+    const response = await fetch(`${this.baseUrl}/sign-in/email-otp`, {
+      method: 'POST',
+      headers,
+      credentials: 'include',
+      body: JSON.stringify({
+        email: params.email.trim(),
+        otp: params.code
+      })
+    });
+
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({ message: 'OTP sign-in failed' }));
+      throw new Error(err.error || err.message || `OTP sign-in failed with status ${response.status}`);
+    }
+
+    const data = await response.json();
+    const user: NeonUser = data.user;
+    const sessionToken: string = data.token;
+    if (typeof user?.id !== 'string' || !user.id || typeof sessionToken !== 'string' || !sessionToken) {
+      throw new Error('Verification did not establish a valid account session. Please try again.');
+    }
+    const sessionCookie = response.headers.get('set-cookie') || undefined;
+
+    const { token: jwt, expiresAt: jwtExpiresAt } = await this.fetchJwtToken(sessionToken, sessionCookie);
+
+    const session: NeonSessionData = {
+      user,
+      token: sessionToken,
+      cookie: sessionCookie,
+      jwt,
+      jwtExpiresAt
+    };
+
+    this.saveSession(session);
+
+    if (params.preserveGuestData) {
+      try {
+        await this.linkGuestSessionToServer();
+      } catch (err) {
+        console.warn('Server guest linking notice:', err);
+      }
+    }
+
+    return { user, session };
+  }
+
+  /**
+   * Send an OTP code to the user's email for sign-in.
+   * Call signInWithOtp() after the user enters the received code.
+   */
+  public async sendOtpCode(params: {
+    email: string;
+  }): Promise<{ status: boolean; message: string }> {
+    const origin = (typeof window !== 'undefined' && window.location?.origin) || 'http://localhost:5173';
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'x-aira-csrf-protection': '1'
+    };
+    if (typeof window === 'undefined') {
+      headers['Origin'] = origin;
+    }
+
+    if (this.isBffMode()) {
+      const response = await fetch(`${this.getApiBase()}/api/auth/email-otp/send-code`, {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+        body: JSON.stringify({ email: params.email.trim() })
+      });
+
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({ message: 'OTP code send failed' }));
+        throw new Error(err.error || err.message || `OTP code send failed with status ${response.status}`);
+      }
+
+      const data = await response.json();
+      if (data.status !== 'CODE_SENT') {
+        throw new Error('Could not request a verification code. Please try again.');
+      }
+      return {
+        status: true,
+        message: data.message || 'A verification code has been requested.'
+      };
+    }
+
+    // Direct Neon Auth Service Mode
+    if (!this.baseUrl) {
+      throw new Error('Neon Auth service is unconfigured in production environment (missing VITE_NEON_AUTH_URL)');
+    }
+
+    const response = await fetch(`${this.baseUrl}/email-otp/send-verification-otp`, {
+      method: 'POST',
+      headers,
+      credentials: 'include',
+      body: JSON.stringify({ email: params.email.trim(), type: 'sign-in' })
+    });
+
+    if (!response.ok) {
+      // Return indistinguishable response for enumeration prevention
+      return {
+        status: true,
+        message: 'A verification code has been sent to your email.'
+      };
+    }
+
+    const data = await response.json();
+    return {
+      status: !!data.success,
+      message: data.message || 'A verification code has been sent to your email.'
+    };
+  }
+
+  /**
    * Sign in an existing user through first-party BFF gateway or direct provider.
    */
   public async signIn(params: {
@@ -1052,25 +1259,49 @@ export class NeonAuthClient {
   }
 
   /**
-   * Request password reset instructions for an account.
+   * Proxy password recovery mutations through first-party BFF in browser/BFF mode,
+   * falling back directly to Neon Managed Better Auth in direct integration mode.
    */
-  public async requestPasswordReset(email: string): Promise<{ status: boolean; message: string }> {
+  private async postAuthRecoveryEndpoint(pathSuffix: 'request-password-reset' | 'reset-password', body: Record<string, string>): Promise<Response> {
     const origin = (typeof window !== 'undefined' && window.location?.origin) || 'http://localhost:5173';
+    if (this.isBffMode()) {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'x-aira-csrf-protection': '1'
+      };
+      if (typeof window === 'undefined') {
+        headers['Origin'] = origin;
+      }
+      return fetch(`${this.getApiBase()}/api/auth/${pathSuffix}`, {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+        body: JSON.stringify(body)
+      });
+    }
+
     const headers: Record<string, string> = {
       'Content-Type': 'application/json'
     };
     if (typeof window === 'undefined') {
       headers['Origin'] = origin;
     }
-    const response = await fetch(`${this.baseUrl}/request-password-reset`, {
+    return fetch(`${this.baseUrl}/${pathSuffix}`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ email: email.trim() })
+      body: JSON.stringify(body)
     });
+  }
+
+  /**
+   * Request password reset instructions for an account.
+   */
+  public async requestPasswordReset(email: string): Promise<{ status: boolean; message: string }> {
+    const response = await this.postAuthRecoveryEndpoint('request-password-reset', { email: email.trim() });
 
     if (!response.ok) {
       const err = await response.json().catch(() => ({ message: 'Password reset request failed' }));
-      throw new Error(err.message || `Password reset request failed (${response.status})`);
+      throw new Error(err.message || err.error || `Password reset request failed (${response.status})`);
     }
 
     const data = await response.json();
@@ -1084,22 +1315,11 @@ export class NeonAuthClient {
    * Reset account password using recovery token.
    */
   public async resetPassword(params: { token: string; newPassword: string }): Promise<{ status: boolean; message?: string }> {
-    const origin = (typeof window !== 'undefined' && window.location?.origin) || 'http://localhost:5173';
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json'
-    };
-    if (typeof window === 'undefined') {
-      headers['Origin'] = origin;
-    }
-    const response = await fetch(`${this.baseUrl}/reset-password`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(params)
-    });
+    const response = await this.postAuthRecoveryEndpoint('reset-password', params);
 
     if (!response.ok) {
       const err = await response.json().catch(() => ({ message: 'Password reset failed' }));
-      throw new Error(err.message || `Password reset failed (${response.status})`);
+      throw new Error(err.message || err.error || `Password reset failed (${response.status})`);
     }
 
     const data = await response.json().catch(() => ({ status: true }));

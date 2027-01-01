@@ -399,6 +399,31 @@ Respond with valid JSON only:
       };
     }
 
+    // Fast Path C2: Negation guard — suppress automation intent when user explicitly declines scheduling.
+    // For mixed prompts ("Calculate X. Do not schedule any automation."), detect positive sub-tasks and return
+    // their intents as secondaryIntents so downstream executors can still dispatch tool calls for legitimate work.
+    const hasAutomationNegation = /\b(do\s+not|don't|won't|never|no\s+(need|require|schedule|create|setup)|avoid\s+(?:creating\s+)?(?:an?\s+)?(automation|scheduler|cron\s*job|scheduled\s+task)|refuse\s+to\s+(?:create|schedule|set\s+up)|prevent\s+.*from\s+(?:creating|scheduling)|(?:skip|suppress)\s+.*(automation|schedule|cron))\b/i.test(promptLower);
+    if (hasAutomationNegation) {
+      // Check for positive sub-tasks in mixed prompts: "Calculate X. Do not schedule any automation."
+      const hasCalculator = /\b(calculate|compute|math|what\s+is\s+\d|\d\s*[\+\-\*\/]\s*\d)/i.test(promptLower);
+      const hasWebFetch = /\b(read|fetch|get|check|look\s+up)\s+(the\s+)?(url|website|page|link|https?:\/\/)/i.test(promptLower) || /(?:read|fetch|get)\s+(an?\s+)?(url|website|page|link)\s+https?:/i.test(promptLower);
+      const hasResearch = /\b(research|investigate|analyze|summarize|report|synthesize|explain|describe)\b/i.test(promptLower) && !/\b(automation|schedule|cron|job|task)\b/i.test(promptLower);
+
+      if (hasCalculator || hasWebFetch || hasResearch) {
+        // Mixed prompt: suppress automation, return positive sub-task intents via TOOL_ACTION routing.
+        // Router adds metadata.automationProhibited=true to block createAutomation() at execution time.
+        const secondaryIntents: Array<'ANSWER' | 'RESEARCH' | 'TOOL_ACTION' | 'WORKFLOW' | 'AUTOMATION_CREATE' | 'AGENT_MISSION'> = [];
+        if (hasCalculator) secondaryIntents.push('TOOL_ACTION');
+        if (hasWebFetch) secondaryIntents.push('RESEARCH');
+        if (hasResearch && !secondaryIntents.includes('RESEARCH')) secondaryIntents.push('RESEARCH');
+
+        return { primaryIntent: 'TOOL_ACTION', secondaryIntents, confidence: 0.95, reasoningStrategy: 'FAST_DIRECT', isFreshnessRequired: false };
+      }
+
+      // Pure negation prompt: suppress automation entirely (no positive sub-tasks to dispatch).
+      return { primaryIntent: 'TOOL_ACTION', secondaryIntents: [], confidence: 0.97, reasoningStrategy: 'FAST_DIRECT', isFreshnessRequired: false };
+    }
+
     // Fast Path D: Scheduled Automations (Creation & Scheduling)
     const isAutomation = (
       /\b(every\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday|day|morning|night|week|month|hour)|(?:run|execute|schedule)\s+(an?\s+)?(?:daily|weekly|hourly|monthly)\s+(?:job|task|check|run|automation)|schedule\s+.*(job|automation|task|run|check|backup)|create\s+(an?\s+)?automation|setup\s+(an?\s+)?automation|cron\s+expression)\b/i.test(promptLower) ||

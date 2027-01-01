@@ -49,27 +49,107 @@ try {
       }
       const input = page.locator('main textarea').first();
       await input.waitFor({ state: 'visible', timeout: 25000 });
-      await page.evaluate(() => {
+      // Inject fixture data into localStorage, then do a full reload so React's lazy
+      // state initializer (useState(() => loadConversations(...))) picks it up on mount.
+      await page.evaluate(({ chatId }) => {
         const messages = Array.from({ length: 48 }, (_, i) => ({
           id: 'stage-scroll-' + i,
           role: i % 2 === 0 ? 'user' : 'assistant',
           content: i === 47
-            ? 'Final display math: \\[n_s=\\frac{120f}{P}\\]'
+            ? 'Final display math: \\[n_s={120f \\over P}\\]'
             : 'Staging fixture ' + i + ' ' + 'Content for long chat scroll. '.repeat(25),
           timestamp: Date.now() + i
         }));
-        const chat = { id:'staging-deployed-fixture', title:'Deployed staging acceptance',
+        const chat = { id: chatId, title:'Deployed staging acceptance',
           createdAt:Date.now(), updatedAt:Date.now(), messages };
-        localStorage.setItem('aira_conversations_v1', JSON.stringify([chat]));
+
+        // Inject fixture data into localStorage, then do a full reload so React's lazy
+        // state initializer (useState(() => loadConversations(...))) picks it up on mount.
+        // The test runs in pure guest mode — no synthetic NeonAuth session is injected.
+        // This avoids triggering an auth state transition (restoreSession → 401/403 →
+        // saveSession(null) → onAuthStateChange with user=null) that would clear
+        // activeChatId and pendingSessionChatIdRef before the chat region renders.
+        localStorage.setItem('aira_conversations_guest_v1', JSON.stringify([chat]));
         localStorage.setItem('aira_active_chat_id_v1', chat.id);
         sessionStorage.setItem('aira_active_chat_session', chat.id);
-      });
+      }, { chatId: 'staging-deployed-fixture' });
       const chatUrl = new URL(parsed.toString());
       chatUrl.searchParams.set('c', 'staging-deployed-fixture');
-      await page.goto(chatUrl.toString(), { waitUntil: 'domcontentloaded' });
-      await page.getByText('Final display math', { exact:false }).waitFor({timeout:25000});
+
+      // Capture console errors during load/hydration BEFORE navigation.
+      const consoleErrors: string[] = [];
+      page.on('console', msg => {
+        if (msg.type() === 'error') consoleErrors.push(msg.text());
+      });
+      await page.evaluate(() => { (window as any).__consoleErrors = []; });
+
+      // Full reload ensures React's lazy state initializer reads the fixture from localStorage.
+      // Navigate to chatUrl (with c= parameter) so the app loads the correct conversation.
+      await page.goto(chatUrl.toString(), { waitUntil: 'domcontentloaded', timeout: 45000 });
+
+      // Wait for the chat scroll region to appear (React hydration complete) before
+      // checking for specific content — domcontentloaded fires before React renders.
       const region = page.locator('[data-testid="chat-scroll-region"]');
-      await region.waitFor({ state:'visible', timeout:15000 });
+      await region.waitFor({ state: 'visible', timeout: 15000 });
+
+      // Diagnostic: check if messages are rendered and whether markdown/KaTeX is present.
+      // This catches the root cause before timing out on .katex alone.
+      const diag = await page.evaluate(() => {
+        const proseEls = document.querySelectorAll('.aira-prose');
+        let lastProseContent = '';
+        if (proseEls.length > 0) {
+          lastProseContent = (proseEls[proseEls.length - 1] as HTMLElement).innerHTML.substring(0, 3000);
+        }
+        return { hasKatexClass: /katex/.test(lastProseContent), proseLength: lastProseContent.length };
+      });
+
+      // Wait for KaTeX to render (the actual DOM output) then verify the text is present.
+      try {
+        await page.waitForSelector('.katex', { timeout: 25000 });
+      } catch (err) {
+        const deepDiagnostics = await page.evaluate(() => {
+          const proseEls = document.querySelectorAll('.aira-prose');
+          // Check whether ANY KaTeX-related class exists in the DOM at all.
+          const allKatexRelated = Array.from(document.querySelectorAll('[class*="katex"]'));
+          // Check if assistant messages exist (role=assistant or aria-label containing "Aira").
+          const messageDivs = document.querySelectorAll('[data-message-index]');
+          // Check for any math-related elements.
+          const mathEls = Array.from(document.querySelectorAll('.aira-math-block, .aira-math-embedded'));
+          // Capture localStorage state to detect if fixture data was overwritten by async hydration.
+          const convRaw = localStorage.getItem('aira_conversations_guest_v1');
+          let convData: unknown = null;
+          try { convData = JSON.parse(convRaw || '[]'); } catch {}
+          return {
+            proseCount: proseEls.length,
+            hasProseContent: proseEls.length > 0 ? (proseEls[proseEls.length - 1] as HTMLElement).innerHTML.substring(0, 3000) : '',
+            katexClassInAnyElement: allKatexRelated.length,
+            messageCount: messageDivs.length,
+            mathBlockCount: mathEls.length,
+            localStorageConvCount: Array.isArray(convData) ? convData.length : -1,
+            localStorageActiveChatId: localStorage.getItem('aira_active_chat_id_v1'),
+            proseElements: Array.from(proseEls).map((el, i) => ({
+              index: i,
+              innerHTML: (el as HTMLElement).innerHTML.substring(0, 1500),
+              textContent: (el as HTMLElement).textContent?.substring(0, 200),
+            })),
+          };
+        });
+        const evidence = await page.evaluate(() => {
+          const proseEls = document.querySelectorAll('.aira-prose');
+          return Array.from(proseEls).map((el, i) => ({
+            index: i,
+            innerHTML: (el as HTMLElement).innerHTML.substring(0, 1500),
+            textContent: (el as HTMLElement).textContent?.substring(0, 200),
+          }));
+        });
+        throw new Error(
+          `.katex not found after 25s. Diagnostics: ${JSON.stringify(diag)}. ` +
+          `Deep diagnostics: ${JSON.stringify(deepDiagnostics).substring(0, 3000)}. ` +
+          `Evidence (${evidence.length} prose elements): ${JSON.stringify(evidence).substring(0, 3000)}. ` +
+          `Console errors: ${JSON.stringify(consoleErrors.slice(-10)).substring(0, 1000)}`
+        );
+      }
+      await page.getByText('Final display math', { exact:false }).waitFor({timeout:10000});
       const before = await region.evaluate(el => ({height:el.clientHeight, scrollHeight:el.scrollHeight}));
       assert.ok(before.scrollHeight > before.height + 100, 'Long chat must overflow in staging');
       await region.evaluate(el => { el.scrollTop=0; });
@@ -120,6 +200,30 @@ try {
       // checking conversation selection and the theme controls.
       const sidebarOpener = page.getByRole('button', { name: 'Open sidebar navigation' });
       if (await sidebarOpener.isVisible().catch(() => false)) await sidebarOpener.click();
+
+      // At narrow viewports (<1280 px) the sidebar renders as a right-side drawer
+      // animated with Framer Motion.  The conversation buttons live inside that
+      // drawer and are not hit-testable until the spring animation places them at
+      // x=0 (fully on-screen).  Wait for the drawer to arrive before querying its
+      // children — otherwise Playwright's accessibility tree reports no matching
+      // button because every item is still off-screen.
+      if (viewport.width < 1280) {
+        await page.waitForFunction(() => {
+          const drawer = document.querySelector('[data-testid="sidebar-drawer"]');
+          if (!drawer) return false;
+          const box = drawer.getBoundingClientRect();
+          return box.left >= -1 && Math.abs(box.right - window.innerWidth) <= 1 && box.width > 150;
+        }, { timeout: 6000 });
+
+        // Also wait for at least one conversation button to be rendered inside the drawer.
+        // The list items use staggered Framer Motion animations that may not have completed
+        // even after the drawer itself has arrived in viewport.
+        await page.waitForFunction(() => {
+          const buttons = document.querySelectorAll('[data-testid="sidebar-drawer"] button[aria-label^="Open conversation:"]');
+          return buttons.length > 0;
+        }, { timeout: 5000 });
+      }
+
       const conversationButton = page.getByRole('button', { name: 'Open conversation: Deployed staging acceptance' });
       await conversationButton.waitFor({ state: 'visible', timeout: 15000 });
       await conversationButton.focus();

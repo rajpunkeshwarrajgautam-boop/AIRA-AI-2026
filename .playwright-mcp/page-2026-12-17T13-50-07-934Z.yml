@@ -1,0 +1,59 @@
+- generic [ref=f3e3]:
+  - link "Skip to chat" [ref=f3e4] [cursor=pointer]:
+    - /url: "#aira-chat-input"
+  - main [ref=f3e5]:
+    - generic [ref=f3e6]:
+      - generic [ref=f3e8]:
+        - button "Open sidebar navigation" [ref=f3e9] [cursor=pointer]
+        - img "AIRA Identity" [ref=f3e13]
+      - generic [ref=f3e24]:
+        - button "Bookmark conversation" [ref=f3e25] [cursor=pointer]
+        - button "Share conversation" [ref=f3e28] [cursor=pointer]
+    - region "Welcome to AIRA" [ref=f3e36]:
+      - img "AIRA Identity" [ref=f3e38]
+      - heading "What are we working on?" [level=1] [ref=f3e52]
+      - paragraph [ref=f3e53]: Ask a question, write code, or start an agent.
+      - group "Start with AIRA" [ref=f3e54]:
+        - button "Research" [ref=f3e55] [cursor=pointer]
+        - button "Code" [ref=f3e56] [cursor=pointer]
+        - button "Automate" [ref=f3e57] [cursor=pointer]
+      - button "Start with a blank chat" [ref=f3e58] [cursor=pointer]
+      - group [ref=f3e59]:
+        - 'generic "Welcome style: Minimal" [ref=f3e60] [cursor=pointer]'
+    - generic [ref=f3e62]:
+      - generic [ref=f3e63]:
+        - status [ref=f3e64]: "Chat mode. Natural language reasoning and capability dispatch. Selected model: Aira Auto."
+        - textbox "Message Aira" [ref=f3e65]:
+          - /placeholder: Ask anything, conduct research, or request visual creations...
+        - generic [ref=f3e66]:
+          - generic [ref=f3e67]:
+            - button "Attach documents or images" [ref=f3e68] [cursor=pointer]
+            - group "Execution Mode" [ref=f3e71]:
+              - button "Chat" [pressed] [ref=f3e72] [cursor=pointer]
+              - button "Agent PLUS" [ref=f3e76] [cursor=pointer]:
+                - generic [ref=f3e80]: Agent
+                - generic [ref=f3e81]: PLUS
+            - button "Normal" [ref=f3e87] [cursor=pointer]
+          - generic [ref=f3e92]:
+            - button "Aira Auto Router · 128K tokens" [ref=f3e95] [cursor=pointer]:
+              - generic [ref=f3e100]:
+                - generic [ref=f3e101]: Aira Auto
+                - generic [ref=f3e103]: Router · 128K tokens
+            - button "Send message" [disabled] [ref=f3e107]
+      - generic [ref=f3e110]: Aira can make mistakes. Verify important information.
+  - dialog "GenGUI Designer" [ref=f3e111]:
+    - generic [ref=f3e112]:
+      - generic [ref=f3e113]:
+        - generic [ref=f3e114]:
+          - heading "GenGUI Designer" [level=2] [ref=f3e118]
+          - generic [ref=f3e119]: Beta
+        - button "Close" [ref=f3e120] [cursor=pointer]
+      - generic [ref=f3e125]:
+        - generic [ref=f3e129]:
+          - heading "Describe your interface" [level=3] [ref=f3e130]
+          - paragraph [ref=f3e131]: GenGUI will generate a layered React component schema from your description.
+        - textbox "e.g., A dashboard with a sidebar navigation, data table, and real-time metrics cards..." [ref=f3e132]
+        - button "Generate GUI Schema" [disabled] [ref=f3e133]
+      - generic [ref=f3e137]:
+        - generic [ref=f3e138]: Powered by GenGUI engine
+        - generic [ref=f3e139]: Ready

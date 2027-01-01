@@ -1,6 +1,5 @@
 /**
  * AIRA AI 2026 — First-Party Backend-for-Frontend (BFF) Session Security Gateway
- * 
  * Implements production-grade first-party session management for Neon Managed Better Auth:
  * - Issues opaque 256-bit signed HttpOnly cookies (__Host-aira_auth_session / aira_auth_session).
  * - Backed by server-side session store (BffSessionStore); zero bearer credentials in cookies.
@@ -17,8 +16,11 @@ import { db } from '../../../../packages/db/src/index.js';
 import { resolveDeploymentEnvironment } from '../../../../packages/contracts/src/deployment-environment.js';
 import { verifyNeonAuthToken, ManagedPrincipal } from './neon-auth-principal.js';
 import { directOAuthService, verifyFirstPartyJwt, signFirstPartyJwt, OAuthUserProfile } from './direct-oauth.js';
+import { ensureAuthenticatedSession } from './session-auth.js';
 
 export const BFF_COOKIE_NAME_PROD = '__Host-aira_auth_session';
+// Dev cookie omits __Host- prefix because localhost cannot set __Host-* cookies (browser restriction).
+// NEVER ship dev naming to production — the __Host- prefix enforces path=/, Secure, and first-party-only.
 export const BFF_COOKIE_NAME_DEV = 'aira_auth_session';
 export const BFF_SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
 
@@ -282,7 +284,7 @@ function getSessionSecret(): string {
   return configured;
 }
 
-function getAuthBaseUrl(): string {
+export function getAuthBaseUrl(): string {
   const configured = process.env.NEON_AUTH_BASE_URL?.trim();
   if (configured) return configured;
 
@@ -300,7 +302,11 @@ function getAuthBaseUrl(): string {
     throw new Error('NEON_AUTH_BASE_URL is unconfigured in production environment. Refusing to fallback to staging URL.');
   }
 
-  return 'https://ep-ancient-sound-b3drtnp5.neonauth.c-4.ap-southeast-1.aws.neon.tech/neondb/auth';
+  // Non-production: require explicit NEON_AUTH_BASE_URL — never silently fall back to a different Neon project.
+  throw new Error(
+    'NEON_AUTH_BASE_URL must be configured for non-production environments (staging/dev). ' +
+    'Do not rely on legacy fallback URLs.'
+  );
 }
 
 export function generateSessionId(): string {
@@ -607,6 +613,29 @@ export function verifyCsrfAndOrigin(req: Request, session?: BffServerSession | n
     }
   }
 
+  // External payment gateway form-POST return bridge: performs zero state mutations,
+  // emits only an HTTP 303 GET redirect with sanitized billing tab query parameters.
+  if (reqPath === '/api/billing/cashfree/return') {
+    return true;
+  }
+
+  // Machine-to-machine billing worker and internal reconciliation endpoints accept non-browser
+  // requests authenticated via worker key headers (never session cookies or document navigations).
+  if (
+    !session &&
+    (reqPath === '/api/billing/worker/process-outbox' || reqPath === '/api/billing/internal/reconcile-ambiguous')
+  ) {
+    const hasWorkerHeader = Boolean(
+      req.headers['x-internal-worker-key'] ||
+      req.headers['x-worker-key'] ||
+      (typeof req.headers.authorization === 'string' && req.headers.authorization.startsWith('Bearer '))
+    );
+    const isBrowserNavigation = req.headers['sec-fetch-dest'] === 'document' || req.headers['sec-fetch-mode'] === 'navigate';
+    if (hasWorkerHeader && !isBrowserNavigation) {
+      return true;
+    }
+  }
+
   // 1. Fetch Metadata check: reject cross-site requests unconditionally on mutations
   const secFetchSite = req.headers['sec-fetch-site'];
   if (secFetchSite === 'cross-site') {
@@ -624,6 +653,9 @@ export function verifyCsrfAndOrigin(req: Request, session?: BffServerSession | n
   if (origin) {
     // Never let client-controlled forwarding headers widen the trusted-origin allowlist.
     if (!isAllowedOrigin(origin)) return false;
+  } else if (session) {
+    // Authenticated state-changing browser mutations must always provide an explicit origin or referer
+    return false;
   } else if (secFetchSite !== 'same-origin' && secFetchSite !== 'same-site' && !hasAntiCsrfHeader) {
     // Some legitimate browser paths omit both Origin and Fetch Metadata. A non-simple
     // custom header is permitted only after the unconditional cross-site rejection above;
@@ -657,22 +689,28 @@ export function verifyCsrfAndOrigin(req: Request, session?: BffServerSession | n
 }
 
 /**
- * Fetch a fresh EdDSA JWT token directly from Neon Auth using server-held session token.
+ * Fetch a fresh EdDSA JWT token directly from Neon Auth using server-held session cookie.
+ *
+ * Neon Auth managed instance requires the HttpOnly session cookie for authentication at
+ * the /token endpoint — it does not accept an opaque session token as an Authorization
+ * Bearer credential (that pattern works only when the Better Auth bearer plugin is enabled,
+ * which is not provisioned on Neon-managed instances).
  */
-async function fetchNeonJwtFromServer(
-  sessionToken: string,
+export async function fetchNeonJwtFromServer(
+  _sessionToken: string,
   upstreamCookie?: string,
   origin = 'http://localhost:5173'
 ): Promise<{ token: string; expiresAt: number }> {
   const baseUrl = getAuthBaseUrl();
+  if (!upstreamCookie) {
+    throw new Error('Upstream session cookie is required to obtain a JWT from Neon Auth');
+  }
+
   const headers: Record<string, string> = {
-    'Authorization': `Bearer ${sessionToken}`,
-    'Content-Type': 'application/json',
+    'Cookie': upstreamCookie,
     'Origin': origin
   };
-  if (upstreamCookie) {
-    headers['Cookie'] = upstreamCookie;
-  }
+
   const res = await fetch(`${baseUrl}/token`, {
     method: 'GET',
     headers
@@ -710,6 +748,10 @@ async function fetchNeonJwtFromServer(
  */
 export function createBffSessionMiddleware(sessionStore: BffSessionStore = bffSessionStore) {
   return async (req: Request, res: Response, next: NextFunction) => {
+    // Default authentication state — explicitly false until verified identity proves otherwise.
+    // This safety net ensures downstream handlers never assume auth when no session exists.
+    (req as any).authenticated = false;
+
     // If bearer token or another principal already set, allow it to continue
     if ((req as any).managedIdentity) {
       return next();
@@ -883,8 +925,11 @@ export async function handleBffSignIn(req: Request, res: Response): Promise<void
   });
 
   if (!upstreamRes.ok) {
-    const err = await upstreamRes.json().catch(() => ({ message: 'Sign in failed' }));
-    res.status(upstreamRes.status).json({ error: err.message || 'Authentication rejected' });
+    // Normalize upstream error to prevent email enumeration:
+    // never forward Neon Auth's specific error messages or status codes.
+    res.status(400).json({
+      error: 'Invalid email or password'
+    });
     return;
   }
 
@@ -945,70 +990,18 @@ export async function handleBffSignUp(req: Request, res: Response): Promise<void
     return;
   }
 
-  const baseUrl = getAuthBaseUrl();
-  const clientOrigin = (req.headers.origin as string) || (req.headers.referer as string) || 'http://localhost:5173';
-  const upstreamRes = await fetch(`${baseUrl}/sign-up/email`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Origin': clientOrigin
-    },
-    body: JSON.stringify({
-      email: String(email).trim(),
-      password: String(password),
-      name: String(name).trim()
-    })
-  });
-
-  if (!upstreamRes.ok) {
-    const err = await upstreamRes.json().catch(() => ({ message: 'Registration failed' }));
-    res.status(upstreamRes.status).json({ error: err.message || 'Registration failed' });
-    return;
-  }
-
-  const upstreamCookie = upstreamRes.headers.get('set-cookie') || undefined;
-  const data = await upstreamRes.json();
-  const sessionToken = data.token;
-  const user = data.user;
-
-  const { token: jwt, expiresAt: jwtExpiresAt } = await fetchNeonJwtFromServer(sessionToken, upstreamCookie, clientOrigin);
-
-  const sessionId = generateSessionId();
-  const csrfToken = generateCsrfToken();
-  const now = Date.now();
-
-  const session: BffServerSession = {
-    id: sessionId,
-    userId: user.id,
-    email: user.email,
-    name: user.name,
-    sessionToken,
-    upstreamCookie,
-    jwt,
-    jwtExpiresAt,
-    csrfToken,
-    createdAt: now,
-    expiresAt: now + (BFF_SESSION_TTL_SECONDS * 1000),
-    lastRotatedAt: now
-  };
-
-  await bffSessionStore.set(session);
-  setBffSessionCookie(res, sessionId);
-
-  res.status(200).json({
-    status: 'AUTHENTICATED',
-    user: {
-      id: user.id,
-      email: user.email,
-      name: user.name
-    },
-    csrfToken
+  // First-party registration must prove email ownership through the native OTP
+  // flow before a session can be issued. Never call upstream password sign-up
+  // here: its different success/error outcomes reveal account existence.
+  // Retain the route so stale clients receive an explicit upgrade instruction.
+  res.status(400).json({
+    code: 'OTP_REQUIRED',
+    error: 'Registration requires email verification. Request a verification code to continue.'
   });
 }
 
 /**
  * BFF Endpoint: POST /api/auth/oauth-exchange
- * 
  * Bridges an upstream Neon Auth OAuth session (e.g. from Google OAuth) into a first-party
  * signed HttpOnly BFF session cookie (__Host-aira_auth_session / aira_auth_session).
  * 
@@ -1029,12 +1022,11 @@ export async function handleBffOAuthExchange(req: Request, res: Response): Promi
   const baseUrl = getAuthBaseUrl();
   const clientOrigin = (req.headers.origin as string) || (req.headers.referer as string) || 'http://localhost:5173';
 
-  // 1. Verify session token with Neon Auth /get-session
+  // 1. Verify session with Neon Auth /get-session (uses session cookie, not Bearer)
   const upstreamCookie = `__Secure-neon-auth.session_token=${sessionToken}; neon-auth.session_token=${sessionToken}`;
   const verifyRes = await fetch(`${baseUrl}/get-session`, {
     method: 'GET',
     headers: {
-      'Authorization': `Bearer ${sessionToken}`,
       'Cookie': upstreamCookie,
       'Origin': clientOrigin
     }
@@ -1120,7 +1112,6 @@ function sanitizeUpstreamCookie(cookieStr: string, isProduction: boolean): strin
 
 /**
  * BFF endpoints: /api/auth/oauth/{google|github}/start
- * 
  * Initiates allowlisted Google or GitHub OAuth with Neon Auth from the backend:
  * - Generates an opaque random 192-bit flowId.
  * - Sets a signed HttpOnly first-party state cookie (__Host-aira_oauth_flow / aira_oauth_flow).
@@ -1215,7 +1206,23 @@ async function handleBffOAuthCallback(req: Request, res: Response, provider: Bff
   const code = req.query.code as string | undefined;
   const stateQuery = req.query.state as string | undefined;
   const queryFlowId = (req.query.flowId as string | undefined) || stateQuery;
-  const errorParam = (req.query.error as string | undefined) || (req.query.error_description as string | undefined);
+
+  // Allowlisted OAuth error codes — never reflect arbitrary upstream provider content.
+  // This prevents open redirect and phishing via crafted error messages from compromised providers.
+  const ALLOWED_OAUTH_ERRORS: Record<string, true> = {
+    access_denied: true,
+    interaction_required: true,
+    interaction_expired: true,
+    login_required: true,
+    nonce_invalid: true,
+    no_session_in_cookie: true,
+    oidc_error: true,
+    popup_closed: true,
+    server_error: true,
+    session_not_found: true,
+    slow_down: true,
+    temp_unavailable: true,
+  };
 
   const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
   let clientOrigin = '';
@@ -1228,11 +1235,22 @@ async function handleBffOAuthCallback(req: Request, res: Response, provider: Bff
   }
 
   // Handle OAuth provider error (e.g. user cancelled login)
-  if (errorParam) {
-    console.warn(`[handleBffOAuthCallback] OAuth provider (${provider}) returned error:`, errorParam);
+  // Only allowlisted codes are reflected — never pass raw upstream content to prevent phishing.
+  const rawError = req.query.error as string | undefined;
+  if (rawError && ALLOWED_OAUTH_ERRORS[rawError]) {
+    console.warn(`[handleBffOAuthCallback] OAuth provider (${provider}) returned error: ${rawError}`);
     directOAuthService.clearFlowCookie(res, isProd);
     clearBffOAuthFlowCookie(res);
-    res.redirect(302, `${clientOrigin}/?auth_error=${encodeURIComponent(errorParam)}`);
+    res.redirect(302, `${clientOrigin}/?auth_error=${encodeURIComponent(rawError)}`);
+    return;
+  }
+
+  // Unknown or unlisted error — sanitize to a safe generic code
+  if (rawError) {
+    console.warn(`[handleBffOAuthCallback] OAuth provider (${provider}) returned unrecognized error, sanitizing`);
+    directOAuthService.clearFlowCookie(res, isProd);
+    clearBffOAuthFlowCookie(res);
+    res.redirect(302, `${clientOrigin}/?auth_error=oidc_error`);
     return;
   }
 
@@ -1317,15 +1335,11 @@ async function handleBffOAuthCallback(req: Request, res: Response, provider: Bff
     await bffSessionStore.set(session);
     setBffSessionCookie(res, sessionId);
 
-    const successParam = isNewUser ? 'signup_complete' : '1';
-    res.redirect(302, `${clientOrigin}/?auth_success=${successParam}`);
+    res.redirect(302, `${clientOrigin}/?auth_success=1`);
   } catch (err: any) {
-    console.error('[handleBffOAuthCallback] OAuth exchange error:', err?.code || err?.message || 'unknown');
-    if (err?.code === 'ACCOUNT_EXISTS_CONFLICT' || err?.message?.includes('ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL')) {
-      res.redirect(302, `${clientOrigin}/?auth_error=account_exists_conflict`);
-      return;
-    }
-    res.redirect(302, `${clientOrigin}/?auth_error=exchange_failed`);
+    console.error('[handleBffOAuthCallback] OAuth exchange error:', err?.code || 'unknown');
+    // Normalize all error redirects to prevent account enumeration.
+    res.redirect(302, `${clientOrigin}/?auth_error=authentication_failed`);
   }
 }
 
@@ -1436,11 +1450,28 @@ export async function handleBffRecoveryGuidance(req: Request, res: Response): Pr
 /**
  * BFF Endpoint: GET /api/auth/session
  */
-export async function handleBffSession(req: Request, res: Response): Promise<void> {
+export async function handleBffSession(req: Request, res: Response, bootstrapGuest = false): Promise<void> {
   const session = await readBffSessionFromCookie(req);
   res.setHeader('Cache-Control', 'no-store');
 
   if (!session) {
+    // POST is the explicit unsigned-browser bootstrap. GET remains read-only.
+    // Never downgrade a cookie-bearing authenticated or bearer request to guest.
+    const cookies = parseCookies(req.headers.cookie);
+    const user = (req as any).user;
+    const canBootstrapGuest = bootstrapGuest && req.method === 'POST' &&
+      !cookies[BFF_COOKIE_NAME_PROD] && !cookies[BFF_COOKIE_NAME_DEV] &&
+      !req.headers.authorization && !(req as any).managedIdentity &&
+      (!user || user.isGuest === true);
+    if (canBootstrapGuest) {
+      if (!verifyCsrfAndOrigin(req)) {
+        res.status(403).json({ error: 'CSRF validation failed' });
+        return;
+      }
+      // Reuse/refresh the existing signed environment-bound, chat-only cookie.
+      // No BFF authenticated identity, token or privileged scope is issued.
+      ensureAuthenticatedSession(req, res);
+    }
     res.status(200).json({ status: 'ANONYMOUS', user: null });
     return;
   }
@@ -1474,4 +1505,70 @@ export async function handleBffSignOut(req: Request, res: Response): Promise<voi
   }
 
   res.status(200).json({ success: true });
+}
+
+async function forwardPasswordRecoveryRequest(
+  req: Request,
+  res: Response,
+  upstreamPath: 'request-password-reset' | 'reset-password',
+  payload: Record<string, string>
+): Promise<void> {
+  if (!verifyCsrfAndOrigin(req)) {
+    res.status(403).json({ error: 'CSRF validation failed: missing origin or anti-CSRF header' });
+    return;
+  }
+
+  let baseUrl: string;
+  try {
+    baseUrl = getAuthBaseUrl();
+  } catch {
+    res.status(503).json({ error: 'Password recovery service is not configured in this environment.' });
+    return;
+  }
+
+  const clientOrigin = (req.headers.origin as string) || (req.headers.referer as string) || 'http://localhost:5173';
+  const upstreamRes = await fetch(`${baseUrl}/${upstreamPath}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Origin': clientOrigin
+    },
+    signal: AbortSignal.timeout(10000),
+    body: JSON.stringify(payload)
+  });
+
+  const data = await upstreamRes.json().catch(() => ({}));
+  if (!upstreamRes.ok) {
+    // Password recovery: always return success to prevent email enumeration.
+    // An attacker cannot distinguish "email not found" from "email exists".
+    res.status(200).json({ status: true, message: 'If an account with that email exists, a recovery link has been sent.' });
+    return;
+  }
+
+  res.status(200).json(data && typeof data === 'object' ? { status: true, ...data } : { status: true });
+}
+
+/**
+ * BFF Endpoint: POST /api/auth/request-password-reset
+ */
+export async function handleBffRequestPasswordReset(req: Request, res: Response): Promise<void> {
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+  if (!email || !email.includes('@')) {
+    res.status(400).json({ error: 'Valid email address is required', message: 'Valid email address is required' });
+    return;
+  }
+  await forwardPasswordRecoveryRequest(req, res, 'request-password-reset', { email });
+}
+
+/**
+ * BFF Endpoint: POST /api/auth/reset-password
+ */
+export async function handleBffResetPassword(req: Request, res: Response): Promise<void> {
+  const token = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
+  const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+  if (!token || !newPassword || newPassword.length < 8) {
+    res.status(400).json({ error: 'Reset token and password (minimum 8 characters) are required', message: 'Reset token and password (minimum 8 characters) are required' });
+    return;
+  }
+  await forwardPasswordRecoveryRequest(req, res, 'reset-password', { token, newPassword });
 }

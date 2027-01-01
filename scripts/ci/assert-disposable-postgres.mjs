@@ -61,6 +61,23 @@ async function main() {
     process.env.AIRA_POSTGRES_CERTIFICATION === '1' &&
     (target.hostname === '127.0.0.1' || target.hostname === 'localhost');
 
+  // Preserve PG16 compatibility for existing local certification.
+  // CI must certify against PostgreSQL 18.
+  const expectedMajorText =
+    process.env.CI_EXPECTED_POSTGRES_MAJOR ??
+    (isLocalCert ? '16' : '18');
+
+  if (
+    !['16', '18'].includes(expectedMajorText) ||
+    (!isLocalCert && expectedMajorText !== '18')
+  ) {
+    throw new SafePreflightError(
+      'unsupported PostgreSQL certification major version'
+    );
+  }
+
+  const expectedMajor = Number(expectedMajorText);
+
   if (isLocalCert) {
     if (target.port !== '55432') {
       throw new SafePreflightError('Local disposable PostgreSQL certification must target isolated port 55432 (port 5432 is strictly prohibited)');
@@ -118,8 +135,8 @@ async function main() {
     if (!identity || identity.database_name !== expectedDatabase || identity.role_name !== expectedUser) {
       throw new SafePreflightError('connected PostgreSQL database or role identity does not match the disposable target');
     }
-    if (Math.floor(Number(identity.server_version_num) / 10000) !== 16) {
-      throw new SafePreflightError('connected PostgreSQL server is not major version 16');
+    if (Math.floor(Number(identity.server_version_num) / 10000) !== expectedMajor) {
+      throw new SafePreflightError(`connected PostgreSQL server is not expected major version ${expectedMajor}`);
     }
 
     if (isLocalCert) {
@@ -136,7 +153,7 @@ async function main() {
       });
     }
 
-    console.log('Disposable PostgreSQL identity verified: expected run-scoped database, role, and PostgreSQL 16.');
+    console.log(`Disposable PostgreSQL identity verified: expected run-scoped database, role, and PostgreSQL ${expectedMajor}.`);
   } finally {
     await client.end().catch(() => {});
   }

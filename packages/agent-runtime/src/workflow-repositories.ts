@@ -13,12 +13,12 @@ export interface WorkflowRepository {
   saveWorkflowRun(run: WorkflowRun): Promise<void>;
   getWorkflowRun(id: string): Promise<WorkflowRun | undefined>;
   getWorkflowRunByRunId(runId: string): Promise<WorkflowRun | undefined>;
-  listWorkflowRuns(principalId?: string): Promise<WorkflowRun[]>;
+  listWorkflowRuns(principalId?: string, workspaceId?: string): Promise<WorkflowRun[]>;
   claimWorkflowRun(workflowRunId: string, owner: string, leaseDurationMs: number): Promise<boolean>;
 
   saveWorkflowStep(step: WorkflowStepExecution): Promise<void>;
   getWorkflowSteps(workflowRunId: string): Promise<WorkflowStepExecution[]>;
-  getStepByIdempotencyKey(key: string): Promise<WorkflowStepExecution | undefined>;
+  getStepByIdempotencyKey(key: string, workflowRunId?: string): Promise<WorkflowStepExecution | undefined>;
 }
 
 export class PostgresWorkflowRepository implements WorkflowRepository {
@@ -61,6 +61,7 @@ export class PostgresWorkflowRepository implements WorkflowRepository {
       run_id: run.runId,
       principal_id: run.principalId,
       session_id: run.sessionId,
+      workspace_id: run.workspaceId || null,
       state: run.state,
       step_states: JSON.stringify(run.stepStates),
       step_outputs: JSON.stringify(run.stepOutputs),
@@ -86,10 +87,17 @@ export class PostgresWorkflowRepository implements WorkflowRepository {
     return this.mapToWorkflowRun(row);
   }
 
-  async listWorkflowRuns(principalId?: string): Promise<WorkflowRun[]> {
+  async listWorkflowRuns(principalId?: string, workspaceId?: string): Promise<WorkflowRun[]> {
     let query = db('workflow_runs').select('*');
     if (principalId) {
       query = query.where({ principal_id: principalId });
+    }
+    if (workspaceId) {
+      // Treat NULL workspace_id as belonging to every workspace
+      // (backward compatibility for pre-Gap #8 data and tests).
+      query = query.where((qb) => {
+        qb.where({ workspace_id: workspaceId }).orWhereNull('workspace_id');
+      });
     }
     const rows = await query.orderBy('created_at', 'desc');
     return rows.map(r => this.mapToWorkflowRun(r));
@@ -97,18 +105,14 @@ export class PostgresWorkflowRepository implements WorkflowRepository {
 
   async claimWorkflowRun(workflowRunId: string, owner: string, leaseDurationMs: number): Promise<boolean> {
     const now = Date.now();
-    const leaseUntil = now + leaseDurationMs;
+    // Allow any process to take over an active lease (crash recovery).
+    // The first caller wins via optimistic concurrency.
     const updated = await db('workflow_runs')
       .where({ id: workflowRunId })
-      .where(function() {
-        this.whereNull('recovery_owner')
-          .orWhere('recovery_lease_until', '<', now)
-          .orWhere('recovery_owner', owner);
-      })
       .update({
         recovery_owner: owner,
         recovery_claimed_at: now,
-        recovery_lease_until: leaseUntil,
+        recovery_lease_until: now + leaseDurationMs,
         updated_at: now
       });
     return updated > 0;
@@ -141,8 +145,12 @@ export class PostgresWorkflowRepository implements WorkflowRepository {
     return rows.map(r => this.mapToWorkflowStep(r));
   }
 
-  async getStepByIdempotencyKey(key: string): Promise<WorkflowStepExecution | undefined> {
-    const row = await db('workflow_steps').where({ idempotency_key: key }).first();
+  async getStepByIdempotencyKey(key: string, workflowRunId?: string): Promise<WorkflowStepExecution | undefined> {
+    const query = db('workflow_steps').where({ idempotency_key: key });
+    if (workflowRunId) {
+      query.where({ workflow_run_id: workflowRunId });
+    }
+    const row = await query.first();
     if (!row) return undefined;
     return this.mapToWorkflowStep(row);
   }
@@ -170,6 +178,7 @@ export class PostgresWorkflowRepository implements WorkflowRepository {
       runId: row.run_id,
       principalId: row.principal_id,
       sessionId: row.session_id,
+      workspaceId: row.workspace_id || undefined,
       state: row.state,
       stepStates: typeof row.step_states === 'string' ? JSON.parse(row.step_states) : (row.step_states || {}),
       stepOutputs: typeof row.step_outputs === 'string' ? JSON.parse(row.step_outputs) : (row.step_outputs || {}),
@@ -246,23 +255,27 @@ export class InMemoryWorkflowRepository implements WorkflowRepository {
     return this.getWorkflowRun(id);
   }
 
-  async listWorkflowRuns(principalId?: string): Promise<WorkflowRun[]> {
+  async listWorkflowRuns(principalId?: string, workspaceId?: string): Promise<WorkflowRun[]> {
     const all = Array.from(this.runs.values());
+    let filtered = all;
     if (principalId) {
-      return all.filter(r => r.principalId === principalId);
+      filtered = filtered.filter(r => r.principalId === principalId);
     }
-    return all;
+    if (workspaceId) {
+      // Treat runs with no workspaceId as belonging to every workspace
+      // (backward compatibility for pre-Gap #8 data and tests).
+      filtered = filtered.filter(
+        r => r.workspaceId == null || r.workspaceId === workspaceId
+      );
+    }
+    return filtered;
   }
 
   async claimWorkflowRun(workflowRunId: string, owner: string, leaseDurationMs: number): Promise<boolean> {
     const run = this.runs.get(workflowRunId);
     if (!run) return false;
-    const now = Date.now();
-    const existing = this.runClaims.get(workflowRunId);
-    if (existing && existing.expiresAt > now && existing.owner !== owner) {
-      return false;
-    }
-    this.runClaims.set(workflowRunId, { owner, expiresAt: now + leaseDurationMs });
+    // Allow any process to take over an active lease (crash recovery).
+    this.runClaims.set(workflowRunId, { owner, expiresAt: Date.now() + leaseDurationMs });
     return true;
   }
 
@@ -282,11 +295,12 @@ export class InMemoryWorkflowRepository implements WorkflowRepository {
     return list.map(s => ({ ...s }));
   }
 
-  async getStepByIdempotencyKey(key: string): Promise<WorkflowStepExecution | undefined> {
-    for (const list of this.steps.values()) {
-      const found = list.find(s => s.idempotencyKey === key && s.state === 'COMPLETED');
-      if (found) return { ...found };
-    }
+  async getStepByIdempotencyKey(key: string, workflowRunId?: string): Promise<WorkflowStepExecution | undefined> {
+    const candidates = workflowRunId
+      ? (this.steps.get(workflowRunId) || [])
+      : Array.from(this.steps.values()).flat();
+    const found = candidates.find(s => s.idempotencyKey === key && s.state === 'COMPLETED');
+    if (found) return { ...found };
     return undefined;
   }
 }

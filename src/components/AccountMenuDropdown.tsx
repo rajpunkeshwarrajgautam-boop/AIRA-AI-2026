@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { NeonUser } from '../lib/neonAuth';
-import { neonAuth } from '../lib/neonAuth';
+import { neonAuth, authenticatedApiFetch } from '../lib/neonAuth';
 import { parseBillingSummary } from '../lib/accountBillingTruth';
 import type { AppSettings } from '../types';
 
@@ -168,11 +168,7 @@ export const AccountMenuDropdown: React.FC<AccountMenuDropdownProps> = ({
     let cancelled = false;
     setIsBillingLoading(true);
 
-    fetch('/api/billing/summary', {
-      headers: { Accept: 'application/json' },
-      credentials: 'include',
-      cache: 'no-store'
-    })
+    authenticatedApiFetch('/api/billing/summary')
       .then(res => res.ok ? res.json() : null)
       .then(data => {
         if (cancelled) return;
@@ -316,7 +312,7 @@ export const AccountMenuDropdown: React.FC<AccountMenuDropdownProps> = ({
       tabIndex={-1}
       aria-orientation="vertical"
       aria-label="Account and user settings menu"
-      className="fixed rounded-2xl bg-claude-surface-light dark:bg-stone-900 border border-claude-border-light dark:border-white/10 shadow-lg overflow-hidden z-[100] text-claude-text-light dark:text-white backdrop-blur-xl outline-none"
+      className="fixed rounded-2xl bg-claude-surface-light dark:bg-stone-900 border border-claude-border-light dark:border-white/10 shadow-lg overflow-hidden z-[10002] text-claude-text-light dark:text-white backdrop-blur-xl outline-none"
       style={{
         left: menuPosition?.left ?? 12,
         bottom: menuPosition?.bottom,

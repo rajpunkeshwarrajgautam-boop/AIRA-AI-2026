@@ -1,0 +1,11 @@
+# B07 — Rollback/Leases/Retries Evidence
+
+Timestamp: 2026-12-18T05:35:26.453Z
+Database: [REDACTED_LOCAL_POSTGRES_URL]
+Prefix: b07-rlr-1797572126450
+Total: 0 | Passed: 0 | Failed: 0
+
+Results:
+
+
+## VERDICT: FAIL

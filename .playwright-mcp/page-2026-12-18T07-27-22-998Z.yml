@@ -1,0 +1,91 @@
+- generic [active] [ref=f11e1]:
+  - generic [ref=f11e3]:
+    - link "Skip to chat" [ref=f11e4] [cursor=pointer]:
+      - /url: "#aira-chat-input"
+    - generic:
+      - status:
+        - generic: Welcome, Cert Auth Test! Sync active.
+    - main [ref=f11e5]:
+      - generic [ref=f11e6]:
+        - generic [ref=f11e8]:
+          - button "Open sidebar navigation" [ref=f11e354] [cursor=pointer]
+          - img "AIRA Identity" [ref=f11e358]
+        - generic [ref=f11e24]:
+          - button "Bookmark conversation" [ref=f11e25] [cursor=pointer]
+          - button "Share conversation" [ref=f11e28] [cursor=pointer]
+      - generic [ref=f11e369]:
+        - generic "Aira Intelligence" [ref=f11e370] [cursor=pointer]:
+          - img "AIRA Identity" [ref=f11e372]
+        - heading "Good afternoon, Cert Auth Test." [level=1] [ref=f11e386]
+        - paragraph [ref=f11e387]: Friday afternoon wrap-up. Ready to finish strong or plan next steps?
+      - generic [ref=f11e61]:
+        - complementary "AIRA plan information" [ref=f11e388]:
+          - generic [ref=f11e389]:
+            - strong [ref=f11e390]: More room for complex work
+            - paragraph [ref=f11e391]: See which AIRA tools and limits are available with each plan.
+          - generic [ref=f11e392]:
+            - button "Compare plans" [ref=f11e393] [cursor=pointer]
+            - button "Dismiss plan information" [ref=f11e394] [cursor=pointer]: ×
+        - generic [ref=f11e62]:
+          - generic [ref=f11e63]:
+            - status [ref=f11e64]: "Chat mode. Natural language reasoning and capability dispatch. Selected model: Aira Auto."
+            - textbox "Message Aira" [ref=f11e65]:
+              - /placeholder: Ask anything, conduct research, or request visual creations...
+            - generic [ref=f11e66]:
+              - generic [ref=f11e67]:
+                - button "Attach documents or images" [ref=f11e68] [cursor=pointer]
+                - group "Execution Mode" [ref=f11e71]:
+                  - button "Chat" [pressed] [ref=f11e72] [cursor=pointer]
+                  - button "Agent PLUS" [ref=f11e76] [cursor=pointer]:
+                    - generic [ref=f11e80]: Agent
+                    - generic [ref=f11e81]: PLUS
+                - button "Normal" [ref=f11e87] [cursor=pointer]
+              - generic [ref=f11e92]:
+                - button "Aira Auto Router · 128K tokens" [ref=f11e95] [cursor=pointer]:
+                  - generic [ref=f11e100]:
+                    - generic [ref=f11e101]: Aira Auto
+                    - generic [ref=f11e103]: Router · 128K tokens
+                - button "Send message" [disabled] [ref=f11e107]
+          - generic [ref=f11e110]: Aira can make mistakes. Verify important information.
+    - dialog "Persistent Account" [ref=f11e395]:
+      - generic [ref=f11e278]:
+        - generic [ref=f11e279]:
+          - generic [ref=f11e285]:
+            - heading "Persistent Account" [level=2] [ref=f11e396]
+            - generic [ref=f11e287]: Direct OAuth (Google & GitHub) · Staging
+          - button "Close dialog" [ref=f11e290] [cursor=pointer]
+        - generic [ref=f11e298]: Welcome back, Cert Auth Test!
+        - generic [ref=f11e402]:
+          - generic [ref=f11e403]:
+            - generic [ref=f11e404]:
+              - generic [ref=f11e405]: CE
+              - generic [ref=f11e406]:
+                - generic [ref=f11e407]: Cert Auth Test
+                - generic [ref=f11e408]: cert-auth@aira.local
+                - generic [ref=f11e409]: Direct OAuth Verified Account
+            - generic [ref=f11e411]:
+              - generic [ref=f11e412]:
+                - generic [ref=f11e413]: "Server Principal ID:"
+                - generic [ref=f11e414]: 9892ec8f-1327-470a-9c49-dea8a05b6281
+              - generic [ref=f11e415]:
+                - generic [ref=f11e416]: "Auth Engine:"
+                - generic [ref=f11e417]: Direct Google & GitHub OAuth
+              - generic [ref=f11e418]:
+                - generic [ref=f11e419]: "Session Persistence:"
+                - generic [ref=f11e420]: HttpOnly Secure Cookie
+          - generic [ref=f11e421]:
+            - generic [ref=f11e422]: Linked Authentication Providers
+            - generic [ref=f11e423]:
+              - generic [ref=f11e424]:
+                - generic [ref=f11e425]: Google
+                - button "Link Google" [ref=f11e432] [cursor=pointer]
+              - generic [ref=f11e433]:
+                - generic [ref=f11e434]: GitHub
+                - button "Link GitHub" [ref=f11e438] [cursor=pointer]
+          - generic [ref=f11e439]:
+            - button "Verify Live Server Principal" [ref=f11e440] [cursor=pointer]
+            - button "Sign Out" [ref=f11e446] [cursor=pointer]
+        - generic [ref=f11e346]:
+          - generic [ref=f11e347]: Ed25519 Cryptographically Bound
+          - generic [ref=f11e352]: v2026.2.0
+  - status [ref=f11e504]: Signed in successfully

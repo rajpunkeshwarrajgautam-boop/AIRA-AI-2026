@@ -1,0 +1,64 @@
+- generic [ref=f1e3]:
+  - link "Skip to chat" [ref=f1e4] [cursor=pointer]:
+    - /url: "#aira-chat-input"
+  - main [ref=f1e5]:
+    - generic [ref=f1e6]:
+      - generic [ref=f1e8]:
+        - button "Open sidebar navigation" [ref=f1e226] [cursor=pointer]
+        - img "AIRA Identity" [ref=f1e230]
+      - generic [ref=f1e24]:
+        - button "Bookmark conversation" [ref=f1e25] [cursor=pointer]
+        - button "Share conversation" [ref=f1e28] [cursor=pointer]
+    - region "Welcome to AIRA" [ref=f1e36]:
+      - img "AIRA Identity" [ref=f1e38]
+      - heading "What are we working on?" [level=1] [ref=f1e52]
+      - paragraph [ref=f1e53]: Ask a question, write code, or start an agent.
+      - group "Start with AIRA" [ref=f1e54]:
+        - button "Research" [ref=f1e55] [cursor=pointer]
+        - button "Code" [ref=f1e56] [cursor=pointer]
+        - button "Automate" [ref=f1e57] [cursor=pointer]
+      - button "Start with a blank chat" [ref=f1e58] [cursor=pointer]
+      - group [ref=f1e59]:
+        - 'generic "Welcome style: Minimal" [ref=f1e60] [cursor=pointer]'
+    - generic [ref=f1e62]:
+      - generic [ref=f1e63]:
+        - status [ref=f1e64]: "Chat mode. Natural language reasoning and capability dispatch. Selected model: Aira Auto."
+        - textbox "Message Aira" [ref=f1e65]:
+          - /placeholder: Ask anything, conduct research, or request visual creations...
+        - generic [ref=f1e66]:
+          - generic [ref=f1e67]:
+            - button "Attach documents or images" [ref=f1e68] [cursor=pointer]
+            - group "Execution Mode" [ref=f1e71]:
+              - button "Chat" [pressed] [ref=f1e72] [cursor=pointer]
+              - button "Agent PLUS" [active] [ref=f1e76] [cursor=pointer]:
+                - generic [ref=f1e80]: Agent
+                - generic [ref=f1e81]: PLUS
+            - button "Normal" [ref=f1e87] [cursor=pointer]
+          - generic [ref=f1e92]:
+            - button "Aira Auto Router · 128K tokens" [ref=f1e95] [cursor=pointer]:
+              - generic [ref=f1e100]:
+                - generic [ref=f1e101]: Aira Auto
+                - generic [ref=f1e103]: Router · 128K tokens
+            - button "Send message" [disabled] [ref=f1e107]
+      - generic [ref=f1e110]: Aira can make mistakes. Verify important information.
+  - 'dialog "Sign In to Access Agent Workspace Target: AIRA Free" [ref=f1e242]':
+    - generic [ref=f1e244]:
+      - generic [ref=f1e245]:
+        - 'heading "Sign In to Access Agent Workspace Target: AIRA Free" [level=3] [ref=f1e251]':
+          - generic [ref=f1e252]: Sign In to Access Agent Workspace
+          - generic [ref=f1e253]: "Target: AIRA Free"
+        - button "Close upgrade dialog" [ref=f1e254] [cursor=pointer]
+      - paragraph [ref=f1e258]: Autonomous agents and multi-step missions require an account.
+    - generic [ref=f1e259]:
+      - paragraph [ref=f1e260]: Create a free account to unlock conversation workspaces, memory records, and explore agent capabilities. Upgrade to Plus to run autonomous execution missions.
+      - generic [ref=f1e261]:
+        - generic [ref=f1e262]: "Unlocked on AIRA Free:"
+        - generic [ref=f1e263]:
+          - generic [ref=f1e264]: Persistent account workspaces & conversation history
+          - generic [ref=f1e269]: Explore autonomous agent planning & tools
+          - generic [ref=f1e274]: Upgrade to Plus or Pro for autonomous multi-step execution
+          - generic [ref=f1e279]: 15 daily standard chats & memory records
+      - generic [ref=f1e284]: Plan features are fully operational for entitled accounts. Online checkout is currently offline pending commercial gateway activation.
+    - generic [ref=f1e288]:
+      - button "Compare All Plans" [ref=f1e289] [cursor=pointer]
+      - button "Sign In / Create Account" [ref=f1e290] [cursor=pointer]

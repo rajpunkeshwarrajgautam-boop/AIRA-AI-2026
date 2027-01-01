@@ -1,0 +1,101 @@
+- generic [ref=e1]:
+  - generic [ref=e3]:
+    - link "Skip to chat" [ref=e4] [cursor=pointer]:
+      - /url: "#aira-chat-input"
+    - main [ref=e5]:
+      - generic [ref=e6]:
+        - generic [ref=e8]:
+          - button "Open sidebar navigation" [ref=e226] [cursor=pointer]
+          - img "AIRA Identity" [ref=e230]
+        - generic [ref=e24]:
+          - button "Bookmark conversation" [ref=e25] [cursor=pointer]
+          - button "Share conversation" [ref=e28] [cursor=pointer]
+      - region "Welcome to AIRA" [ref=e36]:
+        - img "AIRA Identity" [ref=e38]
+        - heading "What are we working on?" [level=1] [ref=e52]
+        - paragraph [ref=e53]: Ask a question, write code, or start an agent.
+        - group "Start with AIRA" [ref=e54]:
+          - button "Research" [ref=e55] [cursor=pointer]
+          - button "Code" [ref=e56] [cursor=pointer]
+          - button "Automate" [ref=e57] [cursor=pointer]
+        - button "Start with a blank chat" [ref=e58] [cursor=pointer]
+        - group [ref=e59]:
+          - 'generic "Welcome style: Minimal" [ref=e60] [cursor=pointer]'
+      - generic [ref=e62]:
+        - generic [ref=e63]:
+          - status [ref=e64]: "Chat mode. Natural language reasoning and capability dispatch. Selected model: Aira Auto."
+          - textbox "Message Aira" [ref=e65]:
+            - /placeholder: Ask anything, conduct research, or request visual creations...
+          - generic [ref=e66]:
+            - generic [ref=e67]:
+              - button "Attach documents or images" [ref=e68] [cursor=pointer]
+              - group "Execution Mode" [ref=e71]:
+                - button "Chat" [pressed] [ref=e72] [cursor=pointer]
+                - button "Agent PLUS" [ref=e76] [cursor=pointer]:
+                  - generic [ref=e80]: Agent
+                  - generic [ref=e81]: PLUS
+              - button "Normal" [ref=e87] [cursor=pointer]
+            - generic [ref=e92]:
+              - button "Aira Auto Router · 128K tokens" [expanded] [active] [ref=e95] [cursor=pointer]:
+                - generic [ref=e100]:
+                  - generic [ref=e101]: Aira Auto
+                  - generic [ref=e103]: Router · 128K tokens
+              - button "Send message" [disabled] [ref=e107]
+        - generic [ref=e110]: Aira can make mistakes. Verify important information.
+  - generic [ref=e294]:
+    - generic [ref=e296]:
+      - generic [ref=e297]: Aira intelligence
+      - generic [ref=e298]: Choose the engine for this task
+    - listbox "Available Aira models" [ref=e303]:
+      - option "Aira Auto Router FREE Intelligent router directing tasks to Fast (Groq) or Deep Reasoning (Groq effort-mapped / Gemini 1M). 128K tokens • Deep reasoning" [selected] [ref=e304] [cursor=pointer]:
+        - generic [ref=e310]:
+          - generic [ref=e311]:
+            - generic [ref=e312]: Aira Auto
+            - generic [ref=e313]: Router
+            - generic [ref=e314]: FREE
+          - generic [ref=e319]: Intelligent router directing tasks to Fast (Groq) or Deep Reasoning (Groq effort-mapped / Gemini 1M).
+          - generic [ref=e320]:
+            - generic [ref=e321]: 128K tokens
+            - generic [ref=e322]: •
+            - generic [ref=e323]: Deep reasoning
+      - option "Aira Fast Fast Ultra-low latency intelligence via Groq LPU with Gemini failover. 128K tokens" [ref=e326] [cursor=pointer]:
+        - generic [ref=e330]:
+          - generic [ref=e331]:
+            - generic [ref=e332]: Aira Fast
+            - generic [ref=e333]: Fast
+          - generic [ref=e334]: Ultra-low latency intelligence via Groq LPU with Gemini failover.
+          - generic [ref=e335]: 128K tokens
+      - option "Nemotron 70B NVIDIA (Exp) PLUS Experimental NVIDIA NIM 70B model with RLHF alignment (subject to account-level provisioning; automatic failover to Groq/Gemini). 128K tokens Plus" [ref=e337] [cursor=pointer]:
+        - generic [ref=e342]:
+          - generic [ref=e343]:
+            - generic [ref=e344]: Nemotron 70B
+            - generic [ref=e345]: NVIDIA (Exp)
+            - generic [ref=e346]: PLUS
+          - generic [ref=e351]: Experimental NVIDIA NIM 70B model with RLHF alignment (subject to account-level provisioning; automatic failover to Groq/Gemini).
+          - generic [ref=e352]: 128K tokens
+        - generic [ref=e354]: Plus
+      - option "Aira Deep Deep PRO Deep architectural synthesis and multi-step reasoning powered by Groq reasoning_effort with Gemini failover. 128K tokens • Deep reasoning Pro" [ref=e355] [cursor=pointer]:
+        - generic [ref=e360]:
+          - generic [ref=e361]:
+            - generic [ref=e362]: Aira Deep
+            - generic [ref=e363]: Deep
+            - generic [ref=e364]: PRO
+          - generic [ref=e369]: Deep architectural synthesis and multi-step reasoning powered by Groq reasoning_effort with Gemini failover.
+          - generic [ref=e370]:
+            - generic [ref=e371]: 128K tokens
+            - generic [ref=e372]: •
+            - generic [ref=e373]: Deep reasoning
+        - generic [ref=e374]: Pro
+      - option "Aira Pro Quality PLUS High-throughput advanced synthesis and engineering powered by Groq with automatic Gemini 1M failover. 128K tokens Plus" [ref=e375] [cursor=pointer]:
+        - generic [ref=e380]:
+          - generic [ref=e381]:
+            - generic [ref=e382]: Aira Pro
+            - generic [ref=e383]: Quality
+            - generic [ref=e384]: PLUS
+          - generic [ref=e389]: High-throughput advanced synthesis and engineering powered by Groq with automatic Gemini 1M failover.
+          - generic [ref=e390]: 128K tokens
+        - generic [ref=e392]: Plus
+    - switch "Deep reasoning Use more compute for complex work" [ref=e394] [cursor=pointer]:
+      - generic [ref=e405]:
+        - generic [ref=e406]: Deep reasoning
+        - generic [ref=e407]: Use more compute for complex work

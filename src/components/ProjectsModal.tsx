@@ -3,6 +3,8 @@ import { FolderGit2, Plus, X, Trash2, FileText } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { Project, ProjectDoc } from '../types';
 import { buildKnowledgeGraphFromDocs } from '../utils/knowledgeGraph';
+import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useAnnounce } from '../hooks/useAnnounce';
 
 interface ProjectsModalProps {
   isOpen: boolean;
@@ -25,14 +27,17 @@ export const ProjectsModal: React.FC<ProjectsModalProps> = ({
   const [docName, setDocName] = useState('');
   const [docContent, setDocContent] = useState('');
 
+  // WCAG 2.4.3 Focus Mode — trap Tab/Shift+Tab inside dialog; Escape → onClose
+  useFocusTrap({ isActive: isOpen, onEscape: onClose });
+
+  // WCAG 4.1.3 Status messages for screen readers
+  const { announce } = useAnnounce();
+
   useEffect(() => {
     if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+    setCreating(false);
+    setName(''); setDescription(''); setInstructions(''); setDocs([]); setDocName(''); setDocContent('');
+  }, [isOpen]);
 
   const addDoc = () => {
     if (!docName.trim() || !docContent.trim()) return;
@@ -62,6 +67,7 @@ export const ProjectsModal: React.FC<ProjectsModalProps> = ({
     onSaveProject(project);
     onSelectProject(project.id);
     setName(''); setDescription(''); setInstructions(''); setDocs([]); setCreating(false);
+    announce('Project created successfully.', 'polite');
   };
 
   return (
@@ -76,7 +82,7 @@ export const ProjectsModal: React.FC<ProjectsModalProps> = ({
             className="absolute inset-0 bg-white/20 dark:bg-black/40 backdrop-blur-md"
             onClick={onClose}
           />
-          <motion.div 
+          <motion.div
             role="dialog"
             aria-modal="true"
             aria-labelledby="aira-projects-title"
@@ -86,6 +92,8 @@ export const ProjectsModal: React.FC<ProjectsModalProps> = ({
             transition={{ type: "spring", stiffness: 300, damping: 25 }}
             className="w-full max-w-3xl max-h-[85dvh] overflow-hidden rounded-[2rem] border border-claude-border-light dark:border-claude-border-dark bg-claude-surface-light dark:bg-claude-surface-dark backdrop-blur-2xl shadow-sm flex flex-col relative z-10"
           >
+            {/* WCAG 4.1.3 Status region */}
+            <div aria-live="polite" aria-atomic="true" className="sr-only" />
             <header className="px-5 sm:px-8 py-4 sm:py-5 border-b border-claude-border-light dark:border-claude-border-dark flex items-center justify-between bg-claude-surface2-light dark:bg-claude-surface2-dark">
               <div className="flex items-center gap-3 sm:gap-4">
                 <div className="p-2 sm:p-2.5 rounded-2xl bg-claude-terracotta/10 text-claude-accentInk shadow-sm">

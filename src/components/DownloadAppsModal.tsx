@@ -1,15 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { 
-  Laptop, 
-  Smartphone, 
-  Globe, 
-  Check, 
-  Download, 
-  X, 
-  Info,
-  ExternalLink
+import {
+  Laptop,
+  Smartphone,
+  Globe,
+  Check,
+  Download,
+  X,
+  Info
 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useAnnounce } from '../hooks/useAnnounce';
 
 interface DownloadAppsModalProps {
   isOpen: boolean;
@@ -34,6 +35,8 @@ export const DownloadAppsModal: React.FC<DownloadAppsModalProps> = ({
   const [pwaInstalled, setPwaInstalled] = useState(false);
   const [showManualInstructions, setShowManualInstructions] = useState(false);
   const modalRef = useRef<HTMLDivElement>(null);
+
+  useFocusTrap({ isActive: isOpen, onEscape: onClose });
 
   useEffect(() => {
     const handleBeforeInstall = (e: Event) => {
@@ -61,12 +64,15 @@ export const DownloadAppsModal: React.FC<DownloadAppsModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
+  const { announce } = useAnnounce();
+
   const handleInstallPWA = async () => {
     if (deferredPrompt) {
       deferredPrompt.prompt();
       const { outcome } = await deferredPrompt.userChoice;
       if (outcome === 'accepted') {
         setPwaInstalled(true);
+        announce('AIRA web application installed successfully', 'polite');
       }
       setDeferredPrompt(null);
     } else {
@@ -116,12 +122,13 @@ export const DownloadAppsModal: React.FC<DownloadAppsModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div 
+    <div
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="download-apps-title"
     >
+      <div className="sr-only" aria-live="polite" aria-atomic="true" />
       <motion.div
         ref={modalRef}
         initial={{ opacity: 0, scale: 0.96, y: 8 }}

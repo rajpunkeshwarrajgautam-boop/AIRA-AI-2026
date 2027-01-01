@@ -1,0 +1,11 @@
+# B06 — Financial Side-Effect Prevention Evidence
+
+Timestamp: 2026-12-18T05:35:26.218Z
+Database: [REDACTED_LOCAL_POSTGRES_URL]
+Prefix: b06-fse-1797572126215
+Total: 0 | Passed: 0 | Failed: 0
+
+Results:
+
+
+## VERDICT: FAIL

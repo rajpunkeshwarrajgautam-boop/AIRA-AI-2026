@@ -1,0 +1,39 @@
+- generic [active] [ref=f12e1]:
+  - generic [ref=f12e3]:
+    - link "Skip to chat" [ref=f12e4] [cursor=pointer]:
+      - /url: "#aira-chat-input"
+    - main [ref=f12e5]:
+      - generic [ref=f12e6]:
+        - generic [ref=f12e8]:
+          - button "Open sidebar navigation" [ref=f12e9] [cursor=pointer]
+          - img "AIRA Identity" [ref=f12e13]
+        - generic [ref=f12e24]:
+          - button "Bookmark conversation" [ref=f12e25] [cursor=pointer]
+          - button "Share conversation" [ref=f12e28] [cursor=pointer]
+      - generic [ref=f12e140]:
+        - generic "Aira Intelligence" [ref=f12e141] [cursor=pointer]:
+          - img "AIRA Identity" [ref=f12e143]
+        - heading "Good afternoon, Cert Auth Test." [level=1] [ref=f12e157]
+        - paragraph [ref=f12e158]: Friday afternoon wrap-up. Ready to finish strong or plan next steps?
+      - generic [ref=f12e38]:
+        - generic [ref=f12e39]:
+          - status [ref=f12e40]: "Chat mode. Natural language reasoning and capability dispatch. Selected model: Aira Auto."
+          - textbox "Message Aira" [ref=f12e41]:
+            - /placeholder: Ask anything, conduct research, or request visual creations...
+          - generic [ref=f12e42]:
+            - generic [ref=f12e43]:
+              - button "Attach documents or images" [ref=f12e44] [cursor=pointer]
+              - group "Execution Mode" [ref=f12e47]:
+                - button "Chat" [pressed] [ref=f12e48] [cursor=pointer]
+                - button "Agent PLUS" [ref=f12e52] [cursor=pointer]:
+                  - generic [ref=f12e56]: Agent
+                  - generic [ref=f12e57]: PLUS
+              - button "Normal" [ref=f12e63] [cursor=pointer]
+            - generic [ref=f12e68]:
+              - button "Aira Auto Router · 128K tokens" [ref=f12e71] [cursor=pointer]:
+                - generic [ref=f12e76]:
+                  - generic [ref=f12e77]: Aira Auto
+                  - generic [ref=f12e79]: Router · 128K tokens
+              - button "Send message" [disabled] [ref=f12e83]
+        - generic [ref=f12e86]: Aira can make mistakes. Verify important information.
+  - status [ref=f12e159]: Announcement dismissed

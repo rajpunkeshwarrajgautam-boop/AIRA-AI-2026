@@ -84,11 +84,28 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
       const topEdge = (viewport?.offsetTop || 0) + 12;
       const rightEdge = leftEdge + (viewport?.width || window.innerWidth) - 24;
       const bottomEdge = topEdge + (viewport?.height || window.innerHeight) - 24;
-      const width = Math.min(380, rightEdge - leftEdge);
-      const top = Math.max(topEdge, Math.min(anchor.bottom + 8, bottomEdge - 100));
+      // Responsive width cap: shrink below 380px when viewport is narrow.
+        const availableWidth = rightEdge - leftEdge;
+        // Subtract border (2px) + padding (16px) to prevent content overflow.
+        const cssBoxOverhead = 18;
+        const width = Math.max(0, Math.min(380, Math.max(260, availableWidth - cssBoxOverhead)));
+      const spaceBelow = Math.max(0, bottomEdge - anchor.bottom - 8);
+      const spaceAbove = Math.max(0, anchor.top - topEdge - 8);
+      // The selector lives in the bottom composer. Prefer opening upward
+      // when the lower viewport would clip model and thinking controls.
+      const openAbove = spaceBelow < 240 && spaceAbove > spaceBelow;
+      // A resize can temporarily leave the composer trigger outside the visual
+      // viewport. Never size the portaled menu beyond the viewport itself.
+      const viewportHeight = Math.max(0, bottomEdge - topEdge);
+      // Ensure a minimum height so the deep-reasoning switch stays visible even in tight space.
+      const minHeight = 280;
+      // Ensure the popover never shrinks below minHeight so controls stay visible.
+      const maxHeight = Math.max(minHeight, Math.min(420, viewportHeight), openAbove ? spaceAbove : spaceBelow);
+      const desiredTop = openAbove ? anchor.top - 8 - maxHeight : anchor.bottom + 8;
+      const top = Math.max(topEdge, Math.min(desiredTop, bottomEdge - maxHeight));
       setMenuBounds({
         left: Math.max(leftEdge, Math.min(anchor.left, rightEdge - width)),
-        top, width, maxHeight: Math.max(0, bottomEdge - top),
+        top, width, maxHeight,
       });
     };
     placeMenu();
@@ -162,7 +179,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
         }}
         className="group flex min-h-10 min-w-0 max-w-full items-center gap-1 sm:gap-2 rounded-xl px-1.5 sm:px-2.5 py-1.5 text-left transition-colors hover:bg-claude-surface2-light dark:hover:bg-claude-surface2-dark"
       >
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] bg-claude-terracotta/10 text-claude-accentInk">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-claude-terracotta/10 text-claude-accentInk">
           <ActiveIcon className="h-3.5 w-3.5" />
         </span>
         <span className="min-w-0">
@@ -188,12 +205,12 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
           <motion.div
             ref={menuRef}
             data-testid="model-menu"
-            style={{ ...menuBounds, backgroundColor: 'var(--bg-main)' }}
+            style={{ ...menuBounds, backgroundColor: 'var(--bg-main)', transformOrigin: 'top left' }}
             initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 5, scale: 0.985 }}
             transition={reducedMotion ? { duration: 0.08 } : { type: 'spring', stiffness: 390, damping: 31 }}
-            className="fixed z-[100] overflow-x-hidden overflow-y-auto overscroll-contain rounded-[18px] border border-claude-border-light p-2 shadow-lg dark:border-claude-border-dark dark:shadow-lg"
+            className="fixed z-[100] overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl border border-claude-border-light p-2 shadow-lg dark:border-claude-border-dark dark:shadow-lg"
           >
             <div className="flex items-center justify-between px-2.5 pb-2 pt-1.5">
               <div>
@@ -245,14 +262,14 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
                       }
                       selectModel(model);
                     }}
-                    className={`relative isolate flex w-full items-start gap-3 rounded-[13px] px-3 py-2.5 text-left outline-none ${
+                    className={`relative isolate flex w-full items-start gap-3 rounded-md px-3 py-2.5 text-left outline-none ${
                       !isAllowed ? 'opacity-85 hover:opacity-100' : ''
                     }`}
                   >
                     {(focused || selected) && (
                       <motion.span
                         layoutId="aira-model-row"
-                        className={`absolute inset-0 -z-10 rounded-[13px] border ${
+                        className={`absolute inset-0 -z-10 rounded-md border ${
                           selected
                             ? 'border-claude-terracotta/20 bg-claude-terracotta/[0.07]'
                             : 'border-transparent bg-claude-surface2-light dark:bg-claude-surface2-dark'
@@ -260,7 +277,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
                         transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 430, damping: 35 }}
                       />
                     )}
-                    <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] ${
+                    <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${
                       selected
                         ? 'bg-claude-terracotta text-claude-onAccent'
                         : !isAllowed
@@ -270,19 +287,19 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
                       {!isAllowed ? <Lock className="h-4 w-4 text-amber-500" /> : <Icon className="h-4 w-4" />}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-2">
+                      <span className="flex min-w-0 items-center gap-2">
                         <span className="truncate text-[13px] font-semibold text-claude-text-light dark:text-white">{model.name}</span>
                         {model.badge && (
-                          <span className="rounded-md bg-claude-surface2-light px-1.5 py-0.5 text-xs font-medium text-claude-muted-light dark:bg-claude-surface2-dark dark:text-claude-muted-dark">
+                          <span className="shrink-0 rounded-md bg-claude-surface2-light px-1.5 py-0.5 text-xs font-medium text-claude-muted-light dark:bg-claude-surface2-dark dark:text-claude-muted-dark">
                             {model.badge}
                           </span>
                         )}
                         {!isAllowed && (
                           <span
                             data-testid={`model-locked-${model.id}`}
-                            className="flex items-center gap-1 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 px-1.5 py-0.5 text-xs font-medium"
+                            className="shrink-0 flex items-center gap-1 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 px-1.5 py-0.5 text-xs font-medium"
                           >
-                            <Lock className="w-2.5 h-2.5" />
+                            <Lock className="w-2.5 h-2.5 shrink-0" />
                             <span>{requiredTier.toUpperCase()}</span>
                           </span>
                         )}
@@ -312,10 +329,10 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
                 aria-checked={extendedThinking && activeModelInfo.supportsThinking}
                 disabled={!activeModelInfo.supportsThinking}
                 onClick={() => activeModelInfo.supportsThinking && onToggleThinking(!extendedThinking)}
-                className="flex w-full items-center justify-between gap-3 rounded-[13px] px-3 py-2.5 text-left transition-colors hover:bg-claude-surface2-light disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-claude-surface2-dark"
+                className="flex w-full items-center justify-between gap-3 rounded-md px-3 py-2.5 text-left transition-colors hover:bg-claude-surface2-light disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-claude-surface2-dark"
               >
                 <span className="flex min-w-0 items-center gap-2.5">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-claude-terracotta/10 text-claude-accentInk">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-claude-terracotta/10 text-claude-accentInk">
                     <Brain className="h-4 w-4" />
                   </span>
                   <span className="min-w-0">

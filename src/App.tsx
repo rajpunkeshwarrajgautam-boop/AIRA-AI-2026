@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { PanelLeft, Layers, Bookmark, Share2, Check, FolderGit2, Bot, MessageSquareText } from 'lucide-react';
+import { PanelLeft, Layers, Bookmark, Share2, Check, FolderGit2, Bot, User, LogIn } from 'lucide-react';
 import type { Conversation, Message, Artifact, Attachment, Project, AppSettings, WorkspaceMode } from './types';
 import {
   loadConversations, saveConversations, saveActiveChatId,
   getSessionActiveChatId, setSessionActiveChatId,
   loadProjects, saveProjects, loadSettings, saveSettings, clearAccountSettings, INITIAL_CONVERSATION,
-  hydrateStorageFromIndexedDb, hydrateProjectsFromIndexedDb, hydrateSettingsFromIndexedDb
+  hydrateStorageFromIndexedDb, hydrateProjectsFromIndexedDb, hydrateSettingsFromIndexedDb, deleteConversationRecord, deleteProjectRecord
 } from './utils/storage';
 import { streamAIResponse } from './utils/aiEngine';
 import { appendAgentTimelineEvent } from './utils/agentTimeline';
@@ -14,9 +14,15 @@ import { reconcileArtifactRevision } from './utils/artifactRevisions';
 import { retrieveRelevantSubgraph } from './utils/knowledgeGraph';
 import { Sidebar } from './components/Sidebar';
 import { ChatMessage } from './components/ChatMessage';
+import { MessageFeed, type MessageFeedHandle } from './features/chat/MessageFeed';
+import { ChatRunState, type ChatPhase } from './features/chat/ChatRunState';
+import { IntroGate } from './features/onboarding/IntroGate';
+import { PromoPlacement } from './features/promos/PromoPlacement';
+import { ResizableWorkspaceFrame } from './features/workspace/ResizableWorkspaceFrame';
+import { recoverRunResult } from './features/agents/resumeRunEvents';
+import './styles/workspace-v3.css';
 import { ChatInput } from './components/ChatInput';
 import { GreetingScreen } from './components/GreetingScreen';
-import { ModelSelector } from './components/ModelSelector';
 import { AiraMark } from './components/AiraMark';
 import { CommandPalette } from './components/CommandPalette';
 import { ConversationSearchOverlay } from './components/ConversationSearchOverlay';
@@ -54,6 +60,9 @@ import { LegalViewerModal } from './components/LegalViewerModal';
 import { ReportBugModal } from './components/ReportBugModal';
 import { UpgradeModal } from './components/UpgradeModal';
 import { MotionStudioModal } from './components/MotionStudioModal';
+import { GenUIModal } from './components/GenUIModal';
+import { AdminRBACModal } from './components/AdminRBACModal';
+import { DeepResearchPage } from './pages/DeepResearchPage';
 import { FeatureFlagProvider } from './lib/featureFlags';
 import { WhatsNewAnnouncementModal } from './components/WhatsNewAnnouncementModal';
 import { OnboardingWalkthrough } from './components/OnboardingWalkthrough';
@@ -86,22 +95,32 @@ const MODE_CONTEXT: Record<WorkspaceMode, string> = {
 
 function App() {
   useAnimatedFavicon();
-  const [currentUserId, setCurrentUserId] = useState<string | null>(() => neonAuth.getCurrentUser()?.id || null);
+  const getInitialUserId = (): string | null => {
+    // Direct neonAuth call — the only production identity source.
+    return neonAuth.getCurrentUser()?.id ?? null;
+  };
+
+  const [currentUserId, setCurrentUserId] = useState<string | null>(() => getInitialUserId());
   const activeUserIdRef = useRef<string | null>(currentUserId);
   activeUserIdRef.current = currentUserId;
   const [conversations, setConversations] = useState<Conversation[]>(() => {
-    const user = neonAuth.getCurrentUser();
-    return loadConversations(user?.id);
+    const userId = getInitialUserId();
+    return loadConversations(userId || undefined);
   });
   // Root visits without an active tab session start on a transient welcome draft.
   // When an active session exists (in-tab session or ?c= param), restore it on reload.
   // Capture initial ?c= or in-tab active chat ID before async BFF session/server hydration runs.
   const pendingSessionChatIdRef = useRef<string | null>(getSessionActiveChatId());
+  // Cancellation flag for async hydration callbacks
+  const isCancelledRef = useRef(false);
+  // Tracks when neonAuth fires with no session (transient guest mode) — prevents the
+  // saveConversations useEffect from wiping guest storage during this transitional state.
+  const transientGuestModeRef = useRef(false);
   const [activeChatId, setActiveChatId] = useState<string>(() => {
     const sessionChatId = pendingSessionChatIdRef.current;
     if (sessionChatId) {
-      const user = neonAuth.getCurrentUser();
-      const stored = loadConversations(user?.id);
+      const userId = getInitialUserId();
+      const stored = loadConversations(userId || undefined);
       if (stored.some(c => c.id === sessionChatId)) {
         return sessionChatId;
       }
@@ -109,19 +128,24 @@ function App() {
     return '';
   });
   useEffect(() => {
-    let isCancelled = false;
-    void hydrateStorageFromIndexedDb(currentUserId || undefined).then(loaded => {
-      if (!isCancelled && loaded && loaded.length > 0) {
+    void hydrateStorageFromIndexedDb(currentUserId || undefined).then(({ conversations: loadedConvs, projects: loadedProjs }) => {
+      if (loadedConvs && loadedConvs.length > 0) {
         setConversations(prev => {
           if (prev.length === 1 && prev[0].id === 'welcome-to-aira' && prev[0].messages.length === 0) {
-            return loaded;
+            return loadedConvs;
           }
+          return prev;
+        });
+      }
+      if (loadedProjs && loadedProjs.length > 0) {
+        setProjects(prev => {
+          if (prev.length === 0) return loadedProjs;
           return prev;
         });
       }
     });
     void hydrateProjectsFromIndexedDb(currentUserId || undefined).then(loaded => {
-      if (!isCancelled && projectsOwnerRef.current === (currentUserId || null)) {
+      if (!isCancelledRef.current && projectsOwnerRef.current === (currentUserId || null)) {
         if (loaded && loaded.length > 0) {
           setProjects(prev => (prev.length === 0 ? loaded : prev));
         }
@@ -132,7 +156,7 @@ function App() {
       ? { userId: currentUser.id, email: currentUser.email }
       : (currentUserId ? { userId: currentUserId } : undefined);
     void hydrateSettingsFromIndexedDb(idbIdentity).then(loadedSettings => {
-      if (!isCancelled && loadedSettings && settingsOwnerRef.current === (currentUserId || null)) {
+      if (!isCancelledRef.current && loadedSettings && settingsOwnerRef.current === (currentUserId || null)) {
         setSettings(prev => ({
           ...loadedSettings,
           userName: prev.userName || loadedSettings.userName,
@@ -141,7 +165,7 @@ function App() {
       }
     });
     return () => {
-      isCancelled = true;
+      isCancelledRef.current = true;
     };
   }, [currentUserId]);
 
@@ -190,6 +214,45 @@ function App() {
   const [cancelBuilderSignal, setCancelBuilderSignal] = useState(0);
   const [isBuilderBusy, setIsBuilderBusy] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(() => typeof window !== 'undefined' ? window.innerWidth >= 1280 : true);
+  // Body class to prevent intro gate from intercepting pointer events when mobile drawer is open.
+  useEffect(() => {
+    const isOpen = sidebarOpen && window.innerWidth < 1280;
+    if (isOpen) {
+      document.body.classList.add('aira-sidebar-drawer-open');
+    } else {
+      document.body.classList.remove('aira-sidebar-drawer-open');
+    }
+  }, [sidebarOpen, window.innerWidth]);
+  // The mobile opener unmounts while the drawer is open. Preserve its identity,
+  // then locate the newly mounted opener after React commits the closed state.
+  const sidebarOpeningControlRef = useRef<HTMLButtonElement | null>(null);
+  // Capture what had focus when the drawer opened — used to restore focus after
+  // any close path (Escape key, close button, backdrop click). We store this at
+  // open time so it survives React's commit cycle; restoring in a rAF callback
+  // ensures the trigger button is already mounted in the DOM.
+  const sidebarOpenAnchorRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (sidebarOpen) return;
+
+    let target: HTMLElement | null = sidebarOpeningControlRef.current;
+
+    // Fallback to the element that had focus when drawer opened.
+    if (!target?.isConnected && sidebarOpenAnchorRef.current !== null) {
+      target = sidebarOpenAnchorRef.current;
+    }
+    // Last resort: query DOM for a freshly mounted trigger button.
+    if (!target?.isConnected) {
+      target = document.querySelector<HTMLButtonElement>('button[aria-label="Open sidebar navigation"]');
+    }
+
+    const frame = window.requestAnimationFrame(() => {
+      if (window.matchMedia('(max-width: 1279px)').matches && target?.isConnected) {
+        target.focus({ preventScroll: true });
+      }
+      sidebarOpeningControlRef.current = null;
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [sidebarOpen]);
   const pendingAutomationIdsRef = useRef<Set<string>>(new Set());
   const [confirmingAutoId, setConfirmingAutoId] = useState<string | null>(null);
   const pendingVisionOpsRef = useRef<Set<string>>(new Set());
@@ -214,7 +277,28 @@ function App() {
   const [isReportBugOpen, setIsReportBugOpen] = useState(false);
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
   const [isMotionStudioOpen, setIsMotionStudioOpen] = useState(false);
+  const [isDeepResearchOpen, setIsDeepResearchOpen] = useState(false);
+  const [isGenGUIModalOpen, setIsGenGUIModalOpen] = useState(false);
+  const [isAdminRBACModalOpen, setIsAdminRBACModalOpen] = useState(false);
   const [upgradeModalTrigger, setUpgradeModalTrigger] = useState<string | null>(null);
+
+  // Auto-close mobile sidebar drawer when settings dialog opens to prevent z-index stacking conflict (sidebar panel z-[10001] above settings viewport z-[70]). Only applies on narrow viewports where the drawer is an overlay.
+  useEffect(() => {
+    if (!isSettingsOpen) return;
+    if (typeof window !== 'undefined' && window.innerWidth >= 1280) return; // desktop sidebar is permanent, not an overlay
+    setSidebarOpen(false);
+  }, [isSettingsOpen]);
+
+  // Persist GenGUI modal dismissal to prevent re-opening within 24 hours
+  useEffect(() => {
+    if (!isGenGUIModalOpen) return;
+    const timer = setTimeout(() => {
+      try { localStorage.setItem('aira_genguimodal_dismissed_at', String(Date.now())); } catch {}
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [isGenGUIModalOpen]);
+
+
   const [entitlementState, setEntitlementState] = useState<EntitlementResolutionState>(() => neonAuth.getCurrentUser() ? 'pending' : 'guest');
   const [userTier, setUserTier] = useState<PlanTier>(() => neonAuth.getCurrentUser() ? 'free' : 'guest');
 
@@ -252,11 +336,52 @@ function App() {
       if (viewParam === 'video-studio' || viewParam === 'motion-studio' || hash === '#video-studio' || hash === '#motion-studio') {
         setIsMotionStudioOpen(true);
       }
+      if (viewParam === 'deep-research' || hash === '#deep-research') {
+        setIsDeepResearchOpen(true);
+      }
+      if (viewParam === 'gen-gui' || hash === '#gen-gui') {
+        // Explicit URL/hash navigation always opens GenGUI — no dismissal cooldown.
+        setIsGenGUIModalOpen(true);
+        // Sync URL so the modal state is shareable/bookmarkable.
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.set('view', 'gen-gui');
+          url.hash = '';
+          window.history.replaceState(null, '', url.toString());
+        } catch {}
+      }
       const isSettingsPath = url.pathname.includes('/settings');
       if (isSettingsPath || tabParam) {
         const validTabs = ['general', 'plan', 'billing', 'subscription', 'usage', 'reasoning', 'memory', 'instructions', 'artifacts', 'data'];
         const targetTab = tabParam && validTabs.includes(tabParam.toLowerCase()) ? tabParam.toLowerCase() : 'general';
         handleOpenSettings(targetTab);
+      }
+
+      const orderIdParam = url.searchParams.get('order_id') || url.searchParams.get('sub_id') || url.searchParams.get('subscription_id') || url.searchParams.get('cf_id') || url.searchParams.get('session_id');
+      if (orderIdParam) {
+        const returnGateway = url.searchParams.get('gateway') || 'cashfree';
+        try {
+          if (typeof sessionStorage !== 'undefined') {
+            sessionStorage.setItem('aira_cashfree_return_sub', JSON.stringify({
+              subId: orderIdParam,
+              gateway: returnGateway,
+              timestamp: Date.now()
+            }));
+          }
+        } catch {}
+        setToastMessage(`Verifying payment & activating subscription (${orderIdParam})...`);
+        url.searchParams.delete('order_id');
+        url.searchParams.delete('sub_id');
+        url.searchParams.delete('subscription_id');
+        url.searchParams.delete('cf_id');
+        url.searchParams.delete('session_id');
+        url.searchParams.delete('gateway');
+        url.searchParams.delete('payment_id');
+        url.searchParams.delete('signature');
+        url.searchParams.delete('razorpay_payment_id');
+        url.searchParams.delete('razorpay_signature');
+        url.searchParams.delete('razorpay_subscription_id');
+        window.history.replaceState({}, document.title, url.pathname + (url.search ? url.search : '') + url.hash);
       }
     } catch {
       // ignore URL parsing errors
@@ -440,11 +565,15 @@ useEffect(() => {
   const approvalSubmissionRef = useRef(false);
   const [executionStatus, setExecutionStatus] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
-  const chatScrollRef = useRef<HTMLDivElement>(null);
+  const messageFeedRef = useRef<MessageFeedHandle>(null);
+  const [lastResponseFailure, setLastResponseFailure] = useState<{ prompt: string; phase: ChatPhase } | null>(null);
   const conversationSyncVersionsRef = useRef<Map<string, string>>(new Map());
   const initialConversationBackfillRef = useRef(false);
   const authEpochRef = useRef(0);
   const conversationsOwnerRef = useRef<string | null>(currentUserId);
+  // Tracks whether conversationsOwnerRef was set by an actual neonAuth state change.
+  // Distinguishes "first render with no auth" from a real logout event.
+  let ownerFromNeonAuth = false;
   const projectsOwnerRef = useRef<string | null>(currentUserId);
   const settingsOwnerRef = useRef<string | null>(currentUserId);
 
@@ -489,8 +618,15 @@ useEffect(() => {
   useEffect(() => {
     if (typeof window !== 'undefined' && window.location?.search) {
       const urlParams = new URLSearchParams(window.location.search);
-      if (urlParams.get('auth_error')) {
+      const authError = urlParams.get('auth_error');
+      // Open AuthModal for known OAuth errors BEFORE session restore runs.
+      // Session restoration must NOT swallow visible error states — process the error first,
+      // then clean up the URL to prevent repeated modal opening on refresh.
+      if (authError) {
         setIsAuthOpen(true);
+        // Remove auth_error from URL after reading it (prevents redirect loops)
+        const newUrl = window.location.pathname + window.location.hash;
+        window.history.replaceState(null, '', newUrl);
       }
     }
     neonAuth.restoreSession()
@@ -580,6 +716,7 @@ useEffect(() => {
 
         // Immediately load cached conversations belonging to this verified user
         const cached = loadConversations(user.id);
+        ownerFromNeonAuth = true;
         conversationsOwnerRef.current = user.id;
         setConversations(cached);
         const pendingIdFromCache = pendingSessionChatIdRef.current;
@@ -614,14 +751,55 @@ useEffect(() => {
               return target;
             });
           } else if (desiredId) {
-            setSessionActiveChatId(null);
+            // Server returned no conversations for this account.
+            // If the desired ID matches a locally-cached conversation, keep it active.
+            const localConv = cached.some(c => c.id === desiredId);
+            if (!localConv) {
+              setActiveChatId('');
+              setSessionActiveChatId(null);
+            } else {
+              // Preserve the pending session chat ID for later restoration after server sync completes
+              pendingSessionChatIdRef.current = desiredId;
+            }
           }
-        } catch {
-          pendingSessionChatIdRef.current = null;
-          // Server fetch failed: cached local state remains active
+        } catch (err: unknown) {
+          const errMsg = err instanceof Error ? err.message : String(err);
+          const isAuthError = /401|403|AuthenticationRequired|auth.*credential/i.test(errMsg);
+
+          if (isAuthError) {
+            // Stale response guard — must be first, before any state mutation.
+            // A delayed 401 from a previous auth epoch could corrupt new account state.
+            if (authEpochRef.current !== epoch) return;
+
+            const wasAuthenticated = currentUserId !== null;
+
+            if (wasAuthenticated && nextUserId === null) {
+              // Confirmed guest transition: restore from guest localStorage key
+              pendingSessionChatIdRef.current = null;
+              const guestConvs = loadConversations();
+              if (guestConvs && guestConvs.length > 0) {
+                conversationsOwnerRef.current = null;
+                setConversations(guestConvs);
+              } else {
+                // Auth error after logout — no local fallback available
+              }
+            } else if (wasAuthenticated) {
+              // Same epoch, still authenticated: transient auth error during login.
+              // Preserve cached account state — token refresh will retry automatically.
+              pendingSessionChatIdRef.current = null;
+            } else {
+              // Already in guest mode: transient 401 on fresh tab — no-op, local state is correct.
+              console.debug('[App] Guest-mode transient auth error; ignoring');
+            }
+          } else {
+            pendingSessionChatIdRef.current = null;
+            // Non-auth server error (500, network timeout, etc.): cached local state remains active
+          }
         }
       } else {
         // Account signed out: revert to isolated guest state and clear memory
+        const hasRealSession = user !== null && nextUserId !== null;
+
         const guestSettings = loadSettings();
         settingsOwnerRef.current = null;
         setSettings({
@@ -630,8 +808,32 @@ useEffect(() => {
           email: '',
         });
         conversationsOwnerRef.current = null;
+
+        // Do NOT strip _owner tags from conversations during logout.
+        // Stripping them would make previously owned data eligible for another
+        // account to read as "unowned legacy" data on this device. Ownership
+        // tags must persist so future users cannot access stale data left by
+        // the previous authenticated user. Only clear the guest session owner
+        // tag and reset in-memory state.
+        try { localStorage.removeItem('aira_guest_session_owner_v1'); } catch {}
+
         const guestConvs = loadConversations();
-        setConversations(guestConvs);
+        // Guard: if there's no real auth session but a scoped key previously existed,
+        // migration likely moved data to the scoped key that loadConversations() cannot
+        // read in guest mode. Prevent setConversations from overwriting guest storage with
+        // whatever loadConversations returns (which may be empty or contain only foreign entries).
+        // Two conditions trigger preservation:
+        // 1) !ownerFromNeonAuth — first render with no auth; neonAuth hasn't fired a real user yet,
+        //    so "no session" means initial guest state rather than a logout.
+        // 2) currentUserId !== null — an ID was set at init (from neonAuth); preserving prevents
+        //    clearing in-memory data during a genuine logout transition.
+        const shouldPreserveInMemory = (!hasRealSession && (!ownerFromNeonAuth || currentUserId !== null));
+
+        if (shouldPreserveInMemory) {
+          transientGuestModeRef.current = true;
+        } else {
+          setConversations(guestConvs);
+        }
         // Preserve root welcome screen contract on fresh tab; restore only if already active
         setActiveChatId(prev => (guestConvs.some(c => c.id === prev) ? prev : ''));
 
@@ -651,9 +853,16 @@ useEffect(() => {
   }, [currentUserId]);
 
   useEffect(() => {
-    // Only persist conversations if in-memory data strictly belongs to current active user
-    if (conversationsOwnerRef.current === currentUserId) {
+    // Only persist conversations if in-memory data strictly belongs to current active user.
+    // Guard: skip saving when we just entered guest mode due to neonAuth init (no real session)
+    // rather than an actual logout — this prevents wiping guest storage after a successful migration.
+    const isTransientGuest = transientGuestModeRef.current;
+    if (!isTransientGuest && conversationsOwnerRef.current === currentUserId) {
       saveConversations(conversations, currentUserId || undefined);
+    }
+    // Clear the transient flag after one save cycle so normal guest-mode saves resume.
+    if (isTransientGuest) {
+      transientGuestModeRef.current = false;
     }
   }, [conversations, currentUserId]);
 
@@ -729,26 +938,14 @@ useEffect(() => {
       if (settings.fontSize) root.dataset.fontSize = settings.fontSize;
 
       const metaTheme = document.querySelector('meta[name="theme-color"]:not([media])');
-      if (metaTheme) metaTheme.setAttribute('content', dark ? '#181715' : '#FAF9F5');
+      if (metaTheme) metaTheme.setAttribute('content', dark ? '#0a1a1a' : '#fffaf0');
     };
     applyTheme();
     systemColor.addEventListener('change', applyTheme);
     return () => systemColor.removeEventListener('change', applyTheme);
   }, [settings.theme, settings.aestheticPreset, settings.highContrast, settings.reducedMotion, settings.fontSize]);
 
-  // Only scroll the conversation region; scrollIntoView can also move the
-  // document/root viewport and leave a blank page after long conversations.
-  useEffect(() => {
-    const scrollRegion = chatScrollRef.current;
-    if (!scrollRegion) return;
-    // Empty conversations render the greeting, not a message transcript.
-    // Scrolling those to the bottom clips the hero emblem on shorter screens.
-    if (!activeConversation?.messages.length) {
-      scrollRegion.scrollTo({ top: 0, behavior: 'instant' });
-      return;
-    }
-    scrollRegion.scrollTo({ top: scrollRegion.scrollHeight, behavior: 'instant' });
-  }, [activeConversation?.id, activeConversation?.messages.length]);
+  // MessageFeed controls scrolling and preserves reading position.
 
   const updateConversation = (id: string, updater: (c: Conversation) => Conversation) => {
     setConversations(prev => prev.map(c => c.id === id ? updater(c) : c));
@@ -808,6 +1005,10 @@ useEffect(() => {
       }
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 's') {
         e.preventDefault();
+        if (!sidebarOpen) {
+          // Capture what had focus before opening the mobile drawer.
+          sidebarOpenAnchorRef.current = document.activeElement as HTMLElement | null;
+        }
         setSidebarOpen((prev: boolean) => !prev);
         return;
       }
@@ -870,25 +1071,13 @@ useEffect(() => {
     if (!messageId) return;
 
     setHighlightedMessageId(messageId);
-    window.setTimeout(() => {
-      const scrollRegion = chatScrollRef.current;
-      const target = document.getElementById(`message-${messageId}`);
-      if (!scrollRegion || !target || !scrollRegion.contains(target)) return;
-      const containerRect = scrollRegion.getBoundingClientRect();
-      const targetRect = target.getBoundingClientRect();
-      const targetScrollTop = scrollRegion.scrollTop +
-        targetRect.top - containerRect.top -
-        (scrollRegion.clientHeight - targetRect.height) / 2;
-      scrollRegion.scrollTo({
-        top: Math.max(0, targetScrollTop),
-        behavior: 'smooth'
-      });
-    }, 120);
+    window.setTimeout(() => messageFeedRef.current?.scrollToMessage(messageId), 120);
     window.setTimeout(() => setHighlightedMessageId(current => current === messageId ? null : current), 1800);
   };
 
   const handleDeleteChat = (id: string) => {
     if (!conversations.some(conversation => conversation.id === id)) return;
+    deleteConversationRecord(id, currentUserId || undefined);
     setConversations(prev => {
       const filtered = prev.filter(c => c.id !== id);
       const next = filtered.length ? filtered : [{ ...INITIAL_CONVERSATION, id: 'chat-' + Date.now(), createdAt: Date.now(), updatedAt: Date.now() }];
@@ -902,6 +1091,13 @@ useEffect(() => {
     conversationSyncVersionsRef.current.delete(id);
     void deleteConversationFromServer(id);
     showToast('Conversation deleted');
+  };
+
+  const handleDeleteProject = (id: string) => {
+    deleteProjectRecord(id);
+    setProjects(prev => prev.filter(p => p.id !== id));
+    if (activeProjectId === id) setActiveProjectId(undefined);
+    showToast('Project deleted');
   };
 
   const handleRenameChat = (id: string, title: string) => updateConversation(id, c => ({ ...c, title, updatedAt: Date.now() }));
@@ -1017,8 +1213,9 @@ useEffect(() => {
   const handleSwitchToAgentAndReview = useCallback((prompt: string) => {
     setWorkspaceMode('agent');
     setActiveAgentPrompt(prompt);
-    // Normal conversation is primary; workspace remains closed by default
-    showToast('Switched to Agent Mode. Task ready in conversation.');
+    setIsStudioOpen(true);
+    userDismissedStudioRef.current = false;
+    showToast('Switched to Agent Mode. Review task and sandbox authorization in workspace.');
   }, [setWorkspaceMode, showToast]);
 
   const handleConfirmAutomation = useCallback(async (proposal: {
@@ -1056,7 +1253,7 @@ useEffect(() => {
         const scheduleInfo = proposal.humanSchedule ? `\n**Proposed Cadence:** ${proposal.humanSchedule}` : '';
         const tzInfo = proposal.timezone ? `\n**Timezone:** ${proposal.timezone}` : '';
         const triggerDetail = proposal.cronExpression ? ` (\`${proposal.cronExpression}\`)` : (proposal.targetRunAt ? ' (one-time)' : '');
-        
+
         const isActuallyActive = result.enabled === true;
         const statusLabel = isActuallyActive ? 'ACTIVE' : 'INACTIVE (Draft)';
         const headerTitle = isActuallyActive ? '[Automation Confirmed & Activated]' : '[Automation Saved — Inactive Draft]';
@@ -1241,6 +1438,7 @@ useEffect(() => {
 
   const handleSendMessage = async (rawText: string, attachments: Attachment[]) => {
     if (isLoading) return;
+    setLastResponseFailure(null);
     userDismissedStudioRef.current = false;
     let conversation = activeConversation;
     if (!conversation) return;
@@ -1338,8 +1536,9 @@ useEffect(() => {
 
     // 3. BUILDER APP IN AGENT MODE (Launch builder and open contextual panel)
     if (intent.capability === 'BUILDER_APP' && workspaceMode === 'agent') {
-      // Normal conversation is primary; workspace remains closed by default
       setActiveAgentPrompt(intent.cleanPrompt || rawText);
+      setIsStudioOpen(true);
+      userDismissedStudioRef.current = false;
     }
 
     // 4. AUTOMATION ENGINE CAPABILITY DISPATCH (Requires explicit schedule resolution and user confirmation)
@@ -1548,6 +1747,7 @@ useEffect(() => {
           },
           onComplete: () => {
             if (!isSameRequestIdentity()) return;
+            setLastResponseFailure(null);
             activeAbortControllerRef.current = null;
             activeAssistantMsgIdRef.current = null;
             activeRunIdRef.current = null;
@@ -1565,28 +1765,70 @@ useEffect(() => {
           },
           onError: error => {
             if (!isSameRequestIdentity()) return;
-            activeAbortControllerRef.current = null;
-            activeAssistantMsgIdRef.current = null;
-            activeRunIdRef.current = null;
-            setExecutionStatus(null);
-            if (typeof error === 'string') {
-              if (error.includes('PLAN_MODEL_RESTRICTED')) {
+            const runId = activeRunIdRef.current;
+            const errorMessage = String(error);
+            const isLimit = /429|quota|limit/i.test(errorMessage);
+            const reportFailure = (message: string) => {
+              if (!isSameRequestIdentity()) return;
+              setLastResponseFailure({
+                prompt: rawText,
+                phase: isLimit ? (userTier === 'guest' ? 'guest-limit' : 'quota-exceeded') : 'error',
+              });
+              activeAbortControllerRef.current = null;
+              activeAssistantMsgIdRef.current = null;
+              activeRunIdRef.current = null;
+              setExecutionStatus(null);
+              if (errorMessage.includes('PLAN_MODEL_RESTRICTED')) {
                 handleTriggerUpgrade('flagship_model');
-              } else if (error.includes('PLAN_CAPABILITY_RESTRICTED')) {
-                if (error.toLowerCase().includes('sandbox') || error.toLowerCase().includes('browser') || error.toLowerCase().includes('python')) {
-                  handleTriggerUpgrade('plus_to_pro_tool');
-                } else {
-                  handleTriggerUpgrade('agent_mode');
-                }
-              } else if (error.includes('429') || error.toLowerCase().includes('quota') || error.toLowerCase().includes('limit')) {
+              } else if (errorMessage.includes('PLAN_CAPABILITY_RESTRICTED')) {
+                handleTriggerUpgrade(/sandbox|browser|python/i.test(errorMessage) ? 'plus_to_pro_tool' : 'agent_mode');
+              } else if (isLimit) {
                 handleTriggerUpgrade(userTier === 'guest' ? 'guest_limit' : 'quota_exhausted');
               }
+              updateConversation(id, c => ({
+                ...c,
+                messages: c.messages.map(m => m.id === assistantId ? {
+                  ...m, content: m.content ? `${m.content}\n\n*[Recovery unavailable: ${message}]*` : message,
+                  isStreaming: false,
+                } : m),
+              }));
+              setIsLoading(false);
+            };
+
+            // Never create another run or charge another quota reservation.
+            if (runId && !/PLAN_MODEL_RESTRICTED|PLAN_CAPABILITY_RESTRICTED|quota|429|cancelled/i.test(errorMessage)) {
+              setExecutionStatus('Reconnecting to the existing run…');
+              const recoveryAbort = new AbortController();
+              const timeout = window.setTimeout(() => recoveryAbort.abort(), 60000);
+              void recoverRunResult(runId, { signal: recoveryAbort.signal })
+                .then(result => {
+                  if (!isSameRequestIdentity()) return;
+                  updateConversation(id, c => ({
+                    ...c,
+                    messages: c.messages.map(m => m.id === assistantId ? {
+                      ...m,
+                      content: result.content,
+                      isStreaming: false,
+                    } : m),
+                  }));
+                  if (result.state !== 'COMPLETED') {
+                    setLastResponseFailure({ prompt: rawText, phase: 'error' });
+                  } else {
+                    setLastResponseFailure(null);
+                  }
+                  activeAbortControllerRef.current = null;
+                  activeAssistantMsgIdRef.current = null;
+                  activeRunIdRef.current = null;
+                  setExecutionStatus(null);
+                  setIsLoading(false);
+                })
+                .catch(recoveryError => {
+                  reportFailure(String(recoveryError instanceof Error ? recoveryError.message : recoveryError));
+                })
+                .finally(() => window.clearTimeout(timeout));
+              return;
             }
-            updateConversation(id, c => ({
-              ...c,
-              messages: c.messages.map(m => m.id === assistantId ? { ...m, content: `Aira encountered an execution error: ${error}`, isStreaming: false } : m),
-            }));
-            setIsLoading(false);
+            reportFailure(errorMessage);
           },
         },
         projectContext.trim() || undefined,
@@ -1673,7 +1915,7 @@ useEffect(() => {
 
   return (
     <FeatureFlagProvider userTier={userTier}>
-      <div className={`aira-editorial-app ${ADAPTIVE_STUDIO_PREVIEW ? 'aira-adaptive-shell ' : ''}${isStudioOpen ? 'has-studio-open ' : ''}h-[100dvh] w-full min-w-0 flex overflow-hidden bg-claude-bg-light dark:bg-claude-bg-dark text-claude-text-light dark:text-claude-text-dark`}>
+      <div className={`aira-editorial-app aira-v3-shell ${ADAPTIVE_STUDIO_PREVIEW ? 'aira-adaptive-shell ' : ''}${isStudioOpen ? 'has-studio-open ' : ''}h-[100dvh] w-full min-w-0 flex overflow-hidden bg-claude-bg-light dark:bg-claude-bg-dark text-claude-text-light dark:text-claude-text-dark`}>
         <Sidebar
           conversations={conversations}
           activeChatId={activeChatId}
@@ -1689,7 +1931,10 @@ useEffect(() => {
           activeProjectId={activeProjectId}
           onOpenProjects={() => setIsProjectsOpen(true)}
           onOpenSettings={handleOpenSettings}
-          onOpenAuth={() => setIsAuthOpen(true)}
+          onOpenAuth={() => {
+            if (window.innerWidth < 1280) setSidebarOpen(false);
+            setIsAuthOpen(true);
+          }}
           onOpenSearch={handleOpenConversationSearch}
           isOpen={sidebarOpen}
           onToggleOpen={() => setSidebarOpen(v => !v)}
@@ -1732,6 +1977,8 @@ useEffect(() => {
         onSelectWorkspace={handleSelectWorkspaceMode}
         onOpenProjects={() => setIsProjectsOpen(true)}
         onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenDeepResearch={() => { setIsCommandPaletteOpen(false); setIsDeepResearchOpen(true); }}
+        onOpenGenGUI={() => { setIsCommandPaletteOpen(false); setIsGenGUIModalOpen(true); }}
       />
 
       <ConversationSearchOverlay
@@ -1743,17 +1990,30 @@ useEffect(() => {
         onSelectChat={handleSelectSearchResult}
       />
 
+      <a
+        href="#aira-chat-input"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:bg-claude-bg-light dark:focus:bg-claude-bg-dark focus:text-claude-text-light dark:focus:text-claude-text-dark focus:px-4 focus:py-2 focus:rounded-lg focus:shadow-xl focus:border focus:border-claude-border-light dark:focus:border-claude-border-dark"
+        tabIndex={0}
+      >
+        Skip to chat
+      </a>
+
       <InlineToast message={toastMessage} />
 
-      <main className={`${ADAPTIVE_STUDIO_PREVIEW ? 'aira-adaptive-main ' : 'bg-mesh-canvas '}flex-1 min-w-0 min-h-0 h-[100dvh] flex flex-col overflow-hidden w-full max-w-full`}>
+      <main id="aira-main-content" className={`${ADAPTIVE_STUDIO_PREVIEW ? 'aira-adaptive-main ' : 'bg-mesh-canvas '}flex-1 min-w-0 min-h-0 h-[100dvh] flex flex-col overflow-hidden w-full max-w-full`}>
         <header className={`aira-editorial-header ${ADAPTIVE_STUDIO_PREVIEW ? 'aira-adaptive-header ' : ''}min-h-[60px] h-auto md:h-[64px] shrink-0 px-2 sm:px-3 md:px-6 py-1 md:py-0 flex items-center justify-between max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:auto-rows-min max-sm:gap-y-1 border-b border-claude-border-light dark:border-claude-border-dark gradient-fade-header relative z-30 bg-claude-bg-light dark:bg-claude-bg-dark`}>
           <div className="aira-header-leading flex flex-1 items-center gap-1 min-w-0 max-sm:contents">
             <div className="aira-header-primary flex min-w-0 items-center gap-1 max-sm:flex-wrap">
             {!sidebarOpen && (
               <>
-                <button 
-                  onClick={() => setSidebarOpen(true)} 
-                  className="min-h-10 min-w-10 flex items-center justify-center p-2 -ml-1 rounded-lg text-claude-muted-light dark:text-claude-muted-dark hover:bg-claude-surface2-light dark:hover:bg-claude-surface2-dark transition-colors touch-manipulation" 
+                <button
+                  onClick={(event) => {
+                    sidebarOpeningControlRef.current = event.currentTarget;
+                    // Capture what had focus when the drawer opened — restore after any close path.
+                    sidebarOpenAnchorRef.current = document.activeElement as HTMLElement | null;
+                    setSidebarOpen(true);
+                  }}
+                  className="min-h-[44px] min-w-10 flex items-center justify-center p-2 -ml-1 rounded-lg text-claude-muted-light dark:text-claude-muted-dark hover:bg-claude-surface2-light dark:hover:bg-claude-surface2-dark transition-colors touch-manipulation"
                   title="Open sidebar"
                   aria-label="Open sidebar navigation"
                 >
@@ -1765,24 +2025,16 @@ useEffect(() => {
               </>
             )}
             {ADAPTIVE_STUDIO_PREVIEW && (
-              <div className="aira-adaptive-mode-toggle" role="group" aria-label="Workspace mode">
-                <button type="button" aria-pressed={workspaceMode === 'chat'} onClick={() => handleSelectWorkspaceMode('chat')}>
-                  <MessageSquareText size={15} aria-hidden="true" /> Chat
-                </button>
-                <button type="button" aria-pressed={workspaceMode === 'agent'} onClick={() => handleSelectWorkspaceMode('agent')}>
-                  <Bot size={15} aria-hidden="true" /> Agent
-                </button>
+              <div className="aira-v3-header-context" data-testid="aira-v3-header-context" aria-label="Current conversation and workspace">
+                <span className="aira-v3-header-title" title={activeConversation?.title || 'New conversation'}>
+                  {activeConversation?.title || 'New conversation'}
+                </span>
+                <span className="aira-v3-header-mode" aria-live="polite">
+                  {workspaceMode === 'agent' ? 'Agent workspace' : 'Chat workspace'}
+                </span>
               </div>
             )}
             </div>
-            <ModelSelector
-              currentModel={settings.activeModel}
-              onSelectModel={model => updateSettings({ activeModel: model })}
-              extendedThinking={settings.extendedThinking}
-              onToggleThinking={enabled => updateSettings({ extendedThinking: enabled })}
-              userTier={userTier}
-              onTriggerUpgrade={handleTriggerUpgrade}
-            />
             {currentProject && <button onClick={() => setIsProjectsOpen(true)} className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-aira-blue/10 text-aira-blue text-xs max-w-[180px]"><FolderGit2 className="w-3 h-3" /><span className="truncate">{currentProject.name}</span></button>}
           </div>
           <div className="aira-header-actions flex shrink-0 items-center gap-1 sm:gap-1.5 max-sm:col-start-2 max-sm:row-start-1 max-sm:justify-self-end max-sm:self-start max-sm:max-w-[50vw] max-sm:flex-wrap">
@@ -1801,7 +2053,7 @@ useEffect(() => {
                     }
                   }
                 }}
-                className={`flex min-h-10 min-w-10 items-center justify-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
+                className={`flex min-h-[44px] min-w-10 items-center justify-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
                   isStudioOpen
                     ? 'bg-aira-blue text-white'
                     : 'bg-aira-blue/10 text-aira-blue dark:text-aira-silver hover:bg-aira-blue/20'
@@ -1815,7 +2067,7 @@ useEffect(() => {
             {(isLoading || isBuilderBusy) && (
               <button
                 onClick={handleCancelExecution}
-                className="flex min-h-10 min-w-10 items-center justify-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-rose-500 hover:bg-rose-500/10 active:scale-95 transition-transform duration-150 motion-reduce:transition-none"
+                className="flex min-h-[44px] min-w-10 items-center justify-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-rose-500 hover:bg-rose-500/10 active:scale-95 transition-transform duration-150 motion-reduce:transition-none"
                 title="Cancel active execution"
               >
                 Cancel
@@ -1837,7 +2089,7 @@ useEffect(() => {
                     }
                   }
                 }}
-                className={`flex min-h-10 min-w-10 items-center justify-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
+                className={`flex min-h-[44px] min-w-10 items-center justify-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
                   isStudioOpen
                     ? 'bg-aira-blue text-white shadow-sm'
                     : 'hover:bg-claude-surface2-light dark:hover:bg-white/5 text-claude-text-light dark:text-claude-text-dark'
@@ -1850,54 +2102,76 @@ useEffect(() => {
                 <span className="hidden md:inline">Artifact Studio</span>
               </button>
             )}
-            {activeConversation && <button type="button" aria-label={activeConversation.isPinned ? "Remove bookmark" : "Bookmark conversation"} onClick={() => handleToggleStar(activeConversation.id)} className="min-h-10 min-w-10 flex items-center justify-center p-2 rounded-lg hover:bg-claude-surface2-light dark:hover:bg-white/5 active:scale-95 transition-transform duration-150 motion-reduce:transition-none" title={activeConversation.isPinned ? 'Remove bookmark' : 'Bookmark conversation'}><Bookmark className={`w-4 h-4 ${activeConversation.isPinned ? 'fill-aira-blue text-aira-blue' : 'text-claude-muted-light dark:text-claude-muted-dark'}`} /></button>}
-            <button type="button" aria-label={sharedCopied ? "Conversation link copied" : "Share conversation"} onClick={handleShare} className="min-h-10 min-w-10 flex items-center justify-center p-2 rounded-lg hover:bg-claude-surface2-light dark:hover:bg-white/5">{sharedCopied ? <Check className="w-4 h-4 text-emerald-400" /> : <Share2 className="w-4 h-4 text-claude-muted-light dark:text-claude-muted-dark" />}</button>
+            {activeConversation && <button type="button" aria-label={activeConversation.isPinned ? "Remove bookmark" : "Bookmark conversation"} onClick={() => handleToggleStar(activeConversation.id)} className="min-h-[44px] min-w-10 flex items-center justify-center p-2 rounded-lg hover:bg-claude-surface2-light dark:hover:bg-white/5 active:scale-95 transition-transform duration-150 motion-reduce:transition-none" title={activeConversation.isPinned ? 'Remove bookmark' : 'Bookmark conversation'}><Bookmark className={`w-4 h-4 ${activeConversation.isPinned ? 'fill-aira-blue text-aira-blue' : 'text-claude-muted-light dark:text-claude-muted-dark'}`} /></button>}
+            <button type="button" aria-label={sharedCopied ? "Conversation link copied" : "Share conversation"} onClick={handleShare} className="min-h-[44px] min-w-10 flex items-center justify-center p-2 rounded-lg hover:bg-claude-surface2-light dark:hover:bg-white/5">{sharedCopied ? <Check className="w-4 h-4 text-emerald-400" /> : <Share2 className="w-4 h-4 text-claude-muted-light dark:text-claude-muted-dark" />}</button>
+            {/* Visible auth entry points for unauthenticated users */}
+            {!currentUserId && (
+              <>
+                <button type="button" onClick={() => setIsAuthOpen(true)} className="flex min-h-[44px] items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-claude-border-light dark:border-claude-border-dark hover:bg-claude-surface2-light dark:hover:bg-white/5 transition-colors" title="Sign in to AIRA">
+                  <LogIn className="w-3.5 h-3.5 text-claude-text-light dark:text-claude-text-dark" />
+                  <span className="hidden sm:inline text-claude-text-light dark:text-claude-text-dark">Sign In</span>
+                </button>
+                <button type="button" onClick={() => setIsAuthOpen(true)} className="flex min-h-[44px] items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-aira-blue hover:bg-aira-blue/90 text-white transition-colors shadow-sm" title="Create AIRA account">
+                  <User className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Sign Up</span>
+                </button>
+              </>
+            )}
           </div>
         </header>
 
-        <div ref={chatScrollRef} data-testid="chat-scroll-region" className={`${ADAPTIVE_STUDIO_PREVIEW ? 'aira-adaptive-chat-content ' : ''}flex-1 min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain flex flex-col`}>
-          {!activeConversation || activeConversation.messages.length === 0 ? (
-            <GreetingScreen 
-              userName={settings.userName} 
-              workspaceMode={workspaceMode} 
-              conversations={conversations}
-              activeProject={currentProject}
-              extendedThinking={settings.extendedThinking}
-              onSelectChat={handleSelectChat}
+        {isDeepResearchOpen && (
+          <div className="flex-1 overflow-y-auto">
+            <DeepResearchPage onNavigate={(page) => {
+              if (page === 'chat') setIsDeepResearchOpen(false);
+            }} />
+          </div>
+        )}
+
+        {!isDeepResearchOpen && (
+        <MessageFeed
+          ref={messageFeedRef}
+          conversationId={activeConversation?.id || 'new'}
+          messages={activeConversation?.messages || []}
+          highlightedMessageId={highlightedMessageId}
+          emptyContent={
+            <IntroGate
+              userId={currentUserId}
+              onStart={(_starter, prompt) => { void handleSendMessage(prompt, []); }}
+              fallback={
+                <GreetingScreen
+                  userName={settings.userName}
+                  workspaceMode={workspaceMode}
+                  conversations={conversations}
+                  activeProject={currentProject}
+                  extendedThinking={settings.extendedThinking}
+                  onSelectChat={handleSelectChat}
+                />
+              }
             />
-          ) : (
-            <div className="flex-1 pb-24 sm:pb-8 space-y-4">
-              {activeConversation.messages.map(message => (
-                <div
-                  id={`message-${message.id}`}
-                  key={message.id}
-                  className={highlightedMessageId === message.id
-                    ? 'rounded-xl ring-2 ring-aira-blue/35 bg-aira-blue/[0.035] transition-colors duration-500'
-                    : 'transition-colors duration-500'}
-                >
-                  <ChatMessage
-                    message={message}
-                    showAgentTimeline={ADAPTIVE_STUDIO_PREVIEW}
-                    userName={settings.userName}
-                    onOpenArtifact={artifact => {
-                      setActiveArtifact(artifact);
-                      setIsStudioOpen(true);
-                      userDismissedStudioRef.current = false;
-                    }}
-                    onSwitchToAgentAndReview={handleSwitchToAgentAndReview}
-                    onConfirmAutomation={handleConfirmAutomation}
-                    onAuthorizeVision={handleAuthorizeVision}
-                    onCancelVisionProposal={handleCancelVisionProposal}
-                    onApprovalDecision={handleApprovalDecision}
-                    isSubmittingApproval={isSubmittingApproval}
-                    isConfirmingAutomation={Boolean(confirmingAutoId)}
-                    isAuthorizingVision={Boolean(authorizingVisionId)}
-                  />
-                </div>
-              ))}
-            </div>
+          }
+          renderMessage={message => (
+            <ChatMessage
+              message={message}
+              showAgentTimeline={ADAPTIVE_STUDIO_PREVIEW}
+              userName={settings.userName}
+              onOpenArtifact={artifact => {
+                setActiveArtifact(artifact);
+                setIsStudioOpen(true);
+                userDismissedStudioRef.current = false;
+              }}
+              onSwitchToAgentAndReview={handleSwitchToAgentAndReview}
+              onConfirmAutomation={handleConfirmAutomation}
+              onAuthorizeVision={handleAuthorizeVision}
+              onCancelVisionProposal={handleCancelVisionProposal}
+              onApprovalDecision={handleApprovalDecision}
+              isSubmittingApproval={isSubmittingApproval}
+              isConfirmingAutomation={Boolean(confirmingAutoId)}
+              isAuthorizingVision={Boolean(authorizingVisionId)}
+            />
           )}
-        </div>
+        />
+        )}
 
         {/* Persistent Composer (Visible in both Chat Mode and Agent Mode) */}
         <div className={`${ADAPTIVE_STUDIO_PREVIEW ? 'aira-adaptive-composer ' : ''}shrink-0 min-w-0 relative z-10 pt-2 sm:pt-4 gradient-mask-bottom`}>
@@ -1932,12 +2206,31 @@ useEffect(() => {
             </div>
           )}
 
+          <ChatRunState
+            phase={lastResponseFailure?.phase || (pendingApproval ? 'agent-paused' : isLoading ? (executionStatus && /tool|workflow|step/i.test(executionStatus) ? 'tool-running' : 'streaming') : 'idle')}
+            detail={lastResponseFailure ? 'Review the prompt before sending again; the previous run may have started.' : executionStatus}
+            onOpenPlans={() => setIsPricingOpen(true)}
+            onReviewRetry={lastResponseFailure ? () => {
+              setRepairDraft({ id: Date.now(), text: lastResponseFailure.prompt });
+              setLastResponseFailure(null);
+            } : undefined}
+          />
+          {(activeConversation?.messages.length ?? 0) === 0 && <PromoPlacement
+            placement="welcome"
+            userTier={userTier}
+            userId={currentUserId}
+            streaming={isLoading || isBuilderBusy}
+            telemetryEnabled={!settings.telemetryOptOut}
+            onOpenPlans={() => setIsPricingOpen(true)}
+          />}
           <ChatInput
-            key={ADAPTIVE_STUDIO_PREVIEW ? (repairDraft?.id ?? 'normal-composer') : 'normal-composer'}
+            key={repairDraft?.id ?? 'normal-composer'}
             onSendMessage={handleSendMessage}
-            repairDraft={ADAPTIVE_STUDIO_PREVIEW ? repairDraft : undefined}
+            repairDraft={repairDraft}
             isLoading={isLoading}
             currentModel={settings.activeModel}
+            onSelectModel={model => updateSettings({ activeModel: model })}
+            onToggleThinking={enabled => updateSettings({ extendedThinking: enabled })}
             extendedThinking={settings.extendedThinking}
             workspaceMode={workspaceMode}
             onWorkspaceModeChange={handleSelectWorkspaceMode}
@@ -1948,6 +2241,11 @@ useEffect(() => {
       </main>
 
       <React.Suspense fallback={null}>
+        {isStudioOpen && (ADAPTIVE_STUDIO_PREVIEW || Boolean(activeArtifact)) && (
+          <ResizableWorkspaceFrame onClose={() => {
+            setIsStudioOpen(false);
+            userDismissedStudioRef.current = true;
+          }}>
         {ADAPTIVE_STUDIO_PREVIEW ? (
           isStudioOpen && (
             <UnifiedWorkspace
@@ -1988,6 +2286,15 @@ useEffect(() => {
               executionGraph={activeExecutionGraph}
               onApproveTask={handleTaskApproval}
               workspaceMode={workspaceMode}
+              activeAgentPrompt={activeAgentPrompt}
+              onActivePromptConsumed={() => setActiveAgentPrompt(undefined)}
+              model={settings.activeModel}
+              onPreviewAvailable={() => {
+                showToast('Live sandboxed preview ready in workspace.');
+              }}
+              onExecutionCancelled={() => {
+                showToast('Execution stopped.');
+              }}
             />
           )
         ) : (
@@ -2009,6 +2316,8 @@ useEffect(() => {
             />
           )
         )}
+          </ResizableWorkspaceFrame>
+        )}
 
         {isProjectsOpen && (
           <ProjectsModal
@@ -2017,21 +2326,8 @@ useEffect(() => {
             projects={projects}
             activeProjectId={activeProjectId}
             onSelectProject={setActiveProjectId}
-            onSaveProject={project => {
-              setProjects(prev => {
-                const next = [project, ...prev.filter(p => p.id !== project.id)];
-                saveProjects(next, currentUserId || undefined);
-                return next;
-              });
-            }}
-            onDeleteProject={id => {
-              setProjects(prev => {
-                const next = prev.filter(p => p.id !== id);
-                saveProjects(next, currentUserId || undefined);
-                return next;
-              });
-              if (activeProjectId === id) setActiveProjectId(undefined);
-            }}
+            onSaveProject={project => setProjects(prev => [project, ...prev.filter(p => p.id !== project.id)])}
+            onDeleteProject={handleDeleteProject}
           />
         )}
 
@@ -2045,6 +2341,10 @@ useEffect(() => {
             conversations={conversations}
             projects={projects}
             initialTab={settingsInitialTab}
+            onEntitlementsUpdated={(planId) => {
+              setUserTier(planId);
+              setEntitlementState('verified');
+            }}
             onImportData={data => {
               setConversations(data.conversations);
               setProjects(data.projects);
@@ -2148,7 +2448,8 @@ useEffect(() => {
           isOpen={isAuthOpen}
           onClose={() => setIsAuthOpen(false)}
           onAuthSuccess={(user) => {
-            setToastMessage(`Welcome, ${user.name}! Sync active.`);
+            const displayName = user.name?.trim();
+            setToastMessage(displayName ? `Welcome, ${displayName}! Sync active.` : 'Welcome! Sync active.');
           }}
         />
 
@@ -2156,6 +2457,10 @@ useEffect(() => {
           isOpen={isPricingOpen}
           onClose={() => setIsPricingOpen(false)}
           currentPlan={userTier}
+          onSubscriptionActivated={(planId) => {
+            setUserTier(planId);
+            setEntitlementState('verified');
+          }}
         />
 
         <VisionStudioModal
@@ -2211,6 +2516,18 @@ useEffect(() => {
           isOpen={isMotionStudioOpen}
           onClose={() => setIsMotionStudioOpen(false)}
         />
+
+        <GenUIModal
+          isOpen={isGenGUIModalOpen}
+          onClose={() => setIsGenGUIModalOpen(false)}
+        />
+
+        {isAdminRBACModalOpen && (
+          <AdminRBACModal
+            workspaceId={''}
+            onClose={() => setIsAdminRBACModalOpen(false)}
+          />
+        )}
       </React.Suspense>
     </div>
   </FeatureFlagProvider>

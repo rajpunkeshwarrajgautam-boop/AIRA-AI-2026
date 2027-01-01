@@ -1,6 +1,8 @@
 import React, { useState, useRef } from 'react';
-import { X, Image, Upload, Download, RefreshCw, Wand2, Eye, Sliders, CheckCircle, AlertCircle } from 'lucide-react';
+import { X, Upload, Download, RefreshCw, Wand2, Eye, Sliders, CheckCircle, AlertCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useAnnounce } from '../hooks/useAnnounce';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import { VisionAspectRatio, VisionQuality, VisionResolution } from '../types/commercial-types';
 
 interface VisionStudioModalProps {
@@ -49,6 +51,9 @@ export const VisionStudioModal: React.FC<VisionStudioModalProps> = ({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editFileInputRef = useRef<HTMLInputElement>(null);
+
+  useFocusTrap({ isActive: isOpen, onEscape: onClose });
+  const { announce } = useAnnounce();
 
   if (!isOpen) return null;
 
@@ -112,6 +117,7 @@ export const VisionStudioModal: React.FC<VisionStudioModalProps> = ({
         prompt
       });
       if (onCreditDeducted) onCreditDeducted(data.creditsCharged);
+      announce('Vision generation complete. ' + data.images.length + ' image(s) generated.', 'polite');
     } catch (err: any) {
       setError(err.message || 'Error executing image generation');
     } finally {
@@ -140,6 +146,7 @@ export const VisionStudioModal: React.FC<VisionStudioModalProps> = ({
       }
       setUnderstandAnswer(data.analysis);
       if (onCreditDeducted && data.creditsCharged) onCreditDeducted(data.creditsCharged);
+      announce('Vision analysis complete.', 'polite');
     } catch (err: any) {
       setError(err.message || 'Error analyzing visual content');
     } finally {
@@ -173,6 +180,7 @@ export const VisionStudioModal: React.FC<VisionStudioModalProps> = ({
         prompt: `Edit: ${editPrompt}`
       });
       if (onCreditDeducted) onCreditDeducted(data.creditsCharged);
+      announce('Visual edit complete. ' + data.images.length + ' image(s) generated.', 'polite');
     } catch (err: any) {
       setError(err.message || 'Error executing visual edit');
     } finally {
@@ -183,11 +191,15 @@ export const VisionStudioModal: React.FC<VisionStudioModalProps> = ({
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-md p-4 overflow-y-auto">
       <motion.div
+        role="dialog"
+        aria-modal="true"
         initial={{ opacity: 0, scale: 0.96 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.96 }}
         className="relative w-full max-w-4xl rounded-2xl bg-aira-navy border border-white/10 text-white shadow-lg overflow-hidden my-6 flex flex-col max-h-[90vh]"
       >
+        <div className="sr-only" aria-live="polite" aria-atomic="true" />
+
         {/* Header */}
         <div className="p-5 md:p-6 border-b border-white/10 flex items-center justify-between shrink-0 bg-stone-900/40">
           <div className="flex items-center gap-3">

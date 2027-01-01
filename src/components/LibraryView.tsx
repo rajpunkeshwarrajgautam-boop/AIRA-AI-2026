@@ -357,9 +357,9 @@ export const LibraryView: React.FC = () => {
                     No authorized knowledge chunks match your search.
                   </div>
                 ) : (
-                  searchResults.map((res, i) => (
+                  searchResults.map((res) => (
                     <div
-                      key={i}
+                      key={res.chunk.id}
                       className="p-4 rounded-xl bg-claude-surface-light dark:bg-claude-surface-dark border border-claude-border-light dark:border-claude-border-dark shadow-sm hover:border-claude-terracotta/40 transition-colors duration-150"
                     >
                       <div className="flex items-center justify-between gap-2 mb-2">

@@ -6,8 +6,8 @@
 // Staging deploys may run Knex migrations; they MUST target the isolated
 // certification branch and use its dedicated staging runtime role.
 const knownStagingHosts = [
-  'ep-twilight-cherry-b3iz2oqv-pooler.c-4.ap-southeast-1.aws.neon.tech',
-  'ep-twilight-cherry-b3iz2oqv.c-4.ap-southeast-1.aws.neon.tech'
+  'ep-shiny-bird-b3xundyt-pooler.c-4.ap-southeast-1.aws.neon.tech',
+  'ep-shiny-bird-b3xundyt.c-4.ap-southeast-1.aws.neon.tech'
 ];
 const env = process.env.VERCEL_ENV;
 const branch = process.env.VERCEL_GIT_COMMIT_REF;

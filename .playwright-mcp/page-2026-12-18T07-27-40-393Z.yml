@@ -1,0 +1,50 @@
+- generic [active] [ref=f11e1]:
+  - generic [ref=f11e3]:
+    - link "Skip to chat" [ref=f11e4] [cursor=pointer]:
+      - /url: "#aira-chat-input"
+    - generic:
+      - status:
+        - generic: Welcome, Cert Auth Test! Sync active.
+    - main [ref=f11e5]:
+      - generic [ref=f11e6]:
+        - generic [ref=f11e8]:
+          - button "Open sidebar navigation" [ref=f11e354] [cursor=pointer]
+          - img "AIRA Identity" [ref=f11e358]
+        - generic [ref=f11e24]:
+          - button "Bookmark conversation" [ref=f11e25] [cursor=pointer]
+          - button "Share conversation" [ref=f11e28] [cursor=pointer]
+      - generic [ref=f11e369]:
+        - generic "Aira Intelligence" [ref=f11e370] [cursor=pointer]:
+          - img "AIRA Identity" [ref=f11e372]
+        - heading "Good afternoon, Cert Auth Test." [level=1] [ref=f11e386]
+        - paragraph [ref=f11e387]: Friday afternoon wrap-up. Ready to finish strong or plan next steps?
+      - generic [ref=f11e61]:
+        - complementary "AIRA plan information" [ref=f11e388]:
+          - generic [ref=f11e389]:
+            - strong [ref=f11e390]: More room for complex work
+            - paragraph [ref=f11e391]: See which AIRA tools and limits are available with each plan.
+          - generic [ref=f11e392]:
+            - button "Compare plans" [ref=f11e393] [cursor=pointer]
+            - button "Dismiss plan information" [ref=f11e394] [cursor=pointer]: ×
+        - generic [ref=f11e62]:
+          - generic [ref=f11e63]:
+            - status [ref=f11e64]: "Chat mode. Natural language reasoning and capability dispatch. Selected model: Aira Auto."
+            - textbox "Message Aira" [ref=f11e65]:
+              - /placeholder: Ask anything, conduct research, or request visual creations...
+            - generic [ref=f11e66]:
+              - generic [ref=f11e67]:
+                - button "Attach documents or images" [ref=f11e68] [cursor=pointer]
+                - group "Execution Mode" [ref=f11e71]:
+                  - button "Chat" [pressed] [ref=f11e72] [cursor=pointer]
+                  - button "Agent PLUS" [ref=f11e76] [cursor=pointer]:
+                    - generic [ref=f11e80]: Agent
+                    - generic [ref=f11e81]: PLUS
+                - button "Normal" [ref=f11e87] [cursor=pointer]
+              - generic [ref=f11e92]:
+                - button "Aira Auto Router · 128K tokens" [ref=f11e95] [cursor=pointer]:
+                  - generic [ref=f11e100]:
+                    - generic [ref=f11e101]: Aira Auto
+                    - generic [ref=f11e103]: Router · 128K tokens
+                - button "Send message" [disabled] [ref=f11e107]
+          - generic [ref=f11e110]: Aira can make mistakes. Verify important information.
+  - status [ref=f11e504]: Signed in successfully

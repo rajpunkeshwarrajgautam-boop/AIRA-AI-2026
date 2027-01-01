@@ -1,0 +1,41 @@
+=== B03 SERVICE-LEVEL INTEGRATION TEST EVIDENCE ===
+
+Timestamp: 2026-12-08T07:07:35.232Z
+Database: aira_b03_1796713644506
+Target: 127.0.0.1:5432
+Total tests: 25 | PASS: 25 | FAIL: 0
+
+--- SUITE 1: hasPaidSubscriptionEvidence (subscription fixture data) ---
+  active subscription (any metadata): PASS [{"status":"active","plan_id":"plus","metadata_keys":[]}] expected=true, actual=true
+  authenticated + initialPaymentId: PASS [{"status":"authenticated","plan_id":"plus","metadata_keys":["initialPaymentId"]}] expected=true, actual=true
+  authenticated + lastPaymentId: PASS [{"status":"authenticated","plan_id":"plus","metadata_keys":["lastPaymentId"]}] expected=true, actual=true
+  authenticated + fulfilledCycle=1: PASS [{"status":"authenticated","plan_id":"plus","metadata_keys":["fulfilledCycle"]}] expected=true, actual=true
+  authenticated NO payment evidence: PASS [{"status":"authenticated","plan_id":"plus","metadata_keys":[]}] expected=false, actual=false
+  refunded subscription: PASS [{"status":"refunded","plan_id":"plus","metadata_keys":[]}] expected=false, actual=false
+  cancelled with hadPaidSubscription=true: PASS [{"status":"cancelled","plan_id":"plus","metadata_keys":["hadPaidSubscription"]}] expected=true, actual=true
+  unpaid checkout cancelled: PASS [{"status":"authenticated","plan_id":"plus","metadata_keys":["lifecycleStage"]}] expected=false, actual=false
+  expired active (past period_end): PASS [{"status":"active","plan_id":"plus","metadata_keys":[]}] expected=false, actual=false
+  active with hadPaidSubscription=false: PASS [{"status":"active","plan_id":"plus","metadata_keys":["hadPaidSubscription"]}] expected=false, actual=false
+
+--- SUITE 2: hasPaidPeriodEntitlement (period entitlement data) ---
+  active plus, future period: PASS [{"status":"active","plan_id":"plus","period_end_ms":"1796717244506"}] expected=true, actual=true
+  active pro, future period: PASS [{"status":"active","plan_id":"pro","period_end_ms":"1796717244506"}] expected=true, actual=true
+  free plan (no entitlement): PASS [{"status":"active","plan_id":"free","period_end_ms":"1796717244506"}] expected=false, actual=false
+  cancelled with paid evidence, future period: PASS [{"status":"cancelled","plan_id":"plus","period_end_ms":"1796717244506"}] expected=true, actual=true
+  refunded plus: PASS [{"status":"refunded","plan_id":"plus","period_end_ms":"1796717244506"}] expected=false, actual=false
+  past period_end: PASS [{"status":"active","plan_id":"plus","period_end_ms":"1796710044506"}] expected=false, actual=false
+  authenticated + lastPaymentId, future period: PASS [{"status":"authenticated","plan_id":"pro","period_end_ms":"1796717244506"}] expected=true, actual=true
+  authenticated no payment, future period: PASS [{"status":"authenticated","plan_id":"pro","period_end_ms":"1796717244506"}] expected=false, actual=false
+
+--- SUITE 3: paidCredits calculation (credit_grants query logic) ---
+  subscription_monthly (remaining=50): PASS [in_WHERE: true] expected_contrib=true, actual_contrib=true
+  purchased_topup (remaining=30): PASS [in_WHERE: true] expected_contrib=true, actual_contrib=true
+  reward (remaining=20): PASS [in_WHERE: true] expected_contrib=true, actual_contrib=true
+  referral (remaining=10): PASS [in_WHERE: true] expected_contrib=true, actual_contrib=true
+  promotional (remaining=100): PASS [in_WHERE: false] expected_contrib=false, actual_contrib=false
+  welcome (remaining=50): PASS [in_WHERE: false] expected_contrib=false, actual_contrib=false
+  full paidCredits query (production-equivalent): PASS [4 grant types queried] expected=110, computed=110, row_count=4
+
+Overall verdict: ALL PASS
+Elapsed: 10.727s
+=== END EVIDENCE ===

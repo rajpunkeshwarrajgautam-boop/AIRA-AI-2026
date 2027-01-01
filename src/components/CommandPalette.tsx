@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  Brain,
   Bot,
   Command,
   FolderGit2,
@@ -8,6 +9,7 @@ import {
   Plus,
   Search,
   Settings,
+  Sparkles,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import type { Conversation, Project, WorkspaceMode } from '../types';
@@ -22,6 +24,8 @@ interface CommandPaletteProps {
   onSelectWorkspace: (mode: WorkspaceMode) => void;
   onOpenProjects: () => void;
   onOpenSettings: () => void;
+  onOpenDeepResearch: () => void;
+  onOpenGenGUI: () => void;
 }
 
 type PaletteItem = {
@@ -43,6 +47,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onSelectWorkspace,
   onOpenProjects,
   onOpenSettings,
+  onOpenDeepResearch,
+  onOpenGenGUI,
 }) => {
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -103,6 +109,22 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         keywords: 'settings preferences theme memory',
         icon: <Settings className="h-4 w-4" />,
         run: onOpenSettings,
+      },
+      {
+        id: 'deep-research',
+        label: 'Deep Research',
+        description: 'Autonomous multi-source research with citation-backed findings',
+        keywords: 'deep research browse cite discover analyze autonomous',
+        icon: <Brain className="h-4 w-4" />,
+        run: onOpenDeepResearch,
+      },
+      {
+        id: 'gen-gui',
+        label: 'GenGUI Designer',
+        description: 'AI-powered declarative GUI generation with layered component schemas',
+        keywords: 'gen gui designer generate interface ui layout schema component',
+        icon: <Sparkles className="h-4 w-4" />,
+        run: onOpenGenGUI,
       },
     ];
 
@@ -165,7 +187,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.985 }}
             transition={reducedMotion ? { duration: 0.08 } : { type: 'spring', stiffness: 360, damping: 30 }}
-            className="w-full max-w-[620px] overflow-hidden rounded-[20px] border border-claude-border-light bg-white/95 shadow-lg backdrop-blur-2xl dark:border-claude-border-dark dark:bg-stone-900/95 dark:shadow-lg"
+            className="w-full max-w-[620px] overflow-hidden rounded-xl border border-claude-border-light bg-white/95 shadow-lg backdrop-blur-2xl dark:border-claude-border-dark dark:bg-stone-900/95 dark:shadow-lg"
           >
             <div className="flex items-center gap-3 border-b border-claude-border-light px-4 dark:border-claude-border-dark">
               <Search className="h-4 w-4 shrink-0 text-claude-muted-light dark:text-claude-muted-dark" />
@@ -207,16 +229,16 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                       type="button"
                       onMouseEnter={() => setActiveIndex(index)}
                       onClick={() => closeAndRun(item.run)}
-                      className="relative flex w-full items-center gap-3 rounded-[12px] px-3 py-2.5 text-left outline-none"
+                      className="relative flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left outline-none"
                     >
                       {activeIndex === index && (
                         <motion.span
                           layoutId="aira-command-active"
-                          className="absolute inset-0 rounded-[12px] bg-claude-surface2-light dark:bg-claude-surface2-dark"
+                          className="absolute inset-0 rounded-md bg-claude-surface2-light dark:bg-claude-surface2-dark"
                           transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 34 }}
                         />
                       )}
-                      <span className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border ${
+                      <span className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border ${
                         activeIndex === index
                           ? 'border-claude-terracotta/20 bg-claude-terracotta/10 text-claude-terracotta'
                           : 'border-claude-border-light bg-white text-claude-muted-light dark:border-claude-border-dark dark:bg-claude-surface-dark dark:text-claude-muted-dark'

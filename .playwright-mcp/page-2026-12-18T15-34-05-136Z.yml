@@ -1,0 +1,78 @@
+- generic [ref=f4e3]:
+  - link "Skip to chat" [ref=f4e4] [cursor=pointer]:
+    - /url: "#aira-chat-input"
+  - main [ref=f4e5]:
+    - generic [ref=f4e6]:
+      - generic [ref=f4e8]:
+        - button "Open sidebar navigation" [ref=f4e373] [cursor=pointer]
+        - img "AIRA Identity" [ref=f4e377]
+      - generic [ref=f4e24]:
+        - button "Bookmark conversation" [ref=f4e25] [cursor=pointer]
+        - button "Share conversation" [ref=f4e28] [cursor=pointer]
+    - region "Welcome to AIRA" [ref=f4e36]:
+      - img "AIRA Identity" [ref=f4e38]
+      - heading "What are we working on?" [level=1] [ref=f4e52]
+      - paragraph [ref=f4e53]: Ask a question, write code, or start an agent.
+      - group "Start with AIRA" [ref=f4e54]:
+        - button "Research" [ref=f4e55] [cursor=pointer]
+        - button "Code" [ref=f4e56] [cursor=pointer]
+        - button "Automate" [ref=f4e57] [cursor=pointer]
+      - button "Start with a blank chat" [ref=f4e58] [cursor=pointer]
+      - group [ref=f4e59]:
+        - 'generic "Welcome style: Minimal" [ref=f4e60] [cursor=pointer]'
+    - generic [ref=f4e62]:
+      - generic [ref=f4e63]:
+        - status [ref=f4e64]: "Chat mode. Natural language reasoning and capability dispatch. Selected model: Aira Auto."
+        - textbox "Message Aira" [ref=f4e65]:
+          - /placeholder: Ask anything, conduct research, or request visual creations...
+        - generic [ref=f4e66]:
+          - generic [ref=f4e67]:
+            - button "Attach documents or images" [ref=f4e68] [cursor=pointer]
+            - group "Execution Mode" [ref=f4e71]:
+              - button "Chat" [pressed] [ref=f4e72] [cursor=pointer]
+              - button "Agent PLUS" [ref=f4e76] [cursor=pointer]:
+                - generic [ref=f4e80]: Agent
+                - generic [ref=f4e81]: PLUS
+            - button "Normal" [ref=f4e87] [cursor=pointer]
+          - generic [ref=f4e92]:
+            - button "Aira Auto Router · 128K tokens" [ref=f4e95] [cursor=pointer]:
+              - generic [ref=f4e100]:
+                - generic [ref=f4e101]: Aira Auto
+                - generic [ref=f4e103]: Router · 128K tokens
+            - button "Send message" [disabled] [ref=f4e107]
+      - generic [ref=f4e110]: Aira can make mistakes. Verify important information.
+  - dialog "Account Authentication" [ref=f4e291]:
+    - generic [ref=f4e293]:
+      - generic [ref=f4e294]:
+        - generic [ref=f4e300]:
+          - heading "Account Authentication" [level=2] [ref=f4e301]
+          - generic [ref=f4e302]: Direct OAuth (Google & GitHub) · Staging
+        - button "Close dialog" [ref=f4e305] [cursor=pointer]
+      - generic [ref=f4e309]:
+        - button "Sign In" [ref=f4e310] [cursor=pointer]
+        - button "Create Account" [ref=f4e311] [cursor=pointer]
+        - button "Recovery" [ref=f4e312] [cursor=pointer]
+      - generic [ref=f4e313]: Please provide both email and password
+      - generic [ref=f4e315]:
+        - generic [ref=f4e316]:
+          - button "Continue with Google" [ref=f4e317] [cursor=pointer]
+          - button "Continue with GitHub" [ref=f4e324] [cursor=pointer]
+        - generic [ref=f4e328]: Or sign in with email credentials
+        - generic [ref=f4e333]:
+          - generic [ref=f4e334]:
+            - generic [ref=f4e335]: Email address
+            - textbox "name@example.com" [ref=f4e340]: aira-cert-test@aira.local
+          - generic [ref=f4e341]:
+            - generic [ref=f4e342]:
+              - generic [ref=f4e343]: Password
+              - button "Forgot password?" [ref=f4e344] [cursor=pointer]
+            - generic [ref=f4e345]:
+              - textbox "••••••••" [active] [ref=f4e349]
+              - button "Show password" [ref=f4e350] [cursor=pointer]
+          - generic [ref=f4e354]:
+            - checkbox "Preserve current guest workspace conversations" [checked] [ref=f4e355]
+            - generic [ref=f4e356] [cursor=pointer]: Preserve current guest workspace conversations
+          - button "Sign In with Email" [ref=f4e357] [cursor=pointer]
+      - generic [ref=f4e361]:
+        - generic [ref=f4e362]: Ed25519 Cryptographically Bound
+        - generic [ref=f4e367]: v2026.2.0

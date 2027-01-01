@@ -56,16 +56,14 @@ class MockIDBRequest {
 
   triggerSuccess(result?: any) {
     if (result !== undefined) this.result = result;
-    if (this.onsuccess) {
-      this.onsuccess({ target: this });
-    }
+    // Macrotask deferral matches real IndexedDB — production code attaches callbacks
+    // AFTER calling store.get()/transaction(), so events must fire after those assignments.
+    setTimeout(() => { if (this.onsuccess) this.onsuccess({ target: this }); }, 0);
   }
 
   triggerError(error?: any) {
     this.error = error || new Error('IDBRequest error');
-    if (this.onerror) {
-      this.onerror({ target: this });
-    }
+    setTimeout(() => { if (this.onerror) this.onerror({ target: this }); }, 0);
   }
 }
 
@@ -78,46 +76,49 @@ class MockIDBObjectStore {
 
   get(key: string): MockIDBRequest {
     const req = new MockIDBRequest();
-    queueMicrotask(() => {
+    setTimeout(() => {
       if (this.parentTx.shouldFailGet) {
         req.triggerError(new Error('IDB read error'));
+        this.parentTx.fireError();
       } else {
         try {
           const val = this.storageMap.get(key);
           req.triggerSuccess(val !== undefined ? structuredClone(val) : null);
+          this.parentTx.fireComplete();
         } catch (err) {
           req.triggerError(err);
         }
       }
-    });
+    }, 0);
     return req;
   }
 
   put(value: any, key: string): MockIDBRequest {
     const req = new MockIDBRequest();
-    queueMicrotask(() => {
-      if (this.parentTx.shouldAbortPut) {
-        this.parentTx.abort();
-      } else if (this.parentTx.shouldFailPut) {
+    setTimeout(() => {
+      if (this.parentTx.shouldAbortPut) { this.parentTx.abort(); }
+      else if (this.parentTx.shouldFailPut) {
         req.triggerError(new Error('IDB write error'));
+        this.parentTx.fireComplete();
       } else {
-        try {
-          this.storageMap.set(key, structuredClone(value));
-          req.triggerSuccess(true);
-        } catch (err) {
-          req.triggerError(err);
-        }
+        // Write data synchronously so it's visible to code that awaits the idbSet promise.
+        // In real IndexedDB, onsuccess and tx.oncomplete fire in the same macrotask cycle;
+        // by the time the microtask queue runs (awaiting the promise), data is already stored.
+        this.storageMap.set(key, structuredClone(value));
+        req.triggerSuccess(true);
+        this.parentTx.fireComplete();
       }
-    });
+    }, 0);
     return req;
   }
 
   delete(key: string): MockIDBRequest {
     const req = new MockIDBRequest();
-    queueMicrotask(() => {
+    setTimeout(() => {
       this.storageMap.delete(key);
       req.triggerSuccess(true);
-    });
+      this.parentTx.fireComplete();
+    }, 0);
     return req;
   }
 }
@@ -145,6 +146,15 @@ class MockIDBTransaction {
     if (this.onabort) {
       this.onabort();
     }
+  }
+
+  fireComplete(): void {
+    setTimeout(() => { if (this.oncomplete) this.oncomplete(); }, 0);
+  }
+
+  fireError(): void {
+    const event = { target: this };
+    setTimeout(() => { if (this.onerror) this.onerror(event); }, 0);
   }
 }
 
@@ -736,19 +746,30 @@ test('10. Browser reload and cold browser restart persistence', { timeout: 10000
   // Execute a separate, isolated node child process with fresh module loader
   // that initializes its own memory space from the seeded LocalStorage
   const storageUrl = pathToFileURL(path.resolve('src/utils/storage.ts')).href;
-  const childScript = `
+
+  // Write child script to temp file to avoid tsx ESM stdin handling issues on Windows.
+  // Passing TypeScript via stdin can cause dynamic import resolution failures.
+  const os = await import('node:os');
+  const fs = await import('node:fs');
+  const tmpDir = os.tmpdir();
+  const childFilePath = path.join(tmpDir, `aira-cold-restart-${Date.now()}.ts`);
+
+  // Use JSON.stringify for both key and value to ensure proper JS escaping.
+  const escapedKey = JSON.stringify(key);
+  const escapedValue = rawLs; // already a string from localStorage
+  const childScript = `(async () => {
 class MockLocalStorage {
   public store = new Map<string, string>();
-  getItem(key: string): string | null { return this.store.get(key) ?? null; }
-  setItem(key: string, value: string): void { this.store.set(key, value); }
-  removeItem(key: string): void { this.store.delete(key); }
+  getItem(k: string): string | null { return this.store.get(k) ?? null; }
+  setItem(k: string, v: string): void { this.store.set(k, v); }
+  removeItem(k: string): void { this.store.delete(k); }
   clear(): void { this.store.clear(); }
-  key(index: number): string | null { return Array.from(this.store.keys())[index] ?? null; }
+  key(i: number): string | null { return Array.from(this.store.keys())[i] ?? null; }
   get length(): number { return this.store.size; }
 }
 
 const mockLs = new MockLocalStorage();
-mockLs.setItem('${key}', ${JSON.stringify(rawLs)});
+mockLs.setItem(${escapedKey}, ${JSON.stringify(escapedValue)});
 
 (globalThis as any).localStorage = mockLs;
 (globalThis as any).sessionStorage = new MockLocalStorage();
@@ -760,13 +781,21 @@ mockLs.setItem('${key}', ${JSON.stringify(rawLs)});
 // Cold process import (no pre-existing in-memory cache)
 const { loadProjects } = await import('${storageUrl}');
 
+// Debug: log what we see
+const debugKey = ${escapedKey};
+const rawDebug = mockLs.getItem(debugKey);
+if (!rawDebug) console.error('DEBUG: key not found in mockLs, keys=', Array.from(mockLs.store.keys()));
+
 // Cold synchronous read (must restore from LocalStorage)
-const restored = loadProjects('${userId}');
+const restored = loadProjects(${JSON.stringify(userId)});
 if (!Array.isArray(restored) || restored.length !== 1) {
-  console.error('Cold start loadProjects returned invalid array');
+  console.error('DEBUG: key=', ${escapedKey});
+  console.error('DEBUG: rawLs keys=', Array.from(mockLs.store.keys()));
+  console.error('DEBUG: getItem result=', mockLs.getItem(${escapedKey}));
+  console.error('Cold start loadProjects returned invalid array, length=', restored?.length);
   process.exit(2);
 }
-if (restored[0].id !== '${durableProject.id}' || restored[0].docs.length !== 2) {
+if (restored[0].id !== ${JSON.stringify(durableProject.id)} || restored[0].docs.length !== 2) {
   console.error('Cold start data mismatch');
   process.exit(3);
 }
@@ -777,13 +806,25 @@ if (restored[0].docs[0].content !== ${JSON.stringify(durableProject.docs[0].cont
 
 console.log('COLD_RESTART_RESTORED_OK');
 process.exit(0);
+})();
 `;
 
-  const childRes = spawnSync(process.execPath, ['--import', 'tsx'], {
-    input: childScript,
-    encoding: 'utf8',
-    timeout: 3000,
-  });
+  fs.writeFileSync(childFilePath, childScript, 'utf8');
+
+  let childRes: any;
+  try {
+    childRes = spawnSync('npx', ['tsx', childFilePath], {
+      shell: true,
+      encoding: 'utf8',
+      timeout: 3000,
+    });
+
+    assert.equal(childRes.status, 0, `Cold restart child process failed: ${childRes.stderr}`);
+    assert.match(childRes.stdout, /COLD_RESTART_RESTORED_OK/);
+  } finally {
+    // Cleanup temp file
+    try { fs.unlinkSync(childFilePath); } catch {}
+  }
 
   assert.equal(childRes.status, 0, `Cold restart child process failed: ${childRes.stderr}`);
   assert.match(childRes.stdout, /COLD_RESTART_RESTORED_OK/);

@@ -885,6 +885,7 @@ export const WorkflowRunSchema = z.object({
   runId: z.string(),
   principalId: z.string(),
   sessionId: z.string(),
+  workspaceId: z.string().optional(),
   state: WorkflowStateSchema,
   stepStates: z.record(z.string(), WorkflowStepStateSchema),
   stepOutputs: z.record(z.string(), z.any()).default({}),

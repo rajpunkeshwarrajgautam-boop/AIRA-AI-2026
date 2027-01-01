@@ -12,6 +12,8 @@ import {
   AlertCircle 
 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useAnnounce } from '../hooks/useAnnounce';
 import type { AppSettings, Conversation, Project } from '../types';
 
 interface PrivacyCenterModalProps {
@@ -39,6 +41,8 @@ export const PrivacyCenterModal: React.FC<PrivacyCenterModalProps> = ({
   const [confirmClear, setConfirmClear] = useState(false);
   const modalRef = useRef<HTMLDivElement>(null);
 
+  useFocusTrap({ isActive: isOpen, onEscape: onClose });
+
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -50,6 +54,8 @@ export const PrivacyCenterModal: React.FC<PrivacyCenterModalProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
+
+  const { announce } = useAnnounce();
 
   const handleExportData = () => {
     try {
@@ -98,6 +104,7 @@ export const PrivacyCenterModal: React.FC<PrivacyCenterModalProps> = ({
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
       setDownloadSuccess(true);
+      announce('Privacy data exported successfully', 'polite');
       setTimeout(() => setDownloadSuccess(false), 3000);
     } catch (e) {
       console.error('Failed to export privacy data', e);
@@ -113,6 +120,7 @@ export const PrivacyCenterModal: React.FC<PrivacyCenterModalProps> = ({
       aria-modal="true"
       aria-labelledby="privacy-center-title"
     >
+      <div className="sr-only" aria-live="polite" aria-atomic="true" />
       <motion.div
         ref={modalRef}
         initial={{ opacity: 0, scale: 0.96, y: 8 }}

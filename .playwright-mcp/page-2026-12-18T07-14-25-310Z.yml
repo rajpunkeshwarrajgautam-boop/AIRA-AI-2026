@@ -1,0 +1,65 @@
+- generic [ref=f10e3]:
+  - link "Skip to chat" [ref=f10e4] [cursor=pointer]:
+    - /url: "#aira-chat-input"
+  - main [ref=f10e5]:
+    - generic [ref=f10e6]:
+      - generic [ref=f10e8]:
+        - button "Open sidebar navigation" [ref=f10e9] [cursor=pointer]
+        - img "AIRA Identity" [ref=f10e13]
+      - generic [ref=f10e24]:
+        - button "Bookmark conversation" [ref=f10e25] [cursor=pointer]
+        - button "Share conversation" [ref=f10e28] [cursor=pointer]
+    - generic [ref=f10e35]: Loading workspace…
+    - generic [ref=f10e38]:
+      - generic [ref=f10e39]:
+        - status [ref=f10e40]: "Chat mode. Natural language reasoning and capability dispatch. Selected model: Aira Auto."
+        - textbox "Message Aira" [ref=f10e41]:
+          - /placeholder: Ask anything, conduct research, or request visual creations...
+        - generic [ref=f10e42]:
+          - generic [ref=f10e43]:
+            - button "Attach documents or images" [ref=f10e44] [cursor=pointer]
+            - group "Execution Mode" [ref=f10e47]:
+              - button "Chat" [pressed] [ref=f10e48] [cursor=pointer]
+              - button "Agent PLUS" [ref=f10e52] [cursor=pointer]:
+                - generic [ref=f10e56]: Agent
+                - generic [ref=f10e57]: PLUS
+            - button "Normal" [ref=f10e63] [cursor=pointer]
+          - generic [ref=f10e68]:
+            - button "Aira Auto Router · 128K tokens" [ref=f10e71] [cursor=pointer]:
+              - generic [ref=f10e76]:
+                - generic [ref=f10e77]: Aira Auto
+                - generic [ref=f10e79]: Router · 128K tokens
+            - button "Send message" [disabled] [ref=f10e83]
+      - generic [ref=f10e86]: Aira can make mistakes. Verify important information.
+  - dialog [ref=f10e87]:
+    - generic [ref=f10e88]:
+      - generic [ref=f10e89]:
+        - generic [ref=f10e95]:
+          - text: AIRA Tour
+          - generic [ref=f10e96]: Step 4 of 5
+        - generic [ref=f10e97]:
+          - button "Skip Tour" [ref=f10e98] [cursor=pointer]
+          - button "Close Tour" [ref=f10e99] [cursor=pointer]
+      - generic [ref=f10e104]:
+        - generic [ref=f10e109]:
+          - heading "Projects & Artifact Studio" [level=3] [ref=f10e110]
+          - paragraph [ref=f10e111]: Durable knowledge grounding & live preview rendering
+        - paragraph [ref=f10e112]: Create dedicated Projects to ground conversations in custom documents, architecture specs, and style rules. Code snippets, React components, and diagrams render live side-by-side in Artifact Studio.
+        - list [ref=f10e113]:
+          - listitem [ref=f10e114]:
+            - generic [ref=f10e118]:
+              - strong [ref=f10e119]: "Live React & HTML Previews:"
+              - text: Run interactive frontends directly in sandboxed iframes.
+          - listitem [ref=f10e120]:
+            - generic [ref=f10e124]:
+              - strong [ref=f10e125]: "Mermaid & SVG Rendering:"
+              - text: Generate diagrams and charts with instant vector visualizers.
+      - generic [ref=f10e126]:
+        - button "Back" [ref=f10e127] [cursor=pointer]
+        - generic [ref=f10e131]:
+          - button "Jump to stage 1" [ref=f10e132] [cursor=pointer]
+          - button "Jump to stage 2" [ref=f10e133] [cursor=pointer]
+          - button "Jump to stage 3" [ref=f10e134] [cursor=pointer]
+          - button "Jump to stage 4" [ref=f10e135] [cursor=pointer]
+          - button "Jump to stage 5" [ref=f10e136] [cursor=pointer]
+        - button "Next" [ref=f10e137] [cursor=pointer]

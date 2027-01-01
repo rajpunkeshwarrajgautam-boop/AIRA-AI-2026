@@ -29,11 +29,16 @@ function authConfig() {
     process.env.VERCEL_ENV === 'production' ||
     process.env.VERCEL_GIT_COMMIT_REF === 'prod-release';
 
-  const defaultBase = isActualProduction
-    ? undefined
-    : 'https://ep-ancient-sound-b3drtnp5.neonauth.c-4.ap-southeast-1.aws.neon.tech/neondb/auth';
+  // Never silently fall back to a different Neon project — require explicit config in all environments.
+  if (!process.env.NEON_AUTH_BASE_URL) {
+    throw new Error(
+      isActualProduction
+        ? 'NEON_AUTH_BASE_URL must be configured in production environment.'
+        : 'NEON_AUTH_BASE_URL must be configured for non-production environments (staging/dev).'
+    );
+  }
 
-  const base = process.env.NEON_AUTH_BASE_URL || defaultBase;
+  const base = process.env.NEON_AUTH_BASE_URL;
   const jwks = process.env.NEON_AUTH_JWKS_URL || (base ? `${base}/.well-known/jwks.json` : undefined);
   if (!base || !jwks) throw new Error('NEON_AUTH_NOT_CONFIGURED');
   const authUrl = new URL(base);

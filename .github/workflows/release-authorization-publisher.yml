@@ -1,6 +1,6 @@
 name: Release Authorization App Publisher (No Deployment)
 
-on:
+'on':
   workflow_run:
     workflows: ["Release Authorization Attestation (No Deployment)"]
     types: [completed]

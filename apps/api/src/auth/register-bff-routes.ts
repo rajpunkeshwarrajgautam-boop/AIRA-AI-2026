@@ -1,4 +1,5 @@
 import type { Express, Request, Response } from 'express';
+import { signUpLimiter, signInLimiter, authLimiter, otpRequestLimiter, otpVerifyLimiter, guestBootstrapLimiter } from '../middleware/rate-limit.js';
 import {
   handleBffSignUp,
   handleBffSignIn,
@@ -12,9 +13,12 @@ import {
   handleBffUnlinkProvider,
   handleBffRecoveryRequest,
   handleBffRecoveryGuidance,
+  handleBffRequestPasswordReset,
+  handleBffResetPassword,
   handleBffSession,
   handleBffSignOut
 } from './bff-session.js';
+import { handleEmailOtpSignIn, handleEmailOtpSendCode } from './email-otp-handler.js';
 
 /**
  * Register the first-party BFF routes after authentication and CSRF middleware.
@@ -22,14 +26,33 @@ import {
  * Route order matters: the caller mounts all security middleware first.
  */
 export function registerBffRoutes(app: Express): void {
-  app.post('/api/auth/sign-in', (req: Request, res: Response) => {
+  // ── Auth endpoints with rate limiters ───────────────────────────────
+  app.post('/api/auth/sign-in', signInLimiter, (req: Request, res: Response) => {
     handleBffSignIn(req, res).catch((err) => {
       res.status(500).json({ error: err.message || 'BFF sign in failed' });
     });
   });
-  app.post('/api/auth/sign-up', (req: Request, res: Response) => {
+  app.post('/api/auth/sign-up', signUpLimiter, (req: Request, res: Response) => {
     handleBffSignUp(req, res).catch((err) => {
       res.status(500).json({ error: err.message || 'BFF sign up failed' });
+    });
+  });
+
+  // ── Native Neon Auth Email OTP (replaces custom OTP challenge store) ──
+  app.post('/api/auth/email-otp/send-code', otpRequestLimiter, (req: Request, res: Response) => {
+    handleEmailOtpSendCode(req, res).catch(() => {
+      res.status(503).json({ error: 'Email verification temporarily unavailable' });
+    });
+  });
+  app.post('/api/auth/email-otp/sign-in', otpVerifyLimiter, (req: Request, res: Response) => {
+    handleEmailOtpSignIn(req, res).catch(() => {
+      res.status(503).json({ error: 'Verification processing failed' });
+    });
+  });
+
+  app.post('/api/auth/request-password-reset', authLimiter, (req: Request, res: Response) => {
+    handleBffRequestPasswordReset(req, res).catch((err) => {
+      res.status(500).json({ error: err.message || 'Password reset request failed' });
     });
   });
   app.post('/api/auth/oauth-exchange', (req: Request, res: Response) => {
@@ -97,7 +120,31 @@ export function registerBffRoutes(app: Express): void {
       res.status(500).json({ error: err.message || 'Failed to submit recovery request' });
     });
   });
-  app.get('/api/auth/session', handleBffSession);
+  app.post('/api/auth/reset-password', (req: Request, res: Response) => {
+    handleBffResetPassword(req, res).catch((err) => {
+      res.status(500).json({ error: err.message || 'Password reset failed' });
+    });
+  });
+  app.get('/api/auth/session', (req, res) => {
+    handleBffSession(req, res).catch(() => {
+      // Session middleware may throw UNAUTHORIZED_SESSION for stale cookies;
+      // treat as anonymous rather than leaking a server error to the browser.
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(200).json({ status: 'ANONYMOUS', user: null });
+    });
+  });
+  app.post('/api/auth/session', (req, res, next) => {
+    // A valid existing principal does not mint a new trial identity and need not
+    // consume the creation budget. The session handler still verifies the cookie.
+    if ((req as any).user?.id || (req as any).managedIdentity || req.headers.authorization) return next();
+    return guestBootstrapLimiter(req, res, next);
+  }, (req, res) => {
+    // POST explicitly establishes a chat-only signed guest session; GET never mints one.
+    handleBffSession(req, res, true).catch(() => {
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(503).json({ error: 'Session bootstrap temporarily unavailable' });
+    });
+  });
   app.post('/api/auth/sign-out', (req: Request, res: Response) => {
     handleBffSignOut(req, res).catch((err) => {
       res.status(500).json({ error: err.message || 'BFF sign out failed' });

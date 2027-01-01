@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Terms of Service — AIRA AI 2026</title>
+  <meta name="description" content="AIRA AI 2026 Terms of Service — acceptable use, intellectual property, and liability." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-main: #fffaf0;
+      --bg-surface: #faf5e8;
+      --bg-surface-secondary: #ebe6d6;
+      --text-primary: #0a0a0a;
+      --text-body: #3a3a3a;
+      --text-muted: #5c5c5a;
+      --border-color: #ebe6d6;
+      --accent-primary: #0a0a0a;
+      --accent-on: #fffaf0;
+      --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --radius-card: 12px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-main: #0e0e0c;
+        --bg-surface: #1a1a17;
+        --bg-surface-secondary: #262622;
+        --text-primary: #f5f5f4;
+        --text-body: #d6d5d1;
+        --text-muted: #989690;
+        --border-color: #3a3a36;
+        --accent-primary: #e7e5e4;
+        --accent-on: #0e0e0c;
+      }
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 16px; scroll-behavior: smooth; }
+    body {
+      font-family: var(--font-body);
+      background: var(--bg-main);
+      color: var(--text-body);
+      line-height: 1.7;
+      min-height: 100vh;
+    }
+    .page-shell {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 48px 24px 96px;
+    }
+    /* Header */
+    .legal-header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 32px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .legal-header-icon {
+      width: 48px; height: 48px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(107,114,128,0.15), rgba(10,169,219,0.15));
+      border: 1px solid var(--border-color);
+      display: flex; align-items: center; justify-content: center;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+    .legal-header-icon svg { width: 24px; height: 24px; }
+    .legal-header h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+    .legal-header p { font-size: 0.875rem; color: var(--text-muted); margin-top: 2px; }
+    .draft-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: rgba(245,158,11,0.1);
+      color: #d97706;
+      border: 1px solid rgba(245,158,11,0.2);
+    }
+    @media (prefers-color-scheme: dark) { .draft-badge { color: #fbbf24; border-color: rgba(245,230,79,0.2); background: rgba(245,158,11,0.08); } }
+    /* Banner */
+    .policy-banner {
+      padding: 14px 16px;
+      border-radius: var(--radius-card);
+      border: 1px solid rgba(245,158,11,0.3);
+      background: rgba(245,158,11,0.05);
+      display: flex; gap: 12px; align-items: flex-start;
+      margin-bottom: 32px;
+      font-size: 0.875rem; line-height: 1.6;
+    }
+    .policy-banner svg { width: 20px; height: 20px; color: #d97706; flex-shrink: 0; margin-top: 2px; }
+    @media (prefers-color-scheme: dark) { .policy-banner svg { color: #fbbf24; } }
+    .policy-banner strong { display: block; font-size: 0.8rem; color: var(--text-primary); margin-bottom: 2px; }
+    /* Content */
+    .legal-content h2 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin: 32px 0 8px;
+    }
+    .legal-content p, .legal-content li {
+      font-size: 0.9375rem;
+      line-height: 1.75;
+      color: var(--text-body);
+    }
+    .legal-content ul { list-style: disc; padding-left: 24px; margin: 8px 0; }
+    .legal-content li { margin-bottom: 6px; }
+    /* Footer */
+    .legal-footer {
+      margin-top: 48px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .legal-footer button {
+      padding: 8px 20px;
+      border-radius: 8px;
+      background: var(--accent-primary);
+      color: var(--accent-on);
+      font-weight: 600;
+      font-size: 0.85rem;
+      border: none;
+      cursor: pointer;
+    }
+    .legal-footer button:hover { opacity: 0.9; }
+    /* Nav links */
+    .legal-nav { display: flex; gap: 16px; margin-bottom: 32px; font-size: 0.875rem; }
+    .legal-nav a { color: var(--accent-primary); text-decoration: underline; cursor: pointer; }
+    @media (max-width: 480px) {
+      .page-shell { padding: 32px 16px 64px; }
+      .legal-header h1 { font-size: 1.25rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-shell">
+    <!-- Header -->
+    <div class="legal-header">
+      <div class="legal-header-icon">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/></svg>
+      </div>
+      <div>
+        <h1>Terms of Service</h1>
+        <p>AIRA Operational Legal & Governance Policies · <span class="draft-badge">Draft</span></p>
+      </div>
+    </div>
+
+    <!-- Nav -->
+    <nav class="legal-nav">
+      <a href="/privacy">Privacy Policy</a>
+      <a href="/terms">Terms of Service</a>
+    </nav>
+
+    <!-- Banner -->
+    <div class="policy-banner">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      <div>
+        <strong>Draft Operational Policy: Ratification Status</strong>
+        This document reflects AIRA's active operational architecture and data governance practices. Formal external legal counsel review and approval are pending prior to public general release; external review is not currently underway.
+      </div>
+    </div>
+
+    <!-- Content -->
+    <div class="legal-content">
+      <h2>1. Acceptance of Terms</h2>
+      <p>By accessing or using AIRA AI 2026 ("the Service"), you agree to be bound by these Terms of Service. If you do not agree to these terms, do not access or use the application.</p>
+
+      <h2>2. Architectural &amp; AI Disclaimer</h2>
+      <p>AIRA integrates advanced artificial intelligence models (including Groq-accelerated models, Google Gemini, and NVIDIA Nemotron). While engineered for high accuracy, large language models may occasionally generate inaccurate, incomplete, or unexpected outputs. You remain responsible for verifying and validating generated software code, architectural recommendations, and critical data before deployment to production environments.</p>
+
+      <h2>3. Acceptable Use Policy</h2>
+      <p>You agree not to use the Service to:</p>
+      <ul>
+        <li>Generate malicious code, exploit vectors, or automated cyberattacks.</li>
+        <li>Circumvent multi-tenant isolation, authorization barriers, or rate limiting controls.</li>
+        <li>Engage in unauthorized data extraction or reverse engineer proprietary model weights.</li>
+        <li>Violate applicable national, federal, state, or international laws.</li>
+      </ul>
+
+      <h2>4. Intellectual Property &amp; Code Ownership</h2>
+      <p>You retain complete intellectual property ownership of your input prompts, uploaded files, and output artifacts generated through your authenticated workspace. AIRA does not claim ownership of user-generated code or creative works.</p>
+
+      <h2>5. Quotas &amp; Subscriptions</h2>
+      <p>Access to inference models and reasoning budgets is governed by your active account tier (Guest, Free, Plus, or Pro). Quotas are non-transferable and subject to our fair usage and capacity admission policies.</p>
+    </div>
+
+    <!-- Footer -->
+    <div class="legal-footer">
+      <span>Last updated: November 2026 · Policy Version 2.4-DRAFT</span>
+      <button onclick="window.print()">Print Policy</button>
+    </div>
+  </div>
+</body>
+</html>

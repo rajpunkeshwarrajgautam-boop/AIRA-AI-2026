@@ -801,7 +801,8 @@ export class AgentRuntime extends EventEmitter {
     }
 
     // Checkpoint 0.4: Automation Engine execution target
-    if (run.routingDecision?.executionTarget === 'AUTOMATION_ENGINE' || run.intent === 'AUTOMATION_CREATE') {
+    const automationProhibited = run.routingDecision?.metadata?.automationProhibited;
+    if ((run.routingDecision?.executionTarget === 'AUTOMATION_ENGINE' || run.intent === 'AUTOMATION_CREATE') && !automationProhibited) {
       if (run.state !== 'RUNNING') {
         await this.transitionRunState(runId, 'RUNNING');
       }

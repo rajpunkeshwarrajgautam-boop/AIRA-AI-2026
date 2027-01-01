@@ -106,7 +106,7 @@ export const GreetingScreen: React.FC<GreetingScreenProps> = ({
       particleCount: 40,
       spread: 60,
       origin: { y: 0.45, x: 0.5 },
-      colors: ['#D97757', '#C15335', '#F5E3DC', '#F0EFEA'],
+      colors: ['#ff4d8b', '#1a3a3a', '#ffb084', '#a4d4c5'],
     });
     setToastMessage('Aira intelligence synchronized.');
     setTimeout(() => setToastMessage(null), 3000);
@@ -189,6 +189,13 @@ export const GreetingScreen: React.FC<GreetingScreenProps> = ({
           <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
         </button>
       )}
+
+      {/* Legal links for unauthenticated guests — explicit mb to avoid mt-auto flex push */}
+      <div className="mb-2 flex items-center gap-2 text-[10px] text-claude-muted-light dark:text-claude-muted-dark">
+        <a href="/privacy" target="_blank" rel="noopener noreferrer" className="hover:text-claude-text-light dark:hover:text-white transition-colors underline-offset-2 hover:underline">Privacy Policy</a>
+        <span className="text-claude-border-light dark:text-claude-border-dark">·</span>
+        <a href="/terms" target="_blank" rel="noopener noreferrer" className="hover:text-claude-text-light dark:hover:text-white transition-colors underline-offset-2 hover:underline">Terms of Service</a>
+      </div>
 
     </div>
   );

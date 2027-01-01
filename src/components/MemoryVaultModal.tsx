@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import type { MemoryItem, MemoryTier } from '../types';
 import { agentMemory } from '../utils/agentMemoryEngine';
+import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useAnnounce } from '../hooks/useAnnounce';
 
 interface MemoryVaultModalProps {
   isOpen: boolean;
@@ -59,6 +61,8 @@ export const MemoryVaultModal: React.FC<MemoryVaultModalProps> = ({ isOpen, onCl
 
   const stats = agentMemory.getStats();
 
+  useFocusTrap({ isActive: isOpen, onEscape: onClose });
+
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);
@@ -76,6 +80,8 @@ export const MemoryVaultModal: React.FC<MemoryVaultModalProps> = ({ isOpen, onCl
     }
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
+
+  const { announce } = useAnnounce();
 
   const handleCreateMemory = (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,6 +107,7 @@ export const MemoryVaultModal: React.FC<MemoryVaultModalProps> = ({ isOpen, onCl
       setIsNewPinned(false);
       setIsAdding(false);
       showToast('Memory committed to persistent vault.');
+      announce('Memory committed to persistent vault.', 'polite');
     } catch (err: unknown) {
       showToast(err instanceof Error ? err.message : 'Failed to save memory.');
     }
@@ -127,6 +134,7 @@ export const MemoryVaultModal: React.FC<MemoryVaultModalProps> = ({ isOpen, onCl
     a.click();
     URL.revokeObjectURL(url);
     showToast('Vault exported to JSON.');
+      announce('Vault exported to JSON.', 'polite');
   };
 
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -137,6 +145,7 @@ export const MemoryVaultModal: React.FC<MemoryVaultModalProps> = ({ isOpen, onCl
       const content = evt.target?.result as string;
       const res = agentMemory.importVault(content);
       showToast(`Imported ${res.imported} memories (${res.errors} skipped).`);
+      announce(`Imported ${res.imported} memories.`, 'polite');
     };
     reader.readAsText(file);
     e.target.value = '';
@@ -146,6 +155,7 @@ export const MemoryVaultModal: React.FC<MemoryVaultModalProps> = ({ isOpen, onCl
     if (confirm('Purge all unpinned memories in this tier? Pinned memories will be preserved.')) {
       const count = agentMemory.purge(activeTier === 'all' ? undefined : activeTier, true);
       showToast(`Purged ${count} unpinned memories.`);
+      announce('Unpinned memories purged.', 'polite');
     }
   };
 
@@ -159,6 +169,8 @@ export const MemoryVaultModal: React.FC<MemoryVaultModalProps> = ({ isOpen, onCl
         aria-labelledby="memory-vault-title"
         className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 select-none"
       >
+        <div className="sr-only" aria-live="polite" aria-atomic="true" />
+
         {/* Backdrop */}
         <motion.div
           initial={{ opacity: 0 }}
