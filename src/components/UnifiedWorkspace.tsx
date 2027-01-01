@@ -1130,26 +1130,6 @@ export const UnifiedWorkspace: React.FC<UnifiedWorkspaceProps> = ({
         )}
       </div>
 
-      {/* 4. FOOTER WITH ADVANCED SANDBOX DIAGNOSTICS */}
-      <div className="shrink-0 px-4 py-2 border-t border-claude-border-light/60 dark:border-white/10 bg-white/20 dark:bg-black/10 flex items-center justify-between text-[11px] text-claude-muted-light dark:text-slate-400">
-        <details className="w-full group">
-          <summary className="cursor-pointer flex items-center justify-between hover:text-claude-text-light dark:hover:text-white transition-colors select-none">
-            <span className="flex items-center gap-1.5 font-medium">
-              <Sliders size={12} /> Advanced: Sandbox Diagnostics
-            </span>
-            <span className="text-[10px] font-mono group-open:rotate-180 transition-transform">▼</span>
-          </summary>
-          <div className="pt-2 pb-1 space-y-2 border-t border-black/5 dark:border-white/5 mt-2 text-[10px] font-mono">
-            <div className="grid grid-cols-2 gap-2">
-              <div><span className="opacity-60">Provider:</span> {liveStatus?.sandboxProvider || 'Lightning'}</div>
-              <div><span className="opacity-60">Status:</span> {liveStatus?.ready ? 'Ready' : 'Connected'}</div>
-              <div><span className="opacity-60">TTL:</span> {liveStatus?.workspaceTtlMinutes || 15}m</div>
-              <div><span className="opacity-60">Runtime:</span> {liveStatus?.runtime || 'node24'}</div>
-            </div>
-          </div>
-        </details>
-      </div>
-
       {/* Expandable Workspace Footer: Advanced Sandbox Diagnostics */}
       <footer
         className="border-t border-claude-border-light dark:border-claude-border-dark bg-claude-surface-light/60 dark:bg-claude-surface-dark/60 shrink-0"

@@ -262,7 +262,63 @@ export const ArtifactStudio: React.FC<ArtifactStudioProps> = ({
     return () => window.removeEventListener('message', handleMessage);
   }, [adaptiveDock, activeNonce]);
 
-  if (!artifact) return null;
+  if (!artifact) {
+    return (
+      <AnimatePresence>
+        <motion.aside
+          initial={{ x: '100%', opacity: 0 }}
+          animate={{ x: 0, opacity: 1 }}
+          exit={{ x: '100%', opacity: 0 }}
+          transition={prefersReducedMotion ? { duration: 0 } : { type: "spring", stiffness: 250, damping: 25, mass: 0.8 }}
+          data-testid="artifact-studio"
+          aria-label="Artifact Studio"
+          className={`${isExpanded ? 'fixed inset-y-0 right-0 z-[60] w-full' : 'fixed inset-y-0 right-0 z-50 w-full xl:relative xl:inset-auto xl:z-40 xl:w-[48vw]'} ${adaptiveDock && !isExpanded ? 'aira-adaptive-real-studio' : ''} h-[100dvh] min-w-0 flex flex-col bg-claude-surface-light dark:bg-claude-surface-dark border-l border-claude-border-light dark:border-claude-border-dark shadow-2xl xl:shadow-none flex-shrink-0 transition-colors`}
+        >
+          {/* Top Navigation Bar */}
+          <div className="min-h-[56px] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 border-b border-claude-border-light dark:border-claude-border-dark bg-claude-surface-light/95 dark:bg-claude-surface-dark/95 backdrop-blur-md select-none">
+            <div className="flex flex-1 items-center space-x-2 sm:space-x-3 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-claude-terracotta/10 text-claude-terracotta flex items-center justify-center border border-claude-terracotta/20 shrink-0">
+                <Layers className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-[13px] font-semibold text-claude-text-light dark:text-claude-text-dark truncate tracking-tight">
+                  No artifact selected
+                </h2>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close artifact studio"
+              className="min-h-11 min-w-11 rounded-lg flex items-center justify-center p-1.5 text-claude-muted-light dark:text-claude-muted-dark hover:bg-claude-surface-light dark:hover:bg-claude-surface-dark hover:text-claude-text-light dark:hover:text-claude-text-dark transition-colors aira-focus-ring"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Empty State */}
+          <div className="flex-1 flex flex-col items-center justify-center gap-4 p-8 sm:p-12 text-center">
+            <div className="w-16 h-16 rounded-2xl bg-claude-terracotta/10 text-claude-terracotta flex items-center justify-center shrink-0 border border-claude-terracotta/20">
+              <Layers className="w-8 h-8" />
+            </div>
+            <h3 className="text-lg font-semibold text-claude-text-light dark:text-claude-text-dark tracking-tight">
+              Generating artifacts appears here
+            </h3>
+            <p className="max-w-sm text-claude-muted-light dark:text-claude-muted-dark leading-relaxed">
+              Start a conversation and ask Aira to build something — code, a page, a diagram, or a data visualization. The result appears in this studio with a live sandbox preview.
+            </p>
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-11 min-w-[150px] rounded-xl bg-claude-terracotta px-4 py-2.5 text-sm font-medium text-claude-onAccent shadow-sm hover:bg-claude-terracotta-hover transition-colors aira-focus-ring flex items-center justify-center gap-2 mx-auto"
+            >
+              <span>Got it</span>
+            </button>
+          </div>
+        </motion.aside>
+      </AnimatePresence>
+    );
+  }
 
   const currentContent = artifact.versions?.find(v => v.version === selectedVersion)?.content || artifact.content;
   const isGenerating = adaptiveDock && !artifact.versions.some(v => v.version === artifact.version);
@@ -613,14 +669,8 @@ export const ArtifactStudio: React.FC<ArtifactStudioProps> = ({
             </div>
           </div>
 
-          {securityNotice && (
-            <div className="px-4 py-2 bg-amber-500/10 border-b border-amber-500/20 text-amber-700 dark:text-amber-300 text-xs flex items-center justify-between">
-              <span className="font-medium">{securityNotice}</span>
-              <button onClick={() => setSecurityNotice(null)} className="ml-2 text-amber-500 hover:text-amber-700 font-bold text-sm">×</button>
-            </div>
-          )}
-
-          {adaptiveDock && runtimeError && (
+          {/* Unified diagnostic banner: one diagnostic at a time; runtime error takes priority over security notice so they never stack as duplicate callouts */}
+          {adaptiveDock && runtimeError ? (
             <div role="alert" data-testid="artifact-runtime-error" className="flex flex-wrap items-center justify-between gap-2 border-b border-rose-500/20 bg-rose-500/10 px-4 py-2 text-xs text-rose-700 dark:text-rose-300">
               <span className="min-w-0 flex-1 break-words">Sandbox reported: {runtimeError.message}</span>
               {onRepairArtifact && (
@@ -632,6 +682,11 @@ export const ArtifactStudio: React.FC<ArtifactStudioProps> = ({
                   Repair with Aira Agent
                 </button>
               )}
+            </div>
+          ) : securityNotice && (
+            <div className="px-4 py-2 bg-amber-500/10 border-b border-amber-500/20 text-amber-700 dark:text-amber-300 text-xs flex items-center justify-between">
+              <span className="font-medium">{securityNotice}</span>
+              <button onClick={() => setSecurityNotice(null)} className="ml-2 text-amber-500 hover:text-amber-700 font-bold text-sm">×</button>
             </div>
           )}
 
@@ -781,10 +836,18 @@ export const ArtifactStudio: React.FC<ArtifactStudioProps> = ({
 
                   {/* Never rebuild the live iframe against incomplete streaming source. */}
                   {isGenerating ? (
-                    <div className="flex-1 flex flex-col items-center justify-center gap-3 px-6 text-center text-claude-muted-light dark:text-claude-muted-dark" aria-live="polite">
-                      <span className="h-2.5 w-2.5 rounded-full bg-aira-blue animate-pulse" aria-hidden="true" />
+                    <div className="flex-1 flex flex-col items-center justify-center gap-4 px-8 text-center text-claude-muted-light dark:text-claude-muted-dark" aria-live="polite">
+                      <div className="relative h-12 w-12 flex items-center justify-center">
+                        <span className="absolute h-full w-full rounded-full bg-claude-terracotta/20 animate-pulse" aria-hidden="true" />
+                        <span className="relative h-8 w-8 rounded-full border-2 border-claude-terracotta border-t-transparent animate-spin" aria-hidden="true" />
+                        <span className="absolute inset-0 flex items-center justify-center text-[10px] font-semibold text-claude-terracotta">
+                          <span className="leading-none">·</span>
+                        </span>
+                      </div>
                       <p className="text-sm font-medium">Generating artifact…</p>
-                      <p className="max-w-xs text-xs leading-relaxed">{currentContent.length.toLocaleString()} characters received. The sandbox preview starts when generation completes; select Code to inspect the stream.</p>
+                      <p className="max-w-xs text-xs leading-relaxed">
+                        {currentContent.length.toLocaleString()} characters received. The sandbox preview starts when generation completes; select Code to inspect the stream.
+                      </p>
                     </div>
                   ) : isMultiModal && selectedFile ? (
                     <div className="flex-1 w-full h-full overflow-hidden flex flex-col" data-testid="multimodal-preview-container">
@@ -833,7 +896,7 @@ export const ArtifactStudio: React.FC<ArtifactStudioProps> = ({
                           <button onClick={() => setConsoleLogs([])} className="hover:text-stone-300 transition-colors">Clear</button>
                         </div>
                         {consoleLogs.length === 0 ? (
-                          <div className="text-stone-600 text-xs italic">No output logged.</div>
+                          <div className="text-stone-400 text-xs italic">No output logged.</div>
                         ) : (
                           consoleLogs.map((log, i) => (
                             <div key={i} className={`py-0.5 leading-relaxed font-mono text-xs ${log.type === 'error' ? 'text-red-400' : log.type === 'warn' ? 'text-amber-400' : 'text-stone-300'}`}>

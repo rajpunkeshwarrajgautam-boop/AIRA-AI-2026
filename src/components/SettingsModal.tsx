@@ -1033,7 +1033,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={onClose}
-                className="shrink-0 min-h-10 min-w-10 flex items-center justify-center p-2 rounded-xl hover:bg-claude-surface-light dark:hover:bg-claude-surface-dark text-claude-muted-light dark:text-claude-muted-dark transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-claude-terracotta active:scale-[0.99]"
+                className="shrink-0 min-h-11 min-w-11 flex items-center justify-center p-2 rounded-xl hover:bg-claude-surface-light dark:hover:bg-claude-surface-dark text-claude-muted-light dark:text-claude-muted-dark transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-claude-terracotta active:scale-[0.99]"
               >
                 <X className="w-5 h-5" />
               </motion.button>
@@ -1097,14 +1097,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <div>
                     <label htmlFor="aira-settings-email" className="text-xs font-semibold text-claude-muted-light dark:text-claude-muted-dark block mb-2">Account Email</label>
                     <div className="relative">
-                      <input 
+                      <input
                         id="aira-settings-email"
-                        value={currentUser?.email || 'Not signed in (Guest Workspace)'} 
+                        value={currentUser?.email || 'Not signed in (Guest Workspace)'}
                         readOnly
                         disabled
                         aria-readonly="true"
                         title="Account email is bound to your verified authentication identity."
-                        className="w-full px-4 py-3 rounded-xl bg-claude-surface2-light/60 dark:bg-claude-surface2-dark/60 border border-claude-border-light dark:border-claude-border-dark text-[13px] font-medium text-claude-muted-light dark:text-claude-muted-dark outline-none cursor-not-allowed select-none" 
+                        className="w-full px-4 py-3 pr-12 rounded-xl bg-claude-surface2-light/60 dark:bg-claude-surface2-dark/60 border border-claude-border-light dark:border-claude-border-dark text-[13px] font-medium text-claude-text-light/80 dark:text-claude-text-dark/80 outline-none cursor-not-allowed select-none"
                       />
                       <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-claude-surface2-light dark:bg-white/10 text-claude-muted-light border border-claude-border-light/60 dark:border-white/10">
                         {currentUser ? 'Verified OAuth' : 'Guest'}

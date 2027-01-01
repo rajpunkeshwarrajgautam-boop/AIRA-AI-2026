@@ -298,7 +298,7 @@ export const VisionStudioModal: React.FC<VisionStudioModalProps> = ({
                   <select
                     value={aspectRatio}
                     onChange={(e) => setAspectRatio(e.target.value as VisionAspectRatio)}
-                    className="w-full text-xs rounded-lg bg-stone-900 border border-white/10 p-2 text-white focus:outline-none"
+                    className="w-full text-xs rounded-lg bg-stone-900 border border-white/10 p-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-claude-terracotta"
                   >
                     <option value="1:1">Square 1:1 (1024×1024)</option>
                     <option value="3:4">Portrait 3:4 (896×1152)</option>
@@ -312,7 +312,7 @@ export const VisionStudioModal: React.FC<VisionStudioModalProps> = ({
                   <select
                     value={resolution}
                     onChange={(e) => setResolution(e.target.value as VisionResolution)}
-                    className="w-full text-xs rounded-lg bg-stone-900 border border-white/10 p-2 text-white focus:outline-none"
+                    className="w-full text-xs rounded-lg bg-stone-900 border border-white/10 p-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-claude-terracotta"
                   >
                     <option value="standard">Standard</option>
                     <option value="high">High Definition</option>
@@ -325,7 +325,7 @@ export const VisionStudioModal: React.FC<VisionStudioModalProps> = ({
                   <select
                     value={quality}
                     onChange={(e) => setQuality(e.target.value as VisionQuality)}
-                    className="w-full text-xs rounded-lg bg-stone-900 border border-white/10 p-2 text-white focus:outline-none"
+                    className="w-full text-xs rounded-lg bg-stone-900 border border-white/10 p-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-claude-terracotta"
                   >
                     <option value="economy">Economy (Fast Diffusion)</option>
                     <option value="premium">Premium (Ultra FLUX/SDXL)</option>
@@ -338,7 +338,7 @@ export const VisionStudioModal: React.FC<VisionStudioModalProps> = ({
                   <select
                     value={numImages}
                     onChange={(e) => setNumImages(Number(e.target.value) as 1 | 2)}
-                    className="w-full text-xs rounded-lg bg-stone-900 border border-white/10 p-2 text-white focus:outline-none"
+                    className="w-full text-xs rounded-lg bg-stone-900 border border-white/10 p-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-claude-terracotta"
                   >
                     <option value={1}>1 Image</option>
                     <option value={2}>2 Images</option>
@@ -513,7 +513,7 @@ export const VisionStudioModal: React.FC<VisionStudioModalProps> = ({
                   <select
                     value={editQuality}
                     onChange={(e) => setEditQuality(e.target.value as VisionQuality)}
-                    className="w-full text-xs rounded-lg bg-stone-900 border border-white/10 p-2 text-white focus:outline-none"
+                    className="w-full text-xs rounded-lg bg-stone-900 border border-white/10 p-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-claude-terracotta"
                   >
                     <option value="economy">Economy (40 Credits)</option>
                     <option value="premium">Premium (130 Credits)</option>
@@ -524,7 +524,7 @@ export const VisionStudioModal: React.FC<VisionStudioModalProps> = ({
                   <select
                     value={editResolution}
                     onChange={(e) => setEditResolution(e.target.value as VisionResolution)}
-                    className="w-full text-xs rounded-lg bg-stone-900 border border-white/10 p-2 text-white focus:outline-none"
+                    className="w-full text-xs rounded-lg bg-stone-900 border border-white/10 p-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-claude-terracotta"
                   >
                     <option value="standard">Standard</option>
                     <option value="high">High Definition</option>
