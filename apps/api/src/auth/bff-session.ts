@@ -19,6 +19,8 @@ import { directOAuthService, verifyFirstPartyJwt, signFirstPartyJwt, OAuthUserPr
 import { ensureAuthenticatedSession } from './session-auth.js';
 
 export const BFF_COOKIE_NAME_PROD = '__Host-aira_auth_session';
+// Dev cookie omits __Host- prefix because localhost cannot set __Host-* cookies (browser restriction).
+// NEVER ship dev naming to production — the __Host- prefix enforces path=/, Secure, and first-party-only.
 export const BFF_COOKIE_NAME_DEV = 'aira_auth_session';
 export const BFF_SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
 
@@ -746,6 +748,10 @@ export async function fetchNeonJwtFromServer(
  */
 export function createBffSessionMiddleware(sessionStore: BffSessionStore = bffSessionStore) {
   return async (req: Request, res: Response, next: NextFunction) => {
+    // Default authentication state — explicitly false until verified identity proves otherwise.
+    // This safety net ensures downstream handlers never assume auth when no session exists.
+    (req as any).authenticated = false;
+
     // If bearer token or another principal already set, allow it to continue
     if ((req as any).managedIdentity) {
       return next();
@@ -984,72 +990,13 @@ export async function handleBffSignUp(req: Request, res: Response): Promise<void
     return;
   }
 
-  const baseUrl = getAuthBaseUrl();
-  const clientOrigin = (req.headers.origin as string) || (req.headers.referer as string) || 'http://localhost:5173';
-  const upstreamRes = await fetch(`${baseUrl}/sign-up/email`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Origin': clientOrigin
-    },
-    body: JSON.stringify({
-      email: String(email).trim(),
-      password: String(password),
-      name: String(name).trim()
-    })
-  });
-
-  if (!upstreamRes.ok) {
-    // Normalize upstream errors to prevent email enumeration.
-    // HTTP 409 (conflict) leaks email existence via status code — normalize to 200 with a status field
-    // so the client can still show appropriate UX without leaking the signal over HTTP.
-    if (upstreamRes.status === 409) {
-      const conflict = await upstreamRes.json().catch(() => ({}));
-      res.status(200).json({ status: 'ACCOUNT_EXISTS', error: null, message: conflict.message || 'An account with this email already exists.' });
-      return;
-    }
-    // All other upstream errors normalized to prevent enumeration.
-    res.status(400).json({ error: 'Registration failed. Please try again.' });
-    return;
-  }
-
-  const upstreamCookie = upstreamRes.headers.get('set-cookie') || undefined;
-  const data = await upstreamRes.json();
-  const sessionToken = data.token;
-  const user = data.user;
-
-  const { token: jwt, expiresAt: jwtExpiresAt } = await fetchNeonJwtFromServer(sessionToken, upstreamCookie, clientOrigin);
-
-  const sessionId = generateSessionId();
-  const csrfToken = generateCsrfToken();
-  const now = Date.now();
-
-  const session: BffServerSession = {
-    id: sessionId,
-    userId: user.id,
-    email: user.email,
-    name: user.name,
-    sessionToken,
-    upstreamCookie,
-    jwt,
-    jwtExpiresAt,
-    csrfToken,
-    createdAt: now,
-    expiresAt: now + (BFF_SESSION_TTL_SECONDS * 1000),
-    lastRotatedAt: now
-  };
-
-  await bffSessionStore.set(session);
-  setBffSessionCookie(res, sessionId);
-
-  res.status(200).json({
-    status: 'AUTHENTICATED',
-    user: {
-      id: user.id,
-      email: user.email,
-      name: user.name
-    },
-    csrfToken
+  // First-party registration must prove email ownership through the native OTP
+  // flow before a session can be issued. Never call upstream password sign-up
+  // here: its different success/error outcomes reveal account existence.
+  // Retain the route so stale clients receive an explicit upgrade instruction.
+  res.status(400).json({
+    code: 'OTP_REQUIRED',
+    error: 'Registration requires email verification. Request a verification code to continue.'
   });
 }
 
@@ -1259,7 +1206,23 @@ async function handleBffOAuthCallback(req: Request, res: Response, provider: Bff
   const code = req.query.code as string | undefined;
   const stateQuery = req.query.state as string | undefined;
   const queryFlowId = (req.query.flowId as string | undefined) || stateQuery;
-  const errorParam = (req.query.error as string | undefined) || (req.query.error_description as string | undefined);
+
+  // Allowlisted OAuth error codes — never reflect arbitrary upstream provider content.
+  // This prevents open redirect and phishing via crafted error messages from compromised providers.
+  const ALLOWED_OAUTH_ERRORS: Record<string, true> = {
+    access_denied: true,
+    interaction_required: true,
+    interaction_expired: true,
+    login_required: true,
+    nonce_invalid: true,
+    no_session_in_cookie: true,
+    oidc_error: true,
+    popup_closed: true,
+    server_error: true,
+    session_not_found: true,
+    slow_down: true,
+    temp_unavailable: true,
+  };
 
   const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
   let clientOrigin = '';
@@ -1272,11 +1235,22 @@ async function handleBffOAuthCallback(req: Request, res: Response, provider: Bff
   }
 
   // Handle OAuth provider error (e.g. user cancelled login)
-  if (errorParam) {
-    console.warn(`[handleBffOAuthCallback] OAuth provider (${provider}) returned error:`, errorParam);
+  // Only allowlisted codes are reflected — never pass raw upstream content to prevent phishing.
+  const rawError = req.query.error as string | undefined;
+  if (rawError && ALLOWED_OAUTH_ERRORS[rawError]) {
+    console.warn(`[handleBffOAuthCallback] OAuth provider (${provider}) returned error: ${rawError}`);
     directOAuthService.clearFlowCookie(res, isProd);
     clearBffOAuthFlowCookie(res);
-    res.redirect(302, `${clientOrigin}/?auth_error=${encodeURIComponent(errorParam)}`);
+    res.redirect(302, `${clientOrigin}/?auth_error=${encodeURIComponent(rawError)}`);
+    return;
+  }
+
+  // Unknown or unlisted error — sanitize to a safe generic code
+  if (rawError) {
+    console.warn(`[handleBffOAuthCallback] OAuth provider (${provider}) returned unrecognized error, sanitizing`);
+    directOAuthService.clearFlowCookie(res, isProd);
+    clearBffOAuthFlowCookie(res);
+    res.redirect(302, `${clientOrigin}/?auth_error=oidc_error`);
     return;
   }
 
