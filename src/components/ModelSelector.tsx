@@ -219,7 +219,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
           {isOpen && (
             <motion.div
               ref={bottomSheetRef}
-              data-testid="model-bottom-sheet"
+              data-testid="model-menu"
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}

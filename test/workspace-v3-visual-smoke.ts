@@ -198,6 +198,13 @@ async function main() {
     await page.locator('[data-testid="model-selector-button"]').click();
     const modelMenu = page.locator('[data-testid="model-menu"]');
     await modelMenu.waitFor({ state: 'visible' });
+    // Wait for Framer Motion spring animation to settle before measuring geometry
+    await page.waitForFunction(() => {
+      const menu = document.querySelector('[data-testid="model-menu"]');
+      if (!menu) return false;
+      const rect = menu.getBoundingClientRect();
+      return rect.bottom <= window.innerHeight + 2 && rect.height > 0;
+    }, { timeout: 5000 });
     const modelMenuGeometry = await modelMenu.evaluate(element => {
       const rect = element.getBoundingClientRect();
       const view = window.visualViewport;
