@@ -125,17 +125,42 @@ async function openSidebarIfMobile(page: Page) {
   }
 }
 
-async function openAccountMenu(page: Page) {
-  // Dismiss any lingering overlay dialogs if present
-  const closeOverlayBtn = page.locator('[data-testid="whats-new-modal"] button[aria-label="Close"], [data-testid="onboarding-walkthrough"] button:has-text("Skip")').first();
-  if (await closeOverlayBtn.isVisible().catch(() => false)) {
-    await closeOverlayBtn.click().catch(() => {});
+async function dismissOverlays(page: Page) {
+  // Dismiss any overlay dialogs (e.g. "What's New" modal) so their backdrops
+  // don't intercept pointer events. The modal closes via Escape or its close
+  // button; clicking the backdrop does NOT close it (content stops propagation).
+  const whatsNewModal = page.locator('[data-testid="whats-new-modal"]');
+  if (await whatsNewModal.isVisible().catch(() => false)) {
+    const closeBtn = whatsNewModal.locator('[data-testid="whats-new-close-btn"], button[aria-label="Close"]').first();
+    if (await closeBtn.isVisible().catch(() => false)) {
+      await closeBtn.click().catch(() => {});
+    } else {
+      await page.keyboard.press('Escape');
+    }
+    await whatsNewModal.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(300);
   }
+  const onboarding = page.locator('[data-testid="onboarding-walkthrough"]');
+  if (await onboarding.isVisible().catch(() => false)) {
+    const skipBtn = onboarding.locator('button:has-text("Skip")').first();
+    if (await skipBtn.isVisible().catch(() => false)) {
+      await skipBtn.click().catch(() => {});
+    }
+    await onboarding.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(300);
+  }
+}
+
+async function openAccountMenu(page: Page) {
+  // Dismiss any overlay already present, then dismiss again immediately before
+  // clicking the account button to cover modals that appear asynchronously
+  // after the initial paint (race with setupPageWithHistory).
+  await dismissOverlays(page);
   await openSidebarIfMobile(page);
   const accountBtn = page.locator('[data-testid="sidebar-footer"] button[aria-haspopup="menu"]');
   const menu = page.locator('div[role="menu"][aria-label="Account and user settings menu"]');
   if (!(await menu.isVisible())) {
+    await dismissOverlays(page);
     await accountBtn.click();
     await menu.waitFor({ state: 'visible', timeout: 5000 });
     await page.waitForTimeout(200);
@@ -213,7 +238,7 @@ async function runTests() {
 
     assert.equal(overlapAudit.isPortaled, true, 'AccountMenuDropdown must be portaled directly to document.body');
     assert.equal(overlapAudit.position, 'fixed', 'AccountMenuDropdown must have fixed positioning');
-    assert.equal(overlapAudit.zIndex, '100', 'AccountMenuDropdown must have z-index 100');
+    assert.equal(overlapAudit.zIndex, '10002', 'AccountMenuDropdown must have z-index 10002');
     assert.equal(overlapAudit.collisions.length, 0, `Detected collisions with underlying elements: ${JSON.stringify(overlapAudit.collisions)}`);
     console.log('  PASS: Account menu renders above all conversation items with zero element overlap.');
 

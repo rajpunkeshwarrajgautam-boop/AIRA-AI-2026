@@ -210,7 +210,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 5, scale: 0.985 }}
             transition={reducedMotion ? { duration: 0.08 } : { type: 'spring', stiffness: 390, damping: 31 }}
-            className="fixed z-[100] overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl border border-claude-border-light p-2 dark:border-claude-border-dark aira-card-elev-2"
+            className="fixed z-[100] overflow-y-auto overscroll-contain rounded-xl border border-claude-border-light p-2 dark:border-claude-border-dark aira-card-elev-2"
           >
             <div className="flex items-center justify-between px-2.5 pb-2 pt-1.5">
               <div>
@@ -304,7 +304,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
                           </span>
                         )}
                       </span>
-                      <span className="mt-0.5 block text-[11px] leading-relaxed text-claude-muted-light dark:text-claude-muted-dark">{model.description}</span>
+                      <span className="mt-0.5 block text-[11px] leading-relaxed text-claude-muted-light dark:text-claude-muted-dark max-w-full break-words whitespace-normal">{model.description}</span>
                       <span className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-claude-muted-light/80 dark:text-claude-muted-dark/80">
                         <span>{model.contextWindow}</span>
                         {model.supportsThinking && <><span>•</span><span>Deep reasoning</span></>}
