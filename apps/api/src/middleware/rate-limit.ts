@@ -40,3 +40,30 @@ export const authLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: 'Too many requests. Please try again later.' }
 })
+
+/** Moderate limit for OTP request (send code). */
+export const otpRequestLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 10,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'Too many OTP requests. Please try again later.' }
+})
+
+/** Moderate limit for OTP verification. */
+export const otpVerifyLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 10,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'Too many OTP verification attempts. Please try again later.' }
+})
+
+/** Strict limit for guest bootstrap (prevent account enumeration). */
+export const guestBootstrapLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 5,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'Too many guest bootstrap attempts. Please try again later.' }
+})
