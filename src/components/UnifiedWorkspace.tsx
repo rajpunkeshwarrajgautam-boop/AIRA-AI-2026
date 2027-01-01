@@ -681,7 +681,7 @@ export const UnifiedWorkspace: React.FC<UnifiedWorkspaceProps> = ({
         {/* COMPACT EMPTY STATE: Rendered when no artifact or builder task exists */}
         {availableTabs.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center p-8 text-center" data-testid="unified-workspace-empty">
-            <div className="w-12 h-12 rounded-2xl bg-aira-blue/10 dark:bg-aira-blue/20 text-aira-blue flex items-center justify-center mb-3.5 shadow-sm">
+            <div className="w-12 h-12 rounded-2xl bg-aira-blue/10 dark:bg-aira-blue/20 text-aira-blue flex items-center justify-center mb-3.5 aira-card-elev-1">
               <Layers size={22} aria-hidden="true" />
             </div>
             <h3 className="font-semibold text-sm text-claude-text-light dark:text-white mb-1.5">
@@ -764,7 +764,7 @@ export const UnifiedWorkspace: React.FC<UnifiedWorkspaceProps> = ({
               <div className="flex-1 min-h-0 relative flex items-center justify-center p-3 bg-black/[0.02] dark:bg-black/30 overflow-auto">
                 {effectivePreviewUrl && !builderExpired ? (
                   <div
-                    className={`h-full transition-all duration-200 border border-claude-border-light dark:border-white/10 rounded-xl overflow-hidden bg-white shadow-sm ${
+                    className={`h-full transition-all duration-200 border border-claude-border-light dark:border-white/10 rounded-xl overflow-hidden bg-white aira-card-elev-1 ${
                       devicePreset === 'mobile'
                         ? 'w-[375px]'
                         : devicePreset === 'tablet'
@@ -786,7 +786,7 @@ export const UnifiedWorkspace: React.FC<UnifiedWorkspaceProps> = ({
                     <MultiModalAssetViewer file={assetFile} />
                   ) : (
                     <div
-                      className={`h-full transition-all duration-200 border border-claude-border-light dark:border-white/10 rounded-xl overflow-hidden bg-white shadow-sm ${
+                      className={`h-full transition-all duration-200 border border-claude-border-light dark:border-white/10 rounded-xl overflow-hidden bg-white aira-card-elev-1 ${
                         devicePreset === 'mobile'
                           ? 'w-[375px]'
                           : devicePreset === 'tablet'
@@ -970,7 +970,7 @@ export const UnifiedWorkspace: React.FC<UnifiedWorkspaceProps> = ({
                           type="button"
                           onClick={handleRunBuilder}
                           disabled={!allowExecution || !prompt.trim()}
-                          className="px-3.5 py-1.5 rounded-lg bg-aira-blue hover:bg-aira-blue/90 text-white font-medium text-xs shadow-sm flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                          className="px-3.5 py-1.5 rounded-lg bg-aira-blue hover:bg-aira-blue/90 text-white font-medium text-xs aira-card-elev-1 flex items-center gap-1.5 transition-colors disabled:opacity-50"
                           data-testid="run-builder-button"
                         >
                           <Play size={13} />
@@ -980,7 +980,7 @@ export const UnifiedWorkspace: React.FC<UnifiedWorkspaceProps> = ({
                         <button
                           type="button"
                           onClick={handleStopBuilder}
-                          className="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs shadow-sm flex items-center gap-1.5 transition-colors"
+                          className="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs aira-card-elev-1 flex items-center gap-1.5 transition-colors"
                           data-testid="stop-builder-button"
                         >
                           <Square size={13} />
@@ -1103,14 +1103,14 @@ export const UnifiedWorkspace: React.FC<UnifiedWorkspaceProps> = ({
                       <button
                         type="button"
                         onClick={() => onApproveTask?.(n.id, n.approvalId || n.id, 'APPROVE')}
-                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs shadow-sm"
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs aira-card-elev-1"
                       >
                         Authorize Action
                       </button>
                       <button
                         type="button"
                         onClick={() => onApproveTask?.(n.id, n.approvalId || n.id, 'REJECT')}
-                        className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs shadow-sm"
+                        className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs aira-card-elev-1"
                       >
                         Reject
                       </button>

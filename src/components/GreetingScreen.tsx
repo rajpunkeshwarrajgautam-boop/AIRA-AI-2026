@@ -143,7 +143,7 @@ export const GreetingScreen: React.FC<GreetingScreenProps> = ({
     >
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-claude-surface-light dark:bg-claude-surface-dark border border-claude-border-light dark:border-claude-border-dark shadow-sm flex items-center gap-2 text-xs font-sans text-claude-text-light dark:text-claude-text-dark animate-fade-in">
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-claude-surface-light dark:bg-claude-surface-dark border border-claude-border-light dark:border-claude-border-dark aira-card-elev-1 flex items-center gap-2 text-xs font-sans text-claude-text-light dark:text-claude-text-dark animate-fade-in">
           <Zap className="w-3.5 h-3.5 text-claude-terracotta" />
           <span>{toastMessage}</span>
         </div>
