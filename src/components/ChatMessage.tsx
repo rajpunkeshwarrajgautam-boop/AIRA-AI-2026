@@ -159,16 +159,16 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
       initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.99 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={reducedMotion ? { duration: 0.08 } : { type: 'spring', stiffness: 140, damping: 22, mass: 0.78 }}
-      className={`group mx-auto w-full min-w-0 max-w-4xl px-3 sm:px-4 py-3 sm:py-5 md:px-6 ${isUser ? 'flex justify-end' : ''}`}
+      className={`group mx-auto w-full min-w-0 max-w-5xl px-3 sm:px-4 py-4 sm:py-6 md:px-8 ${isUser ? 'flex justify-end' : ''}`}
     >
       {isUser ? (
-        <div className="flex max-w-[85%] flex-col items-end">
+        <div className="flex max-w-[88%] flex-col items-end">
           {userName && (
-            <span className="mb-1.5 px-1 font-mono text-[11px] text-claude-muted-light/70 dark:text-claude-muted-dark/70">
+            <span className="mb-2 px-1 font-mono text-[11px] text-claude-muted-light/70 dark:text-claude-muted-dark/70">
               {userName}
             </span>
           )}
-          <div className="w-fit rounded-2xl border border-claude-borderMuted-light bg-claude-surface2-light px-5 py-3 text-claude-text-light shadow-sm md:px-6 md:py-4 dark:border-claude-borderMuted-dark dark:bg-claude-surface2-dark dark:text-claude-text-dark">
+          <div className="w-fit rounded-2xl border border-claude-borderMuted-light bg-claude-surface2-light px-6 py-4 text-claude-text-light shadow-sm md:px-7 md:py-5 dark:border-claude-borderMuted-dark dark:bg-claude-surface2-dark dark:text-claude-text-dark">
             {message.attachments && message.attachments.length > 0 && (
               <div className="mb-2 flex flex-wrap gap-2 border-b border-claude-border-light pb-3 dark:border-claude-border-dark">
                 {message.attachments.map(attachment => (
@@ -194,9 +194,9 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
             <AiraMark size="sm" />
           </div>
 
-          <div className="min-w-0 flex-1 space-y-3">
-            <div className="flex items-center gap-2.5">
-              <span className="text-sm font-semibold tracking-tight text-claude-text-light dark:text-claude-text-dark">
+          <div className="min-w-0 flex-1 space-y-4">
+            <div className="flex items-center gap-3">
+              <span className="text-base font-semibold tracking-tight text-claude-text-light dark:text-claude-text-dark">
                 Aira
               </span>
               {message.provenance ? (() => {
@@ -206,14 +206,14 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
                     data-testid="model-provenance-badge"
                     data-verified={badge.isVerified ? 'true' : 'false'}
                     data-execution-status={badge.executionStatus}
-                    className={badge.className}
+                    className={badge.className.replace('px-2 py-0.5', 'px-2.5 py-1')}
                     title={badge.title}
                   >
                     {badge.text}
                   </span>
                 );
               })() : message.modelUsed && (
-                <span className="rounded-full bg-claude-surface2-light px-2 py-0.5 text-xs font-medium text-claude-muted-light dark:bg-claude-surface2-dark dark:text-claude-muted-dark">
+                <span className="rounded-full bg-claude-surface2-light px-2.5 py-1 text-xs font-medium text-claude-muted-light dark:bg-claude-surface2-dark dark:text-claude-muted-dark">
                   {AVAILABLE_MODELS.find(model => model.id === message.modelUsed)?.name}
                 </span>
               )}
@@ -297,7 +297,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
             <motion.div layout>
               <div
                 ref={assistantContentRef}
-                className="aira-prose min-w-0 break-words font-sans text-base leading-[1.7] text-claude-text-light md:text-[17px] dark:text-claude-text-dark"
+                className="aira-prose min-w-0 break-words font-sans text-base leading-[1.8] text-claude-text-light md:text-[17px] dark:text-claude-text-dark"
                 dangerouslySetInnerHTML={{ __html: renderMarkdownToHtml(message.content) }}
               />
               {message.isStreaming && (
@@ -459,13 +459,13 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ delay: reducedMotion ? 0 : 0.18 }}
-                className="flex min-h-8 items-center gap-1.5 pt-1 text-claude-muted-light opacity-100 sm:opacity-0 sm:transition-opacity sm:duration-200 sm:group-hover:opacity-100 dark:text-claude-muted-dark"
+                className="flex min-h-10 items-center gap-1.5 pt-2 text-claude-muted-light opacity-100 sm:opacity-0 sm:transition-opacity sm:duration-200 sm:group-hover:opacity-100 dark:text-claude-muted-dark"
               >
                 <motion.button
                   type="button"
                   onClick={handleCopy}
                   whileTap={reducedMotion ? undefined : { scale: 0.94 }}
-                  className={`flex items-center gap-1.5 rounded-sm px-2 py-1.5 text-[11px] font-medium transition-colors ${
+                  className={`flex min-h-11 items-center gap-1.5 rounded-sm px-2.5 py-1.75 text-[11px] font-medium transition-colors ${
                     copied
                       ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
                       : 'hover:bg-claude-surface2-light hover:text-claude-text-light dark:hover:bg-claude-surface2-dark dark:hover:text-white'
@@ -489,7 +489,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
                   type="button"
                   onClick={handleRichCopy}
                   whileTap={reducedMotion ? undefined : { scale: 0.94 }}
-                  className="flex items-center gap-1.5 rounded-sm px-2 py-1.5 text-[11px] font-medium transition-colors hover:bg-claude-surface2-light hover:text-claude-text-light dark:hover:bg-claude-surface2-dark dark:hover:text-white"
+                  className="flex min-h-11 items-center gap-1.5 rounded-sm px-2.5 py-1.75 text-[11px] font-medium transition-colors hover:bg-claude-surface2-light hover:text-claude-text-light dark:hover:bg-claude-surface2-dark dark:hover:text-white"
                   aria-label="Copy as Rich Text"
                   title="Copy formatted text, tables and math for compatible editors"
                 >
@@ -513,7 +513,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
                     type="button"
                     onClick={onRetry}
                     whileTap={reducedMotion ? undefined : { scale: 0.94 }}
-                    className="flex items-center gap-1.5 rounded-sm px-2 py-1.5 text-[11px] font-medium transition-colors hover:bg-claude-surface2-light hover:text-claude-text-light dark:hover:bg-claude-surface2-dark dark:hover:text-white"
+                    className="flex min-h-11 items-center gap-1.5 rounded-sm px-2.5 py-1.75 text-[11px] font-medium transition-colors hover:bg-claude-surface2-light hover:text-claude-text-light dark:hover:bg-claude-surface2-dark dark:hover:text-white"
                     title="Retry response"
                   >
                     <RotateCw className="h-3.5 w-3.5" />

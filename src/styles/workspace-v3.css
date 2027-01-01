@@ -17,7 +17,7 @@
   border-color: var(--border-color);
 }
 .aira-v3-shell .aira-composer {
-  max-width: var(--v3-composer-max);
+  max-width: min(var(--v3-composer-max), calc(100vw - 1rem));
   padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--space-sm));
 }
 .aira-v3-shell .aira-composer-card {
@@ -358,7 +358,7 @@ html.force-reduced-motion .aira-v3-starter { animation: none !important; transit
   outline-offset: 2px;
 }
 .aira-v3-shell .aira-composer {
-  max-width: var(--v3-composer-max);
+  max-width: min(var(--v3-composer-max), calc(100vw - 1rem));
   padding-bottom: max(env(safe-area-inset-bottom, 0px), 10px);
 }
 .aira-v3-shell .aira-composer-card {
@@ -387,6 +387,8 @@ html.force-reduced-motion .aira-v3-starter { animation: none !important; transit
 .aira-v3-shell .aira-composer button { touch-action: manipulation; }
 .aira-v3-intro {
   width: min(100%, 680px);
+  max-width: 100%;
+  min-width: 0;
   gap: 12px;
   padding: clamp(16px, 3vw, 32px);
 }
@@ -418,6 +420,10 @@ html.force-reduced-motion .aira-v3-starter { animation: none !important; transit
   padding-inline: 18px;
   font-size: 13px;
   font-weight: 500;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .aira-v3-starter:hover { border-color: var(--accent-primary); }
 .aira-v3-intro-skip {
@@ -496,6 +502,37 @@ html.force-reduced-motion .aira-v3-starter { animation: none !important; transit
 .aira-v3-shell .aira-v3-composer-trailing [data-testid="model-selector-button"] {
   max-width: 100%;
 }
+
+/* Model selector: prevent overflow on narrow viewports. Cap width relative to viewport
+   so the button never extends past the screen edge, and always use ellipsis for truncated
+   model names instead of silent clipping. */
+[data-testid="model-selector-button"] {
+  max-width: min(176px, 100%);
+  overflow: hidden;
+}
+[data-testid="model-selector-button"] > span:first-child {
+  flex-shrink: 0;
+}
+[data-testid="model-selector-button"] span[class*="truncate"] {
+  text-overflow: ellipsis;
+}
+@media (max-width: 767px) {
+  [data-testid="model-selector-button"] {
+    max-width: min(140px, 92vw);
+  }
+  [data-testid="model-selector-button"] > span:first-child {
+    display: none;
+  }
+  [data-testid="model-selector-button"] {
+    gap: 4px;
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 479px) {
+  [data-testid="model-selector-button"] {
+    max-width: min(112px, 90vw);
+  }
+}
 .aira-v3-intro-style-picker {
   position: relative;
   max-width: 100%;
@@ -560,4 +597,94 @@ body.aira-sidebar-drawer-open .aira-v3-intro-style-trigger {
 }
 @media (prefers-reduced-motion: reduce) {
   .aira-v3-intro-style-trigger { transition: none; }
+}
+
+/* ==========================================================================
+   Phase C — Component design system (tokens applied from tokens.css)
+   ========================================================================== */
+
+/* Base button — consistent height, padding, radius, weight across all buttons. */
+.aira-btn-base {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--btn-height-md);
+  padding-inline: var(--btn-padding-inline-md);
+  font-size: var(--btn-font-size-md);
+  font-weight: var(--btn-font-weight);
+  border-radius: var(--btn-radius);
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  transition: var(--btn-transition);
+  outline: none;
+}
+
+.aira-btn-base:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.aira-btn-base:active {
+  transform: scale(0.98);
+}
+
+/* Base input — consistent input surface. */
+.aira-input-base {
+  height: var(--input-height);
+  padding-inline: var(--input-padding-inline);
+  font-size: var(--text-sm);
+  border-radius: var(--input-radius);
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface-secondary);
+  color: var(--text-primary);
+  outline: none;
+  transition: var(--comp-transition-colors);
+}
+
+.aira-input-base:focus {
+  border-color: var(--color-focus);
+}
+
+.aira-input-base:focus-visible {
+  outline: var(--input-focus-ring);
+  outline-offset: var(--input-focus-offset);
+}
+
+/* Base badge — consistent label chip. */
+.aira-badge-base {
+  display: inline-flex;
+  align-items: center;
+  height: var(--badge-height);
+  padding-inline: var(--badge-padding-inline);
+  font-size: var(--badge-font-size);
+  font-weight: var(--badge-font-weight);
+  border-radius: var(--badge-radius);
+  border: none;
+  background: var(--bg-surface-secondary);
+  color: var(--text-muted);
+}
+
+/* Base card — consistent surface with elevation scale. */
+.aira-card-base {
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border-color);
+  background: var(--bg-main);
+  color: var(--text-primary);
+  transition: var(--comp-transition-all);
+}
+
+.aira-card-elev-1 { box-shadow: var(--elev-1); }
+.aira-card-elev-2 { box-shadow: var(--elev-2); }
+.aira-card-elev-3 { box-shadow: var(--elev-3); }
+.aira-card-elev-hover { box-shadow: var(--elev-hover); }
+
+/* Focus ring utility — apply to any interactive element. */
+.aira-focus-ring {
+  outline: none;
+}
+
+.aira-focus-ring:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }
