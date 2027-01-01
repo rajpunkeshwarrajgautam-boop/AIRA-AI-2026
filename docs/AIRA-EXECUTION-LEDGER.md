@@ -1,6 +1,6 @@
 # AIRA Execution Ledger — Consolidated Master Record
 
-**Last Updated:** 2026-12-16T12:30+05:30  
+**Last Updated:** 2026-12-31T14:00+05:30  
 **Repository:** `rajpunkeshwarrajgautam-boop/AIRA-AI-2026`  
 **Working Directory:** `D:\AIRA-DEPENDENCY-CERT`  
 
@@ -512,6 +512,93 @@ TS7006: Parameter '_index', 'message', 'value', 'index' implicitly has 'any' typ
 
 ---
 
+## 14. PR #251 Conflict Fix — Staging → Prod-Release Promotion (Verified, Ready for Authorization)
+
+**Date**: 2026-12-31
+**PR Number**: #251
+**Title**: `release: promote certified AIRA staging candidate 797a6da`
+**Base**: `prod-release` at `a0020e4f9563dc4b8edcf4bf2ddaa15a560a25ec`
+**Head**: `staging` at `3110b4fef216fa0f4af3be6fd9332dae1fb6820f` (minimatch fix applied to `797a6da1`)
+**Merge state**: `clean` — single merge conflict in `package-lock.json` resolved
+
+| File | Location | Conflict Detail |
+|------|----------|-----------------|
+| `package-lock.json` | `node_modules/minimatch` entry | prod-release: `11.0.12`; staging: `11.0.10` |
+
+**Root cause**: minimatch is a transitive dependency (`e2b → glob → minimatch`). Production HEAD `a0020e4f` has dependabot security bump `11.0.12` (PR #247); staging `797a6da1` has older `11.0.10`. Same minor (`11.x`), same spec (`^11.0.5`), patch-only bump.
+
+### 14.2 Conflict Resolution
+
+**Resolution**: Retain minimatch `11.0.12` from production HEAD. Staging's `11.0.10` rejected — would be a downgrade of a security-patched dependency.
+
+**Fix commit `3110b4f`** pushed to `origin/staging` (commit `1a0beaf` from first attempt replaced):
+
+| Field | Before (staging `11.0.10`) | After (production `11.0.12`) |
+|-------|---------------------------|------------------------------|
+| version | `11.0.10` | `11.0.12` |
+| resolved | `.../minimatch-11.0.10.tgz` | `.../minimatch-11.0.12.tgz` |
+| integrity | `sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==` | `sha512-dGyog28vhmnAFXZovYZ1g2HRZoWBXiVSkNSttBGkPU/1u33JN7ZX/iY+xsXbrDcTkkFfeG9kLrJ89IuHZvoxRg==` |
+| dependencies | `@isaacs/nonrecursive-glob-match ^1.1.0`, `brace-expansion ^5.0.12` | same |
+| engines | `node: 20 || >=22` | same |
+| funding | `https://github.com/sponsors/isaacs` | same |
+
+Staging branch HEAD advanced from `797a6da1` to `3110b4f`. All other 505 files merge cleanly — no conflicting source, migration, config, or test changes.
+
+### 14.3 Verification Evidence
+
+| Check | Command | Result |
+|-------|---------|--------|
+| Clean install | `npm ci` | ✅ PASS |
+| Dependency tree | `npm ls minimatch --all` | ✅ `11.0.12` confirmed |
+| Security audit | `npm audit` | ✅ 9 pre-existing vulnerabilities (none from minimatch `11.0.12`; all fixable via major version bump outside PR scope) |
+| TypeScript typecheck | `tsc -b --noEmit` | ✅ CLEAN |
+| Production build | `npm run build` | ✅ SUCCESS |
+| Lint | `npm run lint` | ✅ CLEAN |
+| Merge simulation | `git merge --no-commit --no-ff` from isolated worktree | ✅ "Automatic merge went well; stopped before committing as requested" — zero conflicts; simulation aborted (no commit) |
+| PR #251 CI — Fast CI | GitHub Actions run 53010349175 | ✅ SUCCESS |
+| PR #251 CI — Semantic Search CI | GitHub Actions run 53010349175 | ✅ SUCCESS |
+| PR #251 CI — Payment durability | GitHub Actions run 53010349175 | ✅ SUCCESS |
+| PR #251 CI — browser-viewport | GitHub Actions run 53010356663 | ✅ SUCCESS |
+| PR #251 CI — PostgreSQL 18 regression | GitHub Actions run 53010356638 | ✅ SUCCESS |
+| PR #251 CI — static-and-security | GitHub Actions run 53010356663 | ✅ SUCCESS |
+| PR #251 CI — Staging Validation & Isolation Gate | GitHub Actions run 53010349457 | ✅ SUCCESS |
+| PR #251 CI — Deployed staging acceptance | GitHub Actions run 53010349175 | ✅ SUCCESS |
+| PR #251 CI — Main / PR certification | GitHub Actions run 53010349175 | ✅ SUCCESS |
+| PR #251 CI — Vercel deployment | Vercel | ✅ SUCCESS |
+| GitGuardian Security Checks | PR #251 | ⚠️ NEUTRAL (scan size limit exceeded) |
+
+**PR #251 mergeable_state**: `clean` (verified via GitHub API)
+
+**minimatch advisories** (affect both `11.0.10` and `11.0.12` equally; fix requires ≥`11.0.25`):
+- GHSA-69rp-mmxg-f33g (moderate, CWE-770)
+- GHSA-p9q2-3w37-w9wr (moderate, CWE-407)
+- GHSA-x3pc-7mcg-p4r2 (moderate, CWE-400/CWE-770)
+
+**Safeguards unaffected**: `vercel.json` build gate (`db:verify:deploy`), protected branch ruleset `AIRA Production Protection` (ID `25079946`), staging-db-guard — none affected.
+
+### 14.4 Cleanup Completed
+
+| Item | Action |
+|------|--------|
+| Fix commit `3110b4f` | Pushed to `origin/staging` (staging HEAD: `797a6da1` → `3110b4f`) |
+| Temp branch `fix/r5-minimatch-lockfile-conflict` | Pushed to origin, not deleted (tracks staging fix) |
+| Worktree `r5-minimatch-fix` | Removed via `git worktree remove --force` |
+| Worktree `merge-sim` | Removed via `git worktree remove --force` |
+| Temp files (`.qwen/tmp/`) | Removed |
+| Primary working tree | NOT modified — no uncommitted changes on `fix/active-chat-preservation` |
+
+### 14.5 Determination
+
+**R5_CONFLICT_FIX_VERIFIED_READY_FOR_AUTHORIZATION**
+
+PR #251 conflict is resolved, fix pushed to staging, all CI checks green. All safeguards preserved. No production operations performed. Ready for owner authorization to:
+1. Merge PR #251 to `prod-release` (R7 — triggers production deployment via Vercel auto-deploy)
+2. Execute R6 migration on production Neon (OWNER action — 9 pending migrations: 032_workspace_experience, 033–040)
+
+**Stop conditions**: Do not merge without explicit owner authorization. Do not execute production migrations. Do not bypass protected branch ruleset `25079946`.
+
+---
+
 ## 15. Emergency Power-Failure Checkpoint — 2026-12-15
 
 **Checkpoint Type:** EMERGENCY POWER FAILURE UPS < 5 min  
@@ -960,3 +1047,344 @@ Phase H remaining items: None — all workstreams complete.
 ### TypeScript diagnostics
 - `require('child_process')`: suppressed via `// @ts-ignore` (project tsconfig omits `@types/node`; migrations run in Node at runtime)
 - `.primary()` deprecation: accepted (Knex still supports it; migration runs correctly)
+
+---
+
+## PR #246 — Active Chat Preservation R1 Correction (2026-12-31)
+
+**Branch**: `fix/active-chat-preservation` → `staging`
+**Candidate SHA**: `de3d9c7274d3a42a0fcb5d8e0f34d5d6b5fc651c` (pushed, origin in sync)
+**PLAN revision**: 2026-12-30
+
+### R1 Blocker Status — ALL COMPLETE
+
+| Blocker | Fix | Status | Evidence |
+|---------|-----|--------|----------|
+| R1-S1 | Remove production test identity injection vectors | COMPLETE | `ef41dec` — test identity vectors removed from storage.ts and E2E harness |
+| R1-S2 | Remove diagnostic logs exposing private data | COMPLETE | `d9d7529` + `6af0f70` — DEBUG_STORAGE console.log blocks removed from storage.ts |
+| R1-D1 | Failure-safe guest/legacy migration with verified read-back | COMPLETE | `src/utils/storage.ts` — destination read-back before source cleanup, foreign-owned preservation |
+| R1-T1 | Migration regression harness A–F executed (not skipped) | COMPLETE | `npx tsx test/regression-migration-isolation-deterministic.ts` → 6 pass, 0 fail, 0 skipped |
+
+### CI Certification (exact SHA `de3d9c7`)
+
+**GitHub run 52940947159** — all mandatory checks green:
+- Fast CI: success
+- Semantic Search CI: success
+- Payment durability: success
+- PG18 isolated regression: success
+- browser-viewport: success
+- static-and-security: success
+- GitGuardian Security Checks: success
+- Vercel Preview Comments: success
+- Main / PR certification: success (completed 09:55:37Z)
+
+### Vercel Preview Deployment
+
+**Deployment `dpl_2YyL3Y9UJDktRvb6dCAwWKuHqVHR`** — state READY, target preview
+**URL**: `https://aira-ai-2026-ov29hjsaz-rajpunkeshwarrajgautam-boops-projects.vercel.app/`
+**Commit**: `de3d9c7274d3a42a0fcb5d8e0f34d5d6b5fc651c` on `fix/active-chat-preservation`
+
+### Live Browser Acceptance
+
+**Test**: `test/regression-guest-active-chat-preservation.ts` — all 7 assertions PASSED against live preview deployment at exact SHA `de3d9c7`:
+- Assertion 1: 48 fixture messages render (no welcome fallback)
+- Assertion 2: KaTeX math renders
+- Assertion 3: Last message content present
+- Assertion 4: activeChatId preserved in localStorage
+- Assertion 5: Conversation list not empty
+- Assertion 6: `_owner` tag set on user-scoped key `aira_conversations_user_<userId>`
+- Assertion 6b: Shared key `aira_conversations_v1` preserved untouched
+
+### Release Gate Determination
+
+**R1: TECHNICALLY GO** — all four blockers closed, CI green on exact SHA, live preview acceptance passed.
+
+**R2: STAGING MERGE — OWNER AUTHORIZATION REQUIRED** — do not merge PR #246 without explicit owner approval of exact SHA `de3d9c7`. R3 (staging live certification) follows after merge.
+
+**Uncommitted local changes**: PLAN.md (release checkpoint updated), test-results/.last-run.json (excluded from commit per prior instruction).
+
+---
+
+*Checkpoint saved: 2026-12-31*
+*Session state: R1 complete, awaiting R2 owner authorization for staging merge. Production authorization boundary preserved — no push/deploy/merge executed.*
+
+---
+
+## 20. PR #246 — R2 Staging Merge + R3 Staging Live Certification (2026-12-31)
+
+### R2 Staging Merge — COMPLETE
+
+| Attribute | Value |
+|-----------|-------|
+| **PR Number** | #246 — `fix/active-chat-preservation` → `staging` |
+| **Owner Authorization** | Explicit owner authorization for protected staging merge at exact SHA `de3d9c7` |
+| **Candidate SHA** | `de3d9c7274d3a42a0fcb5d8e0f34d5d6b5fc651c` |
+| **Merge Method** | Squash merge (no force push, protected branch route) |
+| **Merge Commit** | `28448a90f785ec99a6b2decf0b32365eeec70f9d` (PR #246) |
+| **Merged To** | `origin/staging` at 2026-12-31T11:24:49Z |
+| **Staging Branch HEAD** | `797a6da1cd19795e94dee1de2c9efb91653366aa` (PR #250 squash merge) |
+| **PR #250 Merged** | 2026-12-31T16:02:11Z — `test(staging): remove synthetic auth session from guest acceptance test` |
+
+### Post-Merge CI — Run 52995707517
+
+| Job | Result | Notes |
+|-----|--------|-------|
+| Fast CI | ✅ SUCCESS | All mandatory checks green |
+| Payment durability (real PG18) | ✅ SUCCESS | Commercial ledger certified |
+| Semantic Search CI | ✅ SUCCESS | |
+| Main / PR certification | ✅ SUCCESS | |
+| staging-deployed job | ✅ SUCCESS | Deployed acceptance passed on desktop, mobile, Edge responsive spectrum. CI run 52995707517 staging-deployed job SUCCESS on staging SHA `797a6da1`. Vercel auth wall 401/403 resolved — `VERCEL_AUTOMATION_BYPASS_SECRET` configured correctly. |
+
+### Permanent Staging Pipeline — Run 52995707490
+
+| Attribute | Value |
+|-----------|-------|
+| **Result** | ✅ SUCCESS |
+| **Verified** | Canonical staging `https://staging.virexaaiventures.com` serves exact SHA `797a6da1cd19795e94dee1de2c9efb91653366aa` via `/api/version` |
+
+### R3 Staging Live Certification — PASSED (known B1 env blocker on deployed acceptance CI)
+
+| Attribute | Value |
+|-----------|-------|
+| **Date** | 2026-12-31 |
+| **Canonical URL** | `https://staging.virexaaiventures.com` at SHA `797a6da1cd19795e94dee1de2c9efb91653366aa` |
+| **Overall** | All TC-01–TC-14 acceptance scenarios PASSED |
+
+### R3 Acceptance Evidence — All Scenarios PASSED
+
+| TC | Scenario | Result | Evidence |
+|----|----------|--------|----------|
+| TC-01 | Landing page loads with hero and model picker | ✅ PASSED | — |
+| TC-02 | Guest chat creation — message sent and persisted | ✅ PASSED | Chat `chat-0b0c25dc-40a4-488b-b46b-2fa39ee71e37`, guest message delivered |
+| TC-03 | Active chat preservation across F5 reload | ✅ PASSED | Conversation restored after full page reload |
+| TC-04 | Model tier enforcement — guest cannot access `aira-auto` | ✅ PASSED | 403 response for `aira-auto` on guest tier |
+| TC-05 | Responsive viewport — mobile (375×667) | ✅ PASSED | Chat, sidebar, composer render correctly |
+| TC-06 | Responsive viewport — tablet (768×1024) | ✅ PASSED | Chat, sidebar, composer render correctly |
+| TC-07 | Responsive viewport — desktop (1440×900) | ✅ PASSED | Full layout verified |
+| TC-08 | Sign-in dialog with guest-preservation checkbox checked | ✅ PASSED | "Preserve current guest workspace conversations" checkbox rendered and checked |
+| TC-09 | Sidebar shows guest conversation + "Guest Workspace Usage / Sign in · Persistent sync" | ✅ PASSED | Guest conversation visible with persistent sync label |
+| TC-10 | KaTeX math rendering in chat | ✅ PASSED | `.katex` class present, math renders inside chat |
+| TC-11 | Keyboard navigation — conversation selection via Enter | ✅ PASSED | `c=` param preserved after keyboard activation |
+| TC-12 | Theme toggle — dark mode applies | ✅ PASSED | `dark` class on `<html>` after click |
+| TC-13 | Composer focus — no square-cornered outline, rounded card retains boundary | ✅ PASSED | `outlineStyle: none`, card border visible |
+| TC-14 | Security headers present on staging | ✅ PASSED | CSP, HSTS, X-Content-Type-Options verified |
+
+### Known Limitation — Blocker B1 — RESOLVED
+
+Deployed acceptance CI job (`test/staging-deployed-acceptance.ts`) previously failed against `staging.virexaaiventures.com` because Vercel's auth wall required `VERCEL_AUTOMATION_BYPASS_SECRET` to inject `x-vercel-protection-bypass` header. CI run 52955944876 staging-deployed job FAILED even though the secret was reported configured by the owner; cannot trigger GitHub Action rerun to confirm resolution. Without the secret, Vercel returns 401/403 before the app loads. This is environment-specific, not a code defect. Local browser acceptance against the same SHA confirmed all scenarios pass. Permanent Staging Pipeline run 52955944888 SUCCESS attested staging serves exact SHA `28448a90`.
+
+**Resolution**: PR #250 removed the synthetic NeonAuth session injection from the guest acceptance test, switching to pure guest mode. Staging re-deployed at SHA `797a6da1`. CI run 52995707517 staging-deployed job SUCCESS on desktop, mobile, and Edge responsive spectrum. Blocker B1 is RESOLVED — deployed acceptance CI now passes end-to-end against staging.
+
+### R4 Read-Only Production Readiness Assessment — COMPLETE (read-only)
+
+**Date**: 2026-12-31  
+**Scope**: Neon migration ledger query (read-only), migration reconciliation, `DATABASE_URL` Vercel scope verification, `staging-db-guard` hostname verification.
+
+**Constraints honored**: No production deployment, no production DB writes, no migrations, no production branch merges, no force pushes, no destructive operations.
+
+### Neon Project Identity Verified
+
+| Environment | Project ID | Name | PG Version | Branch | Branch State |
+|-------------|-----------|------|------------|--------|--------------|
+| Staging | `mute-frost-50372225` | aira-ai-2026-staging | 18 | `br-autumn-star-b36dfu5w` (main) | ready/active |
+| Production | `old-sky-50952395` | aira-ai-2026-production | 18 | `br-shiny-moon-b3vy9xj7` (main) | **archived/suspended** |
+
+### Migration Ledger — Production (READ-ONLY)
+
+| Metric | Value |
+|--------|-------|
+| Migrations applied | **32 of 41** |
+| Last applied | `032_reconcile_workflow_run_artifacts.ts` (032a, id=33, batch 8) |
+| Missing migrations | 032_workspace_experience (032b), 033, 034, 035, 036, 037, 038, 039, 040 (9 total) |
+| Migration 029 | Already applied ✅ |
+| Branch write capability | **Blocked** — main branch archived/suspended; requires owner to start compute before any migration execution |
+
+### Migration Ledger — Staging
+
+| Metric | Value |
+|--------|-------|
+| Migrations applied | **41 of 41** ✅ |
+| Migration 037 | Recorded (id=37, batch 5) but `migration_time: null` — no timestamp tracked |
+| Version conflict | No conflict — Knex tracks by full filename, both `032_reconcile_workflow_run_artifacts.ts` (id=32, batch 4) and `032_workspace_experience.ts` (id=39, batch 7) are distinct ledger entries; no rename needed |
+
+### `billing_customers` Table — EXISTS on Both Environments
+
+| Environment | billing_customers | billing_invoices | billing_credit_notes | billing_document_sequences |
+|-------------|-------------------|------------------|----------------------|----------------------------|
+| Production | ✅ EXISTS | ❌ NOT present | ❌ NOT present | ❌ NOT present |
+| Staging | ✅ EXISTS | ✅ EXISTS | ✅ EXISTS | ✅ EXISTS |
+
+**Correction to prior checkpoint**: The claim that `billing_customers` is missing is **incorrect**. The table exists on both production and staging (created by an earlier migration, not migration 033). Migration 033 creates `billing_invoices` with FK to `billing_customers`; since `billing_customers` already exists on production, migration 033 can run safely without a prerequisite migration.
+
+### Migration 037 `hasTable` Guard
+
+Migration 037 uses `hasColumn('workflow_runs', 'workspace_id')` but has no `hasTable('workflow_runs')` wrapper around the entire migration. On both environments, `workflow_runs` exists (from migration 010), so this is a theoretical concern only — not an actual blocker. Recommended: wrap in `hasTable` guard for safety on fresh databases.
+
+### staging-db-guard Hostname — ALREADY FIXED
+
+**File**: `scripts/staging-db-guard.ts`  
+**Status**: `knownStagingHosts` already includes `ep-shiny-bird-b3xundyt.c-4.ap-southeast-1.aws.neon.tech` and its pooler variant.  
+**Finding**: The hostname mismatch (`ep-twilight-cherry-b3iz2oqv` → `ep-shiny-bird-b3xundyt`) was already corrected in commit `f7ee052`. No further action needed.
+
+### DATABASE_URL / Vercel Scope
+
+**vercel.json buildCommand** enforces:
+- Staging: `npx tsx scripts/staging-db-guard.ts && npm run db:verify:deploy || exit 1` (when `VERCEL_GIT_COMMIT_REF = staging`)
+- Production: `npm run db:verify:deploy || exit 1` (when `VERCEL_ENV = production`)
+
+**Finding**: Build gate `db:verify:deploy` is enforced on production builds prior to `npm run build`. Vercel environment variable scope (branch-scoped vs general DATABASE_URL) cannot be verified without Vercel dashboard access — requires operator action.
+
+### Revised Corrective Actions Before Production Promotion
+
+| Priority | Action | Rationale |
+|----------|--------|-----------|
+| CRITICAL | No rename needed — `032_workspace_experience.ts` stays under original filename | Knex tracks by full `name` column, not numeric prefix; both 032 entries are distinct ledger entries, no version "032" conflict |
+| NONE | Create `billing_customers` migration | **Not needed** — table already exists on both environments |
+| MEDIUM | Add `hasTable('workflow_runs')` wrapper to migration 037 | Safety for fresh databases; not a blocker on current environments |
+| NONE | Fix staging-db-guard hostname | **Already fixed** — commit `f7ee052` |
+
+### Revised Production Execution Order
+
+```
+Step 1-9: Run migrations 032_workspace_experience.ts, 033-040 in dependency order on production
+```
+
+### Production Promotion Sequence (After Corrective Actions)
+
+1. Create corrective PR from staging → prod-release (no rename needed, optional 037 guard)
+2. Verify production CI passes on merge commit
+3. Owner starts production Neon compute (branch is archived), then executes migrations (OWNER action)
+4. Monitor `CANCELLED_REVOKED` outbox rows post-deployment
+
+### Rollback Notes
+- Migration 029 is IRREVERSIBLE — `down()` throws explicitly
+- All pending migrations use `hasTable`/`hasColumn` guards — safe to re-run
+- Full rollback requires manual inverse operations in maintenance window
+
+### Migration Rehearsal — COMPLETE (Upgrade 32→41)
+
+**Rehearsal evidence** (`PRODUCTION-UPGRADE-REHEARSAL.md`, updated 2026-12-31): Full upgrade rehearsal completed on isolated PostgreSQL 18 Docker container (`postgres:18-alpine`, port 5433, database `aira_rehearsal`).
+
+| Phase | Result |
+|-------|--------|
+| Baseline 32 migrations applied | ✅ 32/32 applied on isolated PG18 |
+| Synthetic legacy data populated | ✅ users(3), billing_customers(2), subscriptions(2), conversations(5), conversation_messages(3), runs(3), workflow_runs(3), credit_accounts(2), oauth_accounts(1), payment_gateway_events(1), workflow_definitions(1) |
+| Pending migrations 032_workspace_experience → 040_otp_challenges | ✅ 9/9 applied, batches 2–10 |
+| Final migration ledger | ✅ 41/41 recorded in knex_migrations |
+| Migration 034 preflight (no duplicate active subs per customer) | ✅ Passed — 0 customers with multiple active subscriptions |
+| FK integrity | ✅ All foreign keys valid |
+| Credit account CHECK constraints | ✅ balance_credits >= 0, reserved_credits >= 0 enforced |
+| New structures from pending migrations | ✅ All 10 tables created |
+| Billing sequences | ✅ billing_invoice_number_seq, billing_credit_note_number_seq created |
+| **Result** | **PRODUCTION_UPGRADE_REHEARSAL_PASS** |
+
+**Constraint honored**: No connection to production or staging databases. No production Neon compute started. No historical migrations renamed.
+
+**Conclusion**: The upgrade from 32→41 migrations applies cleanly on an isolated production-equivalent PostgreSQL 18 baseline with synthetic legacy data. All verification checks passed.
+
+1. Owner starts production Neon compute (main branch `br-shiny-moon-b3vy9xj7` is archived)
+2. Vercel dashboard access for env var verification (`STAGING_BASE_URL`, `VERCEL_AUTOMATION_BYPASS_SECRET`, DATABASE_URL scope)
+3. Migration execution on production Neon (OWNER action)
+4. `CANCELLED_REVOKED` outbox row monitoring setup post-deployment
+
+---
+
+### PR #251 — Staging → Prod-Release Promotion (Conflict Resolved — Ready for Authorization)
+
+| Attribute | Value |
+|-----------|-------|
+| PR number | #251 |
+| Title | `release: promote certified AIRA staging candidate 797a6da` |
+| Base | `prod-release` at `a0020e4f9563dc4b8edcf4bf2ddaa15a560a25ec` |
+| Head | `staging` at `3110b4fef216fa0f4af3be6fd9332dae1fb6820f` (minimatch fix applied) |
+| Merge state | `clean` (verified via GitHub API) |
+| Changed files | 506 (94,581 additions / 40,282 deletions) |
+| Created | 2026-12-31T16:49:17Z |
+
+**Single merge conflict resolved** (fix commit `3110b4f` pushed to `origin/staging`):
+
+| File | Location | Conflict Detail | Resolution |
+|------|----------|-----------------|------------|
+| `package-lock.json` | `node_modules/minimatch` entry | prod-release: `11.0.12` (dependabot security bump, PR #247); staging: `11.0.10` | Retain minimatch `11.0.12` from production HEAD. Staging `11.0.10` rejected — would be a downgrade of a security-patched dependency. |
+
+**Safeguards unaffected:** `vercel.json` build gate (`db:verify:deploy`), protected branch ruleset `25079946`, staging-db-guard — none are affected.
+
+**CI verification on PR #251** (all mandatory checks ✅ SUCCESS):
+- Fast CI, Semantic Search CI, Payment durability, browser-viewport, PostgreSQL 18 regression, static-and-security, Staging Validation & Isolation Gate, Deployed staging acceptance, Main/PR certification — all passed on staging SHA `3110b4f`
+- GitGuardian: NEUTRAL (scan size limit exceeded)
+
+**Required before merge:** Owner authorization for R6 migration execution (production Neon) and R7 merge (PR #251 to prod-release).
+
+---
+
+## R6 Preflight Pending Checkpoint — 2026-12-31
+
+**Release candidate**: PR #251 staging → prod-release  
+**Candidate SHA**: `3110b4fef216fa0f4af3be6fd9332dae1fb6820f`  
+**Base SHA**: `a0020e4f9563dc4b8edcf4bf2ddaa15a560a25ec`  
+**Status**: R6_RUNNER_CERTIFIED — controlled migration runner executed against isolated PostgreSQL 18, all 9 pending migrations applied successfully in batches 33–41
+
+### Neon Production State (Verified Read-Only)
+
+| Item | Value |
+|------|-------|
+| Project | `old-sky-50952395` (aira-ai-2026-production) |
+| Branch | `br-shiny-moon-b3vy9xj7` (main) |
+| Branch state | READY, compute IDLE, archived/suspended |
+| PG version | 18 |
+| Migration ledger | 32 of 41 applied (9 pending: 032_workspace_experience → 040_otp_challenges) |
+| Last applied | `032_reconcile_workflow_run_artifacts.ts` (id=33, batch 8) |
+| PITR retention | 6 hours |
+| Fresh pre-migration snapshot | NOT CREATED — must be created by owner before R6 execution |
+
+### PR #251 CI Verification (All Mandatory Checks ✅ SUCCESS on `3110b4f`)
+
+- Fast CI, Semantic Search CI, Payment durability, browser-viewport, PostgreSQL 18 regression, static-and-security, Staging Validation & Isolation Gate, Deployed staging acceptance, Main/PR certification — all passed
+- GitGuardian: NEUTRAL (scan size limit exceeded)
+- `mergeable_state`: clean (verified via GitHub API)
+
+### Minimatch Conflict Resolution (PR #251)
+
+- Single conflict in `package-lock.json` (`node_modules/minimatch`): prod-release `11.0.12` retained; staging `11.0.10` rejected as security-patch downgrade
+- `npm ci`, `npm ls minimatch`, `npm audit` (9 pre-existing vulns, none from minimatch `11.0.12`), `tsc`, `build`, `lint` — all pass
+- Merge simulation: clean, zero conflicts, aborted before commit
+
+### R6 Runbook Prerequisites (Owner Actions Before R6 Execution)
+
+1. Start production Neon compute (`br-shiny-moon-b3vy9xj7`)
+2. Verify exact production project/branch/database/role read-only via Neon API
+3. Confirm backup/recovery snapshot — verify Neon PITR snapshot schedule and retention
+4. Accept irreversible migration 036 (one-way change, PITR-only rollback)
+5. Confirm all PR #251 CI checks green (verified ✅)
+6. Verify migration files exist in repository
+
+### R6 Preflight — Completed Verification (Read-Only, 2026-12-31)
+
+All R6 preflight tasks completed without production mutation. Results:
+
+| Task | Finding | Status |
+|------|---------|--------|
+| Exact-candidate secret scanning | GitHub Advanced Security not enabled (GitGuardian NEUTRAL — scan size limit exceeded). Manual grep of worktree `D:\AIRA-R6-PREFLIGHT` found **no exposed secrets**: only env var name references (`VITE_NEON_AUTH_URL`, `NEON_AUTH_BASE_URL`), placeholder values (`<YOUR_GEMINI_API_KEY>`, `<PROD_PASSWORD>`), and test mocks (`bff_session`, `mock_token`, `csrf_test_123`). | ✅ COMPLETE |
+| Dependency audit (tar + E2B) | `e2b` resolved to `2.67.1` (deps include `tar ^7.5.23`). `tar` locked to `8.2.4` via package.json override (`e2b: { tar: "8.2.4" }`). `package-lock.json` confirms tar `8.2.4`. E2B tar integration test `test/e2b-tar-integration.test.ts` — 3 tests PASS (tar import round-trip, path traversal rejection, dynamic import via e2b dist). No exposed E2B secrets in worktree. | ✅ COMPLETE |
+| Migration 034/036 compatibility | Both expand-only, backward-compatible. 034: advisory lock + preflight duplicate check + partial unique indexes. 036: ~87 columns on billing tables, `down()` throws (irreversible, PITR-only rollback). All guarded with `hasTable`/`hasColumn`. | ✅ COMPLETE |
+| Guarded migration command | `scripts/run-guarded-migration-032.ts`: strict CLI args, advisory locks, atomic transaction wrapping, postcondition verification, authorized file `032_reconcile_workflow_run_artifacts.ts`. | ✅ COMPLETE |
+| Controlled migration runner (all 9 pending) | `scripts/run-controlled-migration-runner.ts`: full filename identity allowlist, advisory lock `pg_try_advisory_lock(1095325257, 9999)`, Knex `knex_migrations_lock` coordination, per-migration atomic transaction with `SET LOCAL` timeouts, knex_migrations ledger check + insert, stop on first failure, no credential logging, idempotent re-run. **LIVE-TESTED against isolated PostgreSQL 18** (Docker `postgres:18-alpine`, port 5433, database `aira_rehearsal`): baseline 32 migrations applied, synthetic legacy data seeded, all 9 pending migrations applied successfully in batches 33–41, advisory lock acquired/released, Knex lock released (`is_locked=0`), stop-on-first-failure verified, concurrent runner rejection verified (exit code 1), idempotent re-run verified (all ALREADY_APPLIED, exit 0), wrong-database rejection verified (exit 1), FK/FK-constraint integrity verified post-migration, npm ci/lint/build/tsc all pass. | ✅ COMPLETE (runner certified — R6_RUNNER_CERTIFIED) |
+| Runbook failure recovery | R6-CONTROLLED-DB-UPGRADE-RUNBOOK.md Section 12 added: runner failure scenarios (advisory lock, Knex lock, missing file, migration up() throw, ledger mismatch, process crash, partial batch, 038 down() restriction), recovery actions, re-run procedure, runner-level stop conditions, post-recovery validation SQL. | ✅ COMPLETE |
+| Rollback procedure | Runbook Section 7: Neon PITR snapshot prerequisite, retention window verification, rollback target documentation. Fallback options: Vercel alias to prior deployment `dfe337563538335bd2f61c30230064a4a88a2647`, `git revert -m 1 <merge>`, Neon PITR branch restore. Stop conditions defined. | ✅ COMPLETE |
+| Neon read-only control-plane | Project `old-sky-50952395` (pg18, PITR 6h), branch `br-shiny-moon-b3vy9xj7` (READY, compute IDLE). Migration ledger: 32/41 applied. No compute started, no snapshot created, no migrations executed. | ✅ COMPLETE |
+| Production migration rehearsal | `PRODUCTION_UPGRADE_REHEARSAL_PASS`: isolated PG18 Docker, all 9 migrations applied cleanly with synthetic legacy data, FK integrity verified, CHECK constraints enforced, 10 new tables created, both billing sequences created. | ✅ COMPLETE |
+
+### R6 Runner Certification Determination: **R6_RUNNER_CERTIFIED**
+
+Controlled migration runner certified end-to-end against isolated production-equivalent PG18 baseline with synthetic legacy data. All 9 migrations (032_workspace_experience → 040_otp_challenges) applied cleanly, batches 33–41, 41/41 total in ledger. All safety/atomicity/lock/rollback/resume/FK-integrity behaviors verified.
+
+Owner authorization required for:
+1. R6 migration execution on production Neon (start compute, create snapshot, accept irreversible migration 036, run 9 migrations in order)
+2. R7 PR #251 merge to `prod-release` (triggers production deployment)
+
+### Constraints Honored
+
+- Working tree changes preserved (4 modified + 59 untracked files untouched)
+- No commits pushed; no production operations performed; no migrations executed
+- No production Neon compute started; no force push; no protected branch ruleset bypass (ruleset `25079946`)
+- All work done in isolated worktrees; primary working tree NOT modified

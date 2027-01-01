@@ -196,7 +196,7 @@
     "postcss-selector-parser": "7.1.8",
     "body-parser": "^2.4.0",
     "e2b": {
-      "tar": "8.1.2"
+      "tar": "8.2.4"
     }
   }
 }
