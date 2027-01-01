@@ -208,7 +208,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                       type="button"
                       aria-label={`Remove ${attachment.name}`}
                       onClick={() => setAttachments(previous => previous.filter(item => item.id !== attachment.id))}
-                      className="flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-lg text-claude-muted-light transition-colors hover:bg-red-50 hover:text-red-500 dark:text-claude-muted-dark dark:hover:bg-red-500/10"
+                      className="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg text-claude-muted-light transition-colors hover:bg-red-50 hover:text-red-500 dark:text-claude-muted-dark dark:hover:bg-red-500/10"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -245,7 +245,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               onClick={() => fileInputRef.current?.click()}
               aria-label="Attach documents or images"
               title="Add documents or images"
-              className="flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-sm p-2.5 text-claude-muted-light transition-colors hover:bg-claude-surface2-light hover:text-claude-text-light dark:text-claude-muted-dark dark:hover:bg-claude-surface2-dark dark:hover:text-white aira-focus-ring"
+              className="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-sm p-2 text-claude-muted-light transition-colors hover:bg-claude-surface2-light hover:text-claude-text-light dark:text-claude-muted-dark dark:hover:bg-claude-surface2-dark dark:hover:text-white aira-focus-ring"
             >
               <Paperclip className="h-4.5 w-4.5" />
             </motion.button>
@@ -257,7 +257,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 onClick={() => onWorkspaceModeChange('chat')}
                 aria-pressed={workspaceMode === 'chat'}
                 aria-label={compactViewport ? 'Chat mode' : undefined}
-                className={`min-h-12 flex items-center gap-2 px-3.5 py-2 rounded-sm text-[11px] font-semibold transition-colors duration-150 aira-focus-ring ${
+                className={`min-h-10 flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-[11px] font-semibold transition-colors duration-150 aira-focus-ring ${
                   workspaceMode === 'chat'
                     ? 'bg-aira-blue text-white aira-card-elev-1'
                     : 'text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light dark:hover:text-white'
@@ -283,7 +283,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 }}
                 aria-pressed={workspaceMode === 'agent'}
                 aria-label={compactViewport ? 'Agent mode' : undefined}
-                className={`min-h-12 flex items-center gap-2 px-3.5 py-2 rounded-sm text-[11px] font-semibold transition-colors duration-150 aira-focus-ring ${
+                className={`min-h-10 flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-[11px] font-semibold transition-colors duration-150 aira-focus-ring ${
                   workspaceMode === 'agent'
                     ? 'bg-aira-blue text-white aira-card-elev-1'
                     : 'text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light dark:hover:text-white'
@@ -317,7 +317,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 }}
                 aria-expanded={showStyleMenu}
                 aria-label={compactViewport ? 'Response style' : undefined}
-                className="flex min-h-12 items-center gap-2 rounded-lg px-3 py-2 text-[11px] font-medium text-claude-muted-light transition-colors hover:bg-claude-surface2-light dark:text-claude-muted-dark dark:hover:bg-claude-surface2-dark aira-focus-ring"
+                className="flex min-h-10 items-center gap-1.5 rounded-sm px-2.5 py-1.5 text-[11px] font-medium text-claude-muted-light transition-colors hover:bg-claude-surface2-light dark:text-claude-muted-dark dark:hover:bg-claude-surface2-dark aira-focus-ring"
               >
                 <SlidersHorizontal className="h-4 w-4" />
                 <span className={compactViewport ? 'hidden' : 'inline-block'}>{styleMode}</span>
