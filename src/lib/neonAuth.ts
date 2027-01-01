@@ -564,7 +564,10 @@ export class NeonAuthClient {
       // 2. If first-party cookie was absent, check Neon Auth cross-origin endpoint (/get-session).
       // This handles returning from Google OAuth or cross-domain authentication where Neon Auth
       // established an upstream session cookie (__Secure-neon-auth.session_token).
-      if (this.baseUrl) {
+      // Only attempt this on OAuth return URLs to avoid unnecessary CORS errors on every page load.
+      const hasOAuthCallback = typeof window !== 'undefined' && window.location?.search &&
+        (window.location.search.includes('auth_callback') || window.location.search.includes('auth_success'));
+      if (this.baseUrl && hasOAuthCallback) {
         try {
           const origin = (typeof window !== 'undefined' && window.location?.origin)
             ? window.location.origin
