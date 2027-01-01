@@ -176,10 +176,10 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   };
 
   return (
-    <div className="aira-composer mx-auto w-full min-w-0 max-w-3xl px-[clamp(0.5rem,2vw,1.25rem)] pb-3 sm:pb-5" ref={controlsRef}>
+    <div className="aira-composer mx-auto w-full min-w-0 max-w-full sm:max-w-3xl px-[clamp(0.75rem,3vw,1.5rem)] pb-4 sm:pb-6" ref={controlsRef}>
       <motion.div
         layout={!reducedMotion}
-        className="aira-composer-card overflow-visible rounded-[16px] border border-claude-border-light bg-claude-surface-light shadow-sm transition-all duration-150 focus-within:border-claude-terracotta focus-within:ring-2 focus-within:ring-claude-terracotta/40 dark:border-claude-border-dark dark:bg-claude-surface-dark dark:shadow-none dark:focus-within:border-claude-terracotta/80 dark:focus-within:ring-claude-terracotta/30"
+        className="aira-composer-card overflow-visible rounded-xl border border-claude-border-light bg-claude-surface-light aira-card-elev-1 transition-all duration-150 focus-within:border-claude-terracotta focus-within:ring-2 focus-within:ring-claude-terracotta/40 dark:border-claude-border-dark dark:bg-claude-surface-dark dark:focus-within:border-claude-terracotta/80 dark:focus-within:ring-claude-terracotta/30"
       >
         <div className="sr-only" role="status" aria-live="polite">
           {modeInfo.label} mode. {contextualHint}. Selected model: {modelInfo.name}.
@@ -194,23 +194,23 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               exit={reducedMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
               className="overflow-hidden"
             >
-              <div className="flex flex-wrap gap-2 px-3.5 pt-3">
+              <div className="flex flex-wrap gap-3 px-4 pt-3.5 pb-2">
                 {attachments.map(attachment => (
                   <motion.div
                     layout
                     key={attachment.id}
-                    className="group flex max-w-full items-center gap-2 rounded-[10px] border border-claude-border-light bg-claude-surface2-light px-2.5 py-1.5 text-xs text-claude-text-light dark:border-claude-border-dark dark:bg-claude-surface2-dark dark:text-claude-text-dark"
+                    className="group flex max-w-full items-center gap-2.5 rounded-lg border border-claude-border-light bg-claude-surface2-light px-3 py-2 text-sm text-claude-text-light dark:border-claude-border-dark dark:bg-claude-surface2-dark dark:text-claude-text-dark"
                   >
-                    <Paperclip className="h-3.5 w-3.5 shrink-0 text-claude-accentInk" />
-                    <span className="max-w-[180px] truncate font-medium">{attachment.name}</span>
+                    <Paperclip className="h-4 w-4 shrink-0 text-claude-accentInk" />
+                    <span className="max-w-[200px] truncate font-medium">{attachment.name}</span>
                     <span className="hidden font-mono text-[9px] text-claude-muted-light sm:inline dark:text-claude-muted-dark">{attachment.size}</span>
                     <button
                       type="button"
                       aria-label={`Remove ${attachment.name}`}
                       onClick={() => setAttachments(previous => previous.filter(item => item.id !== attachment.id))}
-                      className="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-md text-claude-muted-light transition-colors hover:bg-red-50 hover:text-red-500 dark:text-claude-muted-dark dark:hover:bg-red-500/10"
+                      className="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg text-claude-muted-light transition-colors hover:bg-red-50 hover:text-red-500 dark:text-claude-muted-dark dark:hover:bg-red-500/10"
                     >
-                      <X className="h-3 w-3" />
+                      <X className="h-3.5 w-3.5" />
                     </button>
                   </motion.div>
                 ))}
@@ -233,10 +233,10 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           autoCorrect="off"
           data-ms-editor="false"
           data-gramm="false"
-          className="max-h-[38vh] w-full resize-none bg-transparent px-3 pb-1 pt-3 sm:px-4 sm:pb-2 sm:pt-4 text-base leading-[1.55] text-claude-text-light outline-none focus:outline-none focus-visible:outline-none focus:ring-0 selection:bg-claude-terracotta/20 placeholder:text-claude-muted-light/75 dark:text-claude-text-dark dark:placeholder:text-claude-muted-dark/75"
+          className="max-h-[42vh] w-full resize-none bg-transparent px-4 pb-2 pt-4 sm:px-5 sm:pb-2.5 sm:pt-5 text-base leading-[1.6] text-claude-text-light outline-none focus:outline-none focus-visible:outline-none focus:ring-0 selection:bg-claude-terracotta/20 placeholder:text-claude-muted-light/75 dark:text-claude-text-dark dark:placeholder:text-claude-muted-dark/75"
         />
 
-        <div className="flex min-w-0 items-center justify-between gap-1.5 px-2.5 sm:px-3 pb-1.5 sm:pb-3 pt-1">
+        <div className="flex min-w-0 items-center justify-between gap-2 px-3 sm:px-4 pb-2 sm:pb-4 pt-1.5">
           <div className="flex min-w-0 items-center gap-1.5">
             <input ref={fileInputRef} type="file" multiple onChange={handleFileUpload} className="hidden" aria-label="Upload document or image attachments" />
             <motion.button
@@ -245,26 +245,27 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               onClick={() => fileInputRef.current?.click()}
               aria-label="Attach documents or images"
               title="Add documents or images"
-              className="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-[9px] p-2 text-claude-muted-light transition-colors hover:bg-claude-surface2-light hover:text-claude-text-light dark:text-claude-muted-dark dark:hover:bg-claude-surface2-dark dark:hover:text-white"
+              className="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-sm p-2 text-claude-muted-light transition-colors hover:bg-claude-surface2-light hover:text-claude-text-light dark:text-claude-muted-dark dark:hover:bg-claude-surface2-dark dark:hover:text-white aira-focus-ring"
             >
-              <Paperclip className="h-4 w-4" />
+              <Paperclip className="h-4.5 w-4.5" />
             </motion.button>
 
             {/* Two-segment Chat / Agent Toggle */}
-            <div className="flex items-center p-0.5 rounded-[10px] bg-claude-surface2-light dark:bg-claude-surface2-dark/80 border border-claude-border-light dark:border-claude-border-dark select-none" role="group" aria-label="Execution Mode">
+            <div className="flex items-center p-1 rounded-lg bg-claude-surface2-light dark:bg-claude-surface2-dark/80 border border-claude-border-light dark:border-claude-border-dark select-none" role="group" aria-label="Execution Mode">
               <button
                 type="button"
                 onClick={() => onWorkspaceModeChange('chat')}
                 aria-pressed={workspaceMode === 'chat'}
-                className={`min-h-10 flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-[11px] font-semibold transition-colors duration-150 ${
+                aria-label={compactViewport ? 'Chat mode' : undefined}
+                className={`min-w-10 min-h-10 flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-[11px] font-semibold transition-colors duration-150 aira-focus-ring ${
                   workspaceMode === 'chat'
-                    ? 'bg-aira-blue text-white shadow-sm'
+                    ? 'bg-aira-blue text-white aira-card-elev-1'
                     : 'text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light dark:hover:text-white'
                 }`}
                 title="Chat mode: Conversational reasoning, research, vision, and natural queries"
               >
-                <MessageSquareText className="h-3 w-3" />
-                <span>Chat</span>
+                <MessageSquareText className="h-3.5 w-3.5" />
+                <span className={compactViewport ? 'hidden' : 'inline-block'}>Chat</span>
               </button>
               <button
                 type="button"
@@ -281,9 +282,10 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   onWorkspaceModeChange('agent');
                 }}
                 aria-pressed={workspaceMode === 'agent'}
-                className={`min-h-10 flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-[11px] font-semibold transition-colors duration-150 ${
+                aria-label={compactViewport ? 'Agent mode' : undefined}
+                className={`min-w-10 min-h-10 flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-[11px] font-semibold transition-colors duration-150 aira-focus-ring ${
                   workspaceMode === 'agent'
-                    ? 'bg-aira-blue text-white shadow-sm'
+                    ? 'bg-aira-blue text-white aira-card-elev-1'
                     : 'text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light dark:hover:text-white'
                 }`}
                 title={
@@ -292,14 +294,14 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                     : 'Agent mode: Autonomous multi-step missions, builder workspace, and tool execution'
                 }
               >
-                <Bot className="h-3 w-3" />
-                <span>Agent</span>
+                <Bot className="h-3.5 w-3.5" />
+                <span className={compactViewport ? 'hidden' : 'inline-block'}>Agent</span>
                 {(userTier === 'guest' || userTier === 'free') && (
                   <span
                     data-testid="chat-mode-agent-locked"
-                    className="flex items-center gap-0.5 rounded px-1 py-0.2 text-xs font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                    className="flex items-center gap-0.5 rounded px-1.5 py-0.5 text-xs font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400"
                   >
-                    <Lock className="w-2 h-2" />
+                    <Lock className="w-2.5 h-2.5" />
                     <span className="max-[359px]:sr-only">PLUS</span>
                   </span>
                 )}
@@ -314,11 +316,12 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                   setShowModeMenu(false);
                 }}
                 aria-expanded={showStyleMenu}
-                className="flex min-h-10 items-center gap-1.5 rounded-[9px] px-2.5 py-1.5 text-[11px] font-medium text-claude-muted-light transition-colors hover:bg-claude-surface2-light dark:text-claude-muted-dark dark:hover:bg-claude-surface2-dark"
+                aria-label={compactViewport ? 'Response style' : undefined}
+                className="flex min-h-10 items-center gap-1.5 rounded-sm px-2.5 py-1.5 text-[11px] font-medium text-claude-muted-light transition-colors hover:bg-claude-surface2-light dark:text-claude-muted-dark dark:hover:bg-claude-surface2-dark aira-focus-ring"
               >
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                <span>{styleMode}</span>
-                <ChevronDown className="h-3 w-3" />
+                <SlidersHorizontal className="h-4 w-4" />
+                <span className={compactViewport ? 'hidden' : 'inline-block'}>{styleMode}</span>
+                <ChevronDown className="h-3.5 w-3.5" />
               </button>
 
               <AnimatePresence>
@@ -327,7 +330,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                     initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.97 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.98 }}
-                    className="absolute bottom-10 left-0 z-50 w-[220px] rounded-[16px] border border-claude-border-light bg-white/95 p-1.5 shadow-lg backdrop-blur-xl dark:border-claude-border-dark dark:bg-stone-900/95"
+                    className="absolute bottom-10 left-0 z-50 w-[240px] rounded-xl border border-claude-border-light bg-white/95 p-2 aira-card-elev-2 backdrop-blur-xl dark:border-claude-border-dark dark:bg-stone-900/95"
                   >
                     {STYLE_OPTIONS.map(style => {
                       const selected = style.id === styleMode;
@@ -339,13 +342,13 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                             setStyleMode(style.id);
                             setShowStyleMenu(false);
                           }}
-                          className="flex w-full items-center justify-between gap-3 rounded-[11px] px-3 py-2 text-left hover:bg-claude-surface2-light dark:hover:bg-claude-surface2-dark"
+                          className="flex w-full items-center justify-between gap-3.5 rounded-lg px-3.5 py-2.5 text-left hover:bg-claude-surface2-light dark:hover:bg-claude-surface2-dark aira-focus-ring"
                         >
                           <span>
-                            <span className="block text-[11px] font-semibold text-claude-text-light dark:text-white">{style.id}</span>
-                            <span className="block text-[9px] text-claude-muted-light dark:text-claude-muted-dark">{style.hint}</span>
+                            <span className="block text-sm font-semibold text-claude-text-light dark:text-white">{style.id}</span>
+                            <span className="block text-[10px] text-claude-muted-light dark:text-claude-muted-dark">{style.hint}</span>
                           </span>
-                          {selected && <Check className="h-3.5 w-3.5 text-claude-accentInk" />}
+                          {selected && <Check className="h-4 w-4 text-claude-accentInk" />}
                         </button>
                       );
                     })}
@@ -373,19 +376,19 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             aria-label={isLoading ? 'Aira is responding' : 'Send message'}
             whileTap={canSubmit && !reducedMotion ? { scale: 0.9 } : undefined}
             title={isLoading ? 'Aira is responding' : 'Send message (Enter)'}
-            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[9px] transition-colors ${
+            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-sm transition-colors aira-focus-ring ${
               canSubmit
-                ? 'gradient-terracotta-btn text-claude-onAccent shadow-sm'
+                ? 'gradient-terracotta-btn text-claude-onAccent aira-card-elev-1'
                 : 'bg-claude-surface2-light text-claude-muted-light/40 dark:bg-claude-surface2-dark dark:text-claude-muted-dark/40'
             }`}
           >
-            {isLoading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4 stroke-[2.2]" />}
+            {isLoading ? <LoaderCircle className="h-4.5 w-4.5 animate-spin" /> : <ArrowUp className="h-4.5 w-4.5 stroke-[2.2]" />}
           </motion.button>
           </div>
         </div>
       </motion.div>
 
-      <div className="mt-1 sm:mt-3 text-center text-[10px] sm:text-[11px] text-claude-muted-light dark:text-claude-muted-dark">
+      <div className="mt-2 sm:mt-4 text-center text-[11px] sm:text-sm text-claude-muted-light dark:text-claude-muted-dark">
         Aira can make mistakes. Verify important information.
       </div>
     </div>

@@ -222,7 +222,10 @@ const {
   loadProjects,
   getConversationsStorageKey,
   getStorageHealth,
-  STORAGE_KEYS
+  STORAGE_KEYS,
+  evictVerifiedLocalStorageBlobsSync,
+  verifiedIdbWorkspaceHashes,
+  computePayloadHash
 } = await import('../src/utils/storage.js');
 
 const {
@@ -278,62 +281,112 @@ test('1. IndexedDB transaction completion vs failed transactions (fail-closed, l
   assert.equal(idbSaved[0].id, 'chat-failclosed');
 });
 
-test('2. QuotaExceededError recovery (evicts workspace synced blobs aira_workspace_synced_v1_*, never deletes conversations, projects, or settings)', { timeout: 30000 }, async () => {
+test('2. QuotaExceededError recovery (evicts ONLY verified blobs, NEVER unverified)', { timeout: 30000 }, async () => {
+
+  // ── Scenario A: Zero candidates — nothing to evict ──────────────────────
   mockStorage.clear();
   resetDbConnectionForTesting();
+  verifiedIdbWorkspaceHashes.clear();
 
-  const convPayload = [
-    {
-      id: 'c-precious',
-      title: 'Crucial Conversation',
-      messages: [{ id: 'm-p', role: 'user' as const, content: 'Do not delete me', timestamp: 2000 }],
-      createdAt: 2000,
-      updatedAt: 2000
-    }
-  ];
-  const projectPayload = [
-    { id: 'proj-precious', name: 'Alpha Project', description: 'Important', instructions: '', docs: [], createdAt: 2000 }
-  ];
+  assert.equal(evictVerifiedLocalStorageBlobsSync(), 0, 'Zero candidates → evict nothing');
 
-  // Populate LocalStorage with user data and bloated ephemeral synced blobs
+  // ── Scenario B: Unverified blobs are NEVER evicted regardless of count ───
+  mockStorage.clear();
+  resetDbConnectionForTesting();
+  verifiedIdbWorkspaceHashes.clear();
+
+  const blob1 = 'A'.repeat(50000);
+  const blob2 = 'B'.repeat(50000);
+  const blob3 = 'C'.repeat(50000);
+
+  mockStorage.setItem('aira_workspace_synced_v1_ephemeral_1', blob1);
+  mockStorage.setItem('aira_workspace_synced_v1_ephemeral_2', blob2);
+  // Three blobs total (including user data below)
+  mockStorage.setItem(STORAGE_KEYS.CONVERSATIONS, JSON.stringify([{ id: 'c-1' }]));
+
+  const freedB = evictVerifiedLocalStorageBlobsSync();
+  assert.equal(freedB, 0, 'Unverified blobs → evict nothing');
+  assert.equal(mockStorage.getItem('aira_workspace_synced_v1_ephemeral_1'), blob1, 'Blob 1 preserved (unverified)');
+  assert.equal(mockStorage.getItem('aira_workspace_synced_v1_ephemeral_2'), blob2, 'Blob 2 preserved (unverified)');
+
+  // ── Scenario C: Single unverified candidate — must NOT be evicted ────────
+  mockStorage.clear();
+  resetDbConnectionForTesting();
+  verifiedIdbWorkspaceHashes.clear();
+
+  const singleBlob = 'S'.repeat(50000);
+  mockStorage.setItem('aira_workspace_synced_v1_single', singleBlob);
+
+  const freedC = evictVerifiedLocalStorageBlobsSync();
+  assert.equal(freedC, 0, 'Single unverified blob → evict nothing');
+  assert.equal(mockStorage.getItem('aira_workspace_synced_v1_single'), singleBlob, 'Single blob preserved (unverified)');
+
+  // ── Scenario D: Verified blobs ARE evicted — data is safely in IDB ───────
+  mockStorage.clear();
+  resetDbConnectionForTesting();
+  verifiedIdbWorkspaceHashes.clear();
+
+  const verifiedPayload = JSON.stringify({ workspace: 'test-data', items: [1, 2, 3] });
+  const verifiedHash = computePayloadHash(verifiedPayload);
+
+  // Simulate prior IndexedDB verification (normally done by migrateLocalStorageToIndexedDb)
+  verifiedIdbWorkspaceHashes.set('aira_workspace_synced_v1_verified_a', verifiedHash);
+  verifiedIdbWorkspaceHashes.set('aira_workspace_synced_v1_verified_b', verifiedHash);
+
+  mockStorage.setItem('aira_workspace_synced_v1_verified_a', verifiedPayload);
+  mockStorage.setItem('aira_workspace_synced_v1_verified_b', verifiedPayload);
+  // Unverified blob alongside — must survive
+  const unverifiedBlob = 'U'.repeat(50000);
+  mockStorage.setItem('aira_workspace_synced_v1_unverified', unverifiedBlob);
+
+  const freedD = evictVerifiedLocalStorageBlobsSync();
+  assert.equal(freedD, 2, 'Two verified blobs → evicted count matches');
+  assert.equal(mockStorage.getItem('aira_workspace_synced_v1_verified_a'), null, 'Verified blob A removed');
+  assert.equal(mockStorage.getItem('aira_workspace_synced_v1_verified_b'), null, 'Verified blob B removed');
+  assert.equal(mockStorage.getItem('aira_workspace_synced_v1_unverified'), unverifiedBlob, 'Unverified blob preserved alongside verified ones');
+
+  // ── Scenario E: User data must NEVER be evicted even under quota pressure ─
+  mockStorage.clear();
+  resetDbConnectionForTesting();
+  verifiedIdbWorkspaceHashes.clear();
+
+  const convPayload = [{ id: 'c-precious', title: 'Crucial Chat' }];
+  const projectPayload = { id: 'proj-1', name: 'Alpha' };
+
   mockStorage.setItem(STORAGE_KEYS.CONVERSATIONS, JSON.stringify(convPayload));
   mockStorage.setItem(STORAGE_KEYS.PROJECTS, JSON.stringify(projectPayload));
   mockStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify({ theme: 'dark' }));
+
+  const freedE = evictVerifiedLocalStorageBlobsSync();
+  assert.equal(freedE, 0, 'User data keys not workspace blobs → evict nothing');
+  assert.notEqual(mockStorage.getItem(STORAGE_KEYS.CONVERSATIONS), null, 'Conversations preserved');
+  assert.notEqual(mockStorage.getItem(STORAGE_KEYS.PROJECTS), null, 'Projects preserved');
+  assert.notEqual(mockStorage.getItem(STORAGE_KEYS.SETTINGS), null, 'Settings preserved');
+
+  // ── Scenario F: Quota pressure via saveConversations — unverified blobs survive ─
+  mockStorage.clear();
+  resetDbConnectionForTesting();
+  verifiedIdbWorkspaceHashes.clear();
+
+  const convPayloadF = [{ id: 'c-f', title: 'Chat under quota', messages: [], createdAt: 2000, updatedAt: 2000 }];
+  mockStorage.setItem(STORAGE_KEYS.CONVERSATIONS, JSON.stringify(convPayloadF));
   mockStorage.setItem('aira_workspace_synced_v1_ephemeral_1', 'Z'.repeat(50000));
   mockStorage.setItem('aira_workspace_synced_v1_ephemeral_2', 'W'.repeat(50000));
 
-  assert.equal(mockStorage.length, 5);
+  // Trigger QuotaExceededError during saveConversations to exercise quota recovery path
+  mockStorage.shouldFailOnKey = '*';
+  assert.doesNotThrow(() => { saveConversations([{ id: 'c-new', title: '', messages: [], createdAt: Date.now(), updatedAt: Date.now() }], 'u_quota'); });
 
-  // Force QuotaExceededError on next conversation save
-  mockStorage.shouldFailOnKey = 'aira_conversations_user_u_quota';
+  // Unverified blobs must survive quota pressure
+  assert.notEqual(mockStorage.getItem('aira_workspace_synced_v1_ephemeral_1'), null, 'Ephemeral blob 1 preserved under quota pressure');
+  assert.notEqual(mockStorage.getItem('aira_workspace_synced_v1_ephemeral_2'), null, 'Ephemeral blob 2 preserved under quota pressure');
 
-  const newConvs = [
-    {
-      id: 'c-new',
-      title: 'New Chat under quota pressure',
-      messages: [{ id: 'm-new', role: 'user' as const, content: 'Hi', timestamp: 2001 }],
-      createdAt: 2001,
-      updatedAt: 2001
-    }
-  ];
+  // User data must NEVER be evicted!
+  assert.notEqual(mockStorage.getItem(STORAGE_KEYS.CONVERSATIONS), null, 'Conversations never evicted under quota pressure');
+  assert.ok((getStorageHealth().lastQuotaErrorAt ?? 0) > 0, 'Storage health records lastQuotaErrorAt');
 
-  // Must not throw uncaught error
-  assert.doesNotThrow(() => {
-    saveConversations(newConvs, 'u_quota');
-  });
-
-  // Verify ephemeral blobs were evicted to liberate quota
-  assert.equal(mockStorage.getItem('aira_workspace_synced_v1_ephemeral_1'), null, 'Ephemeral blob 1 must be evicted');
-  assert.equal(mockStorage.getItem('aira_workspace_synced_v1_ephemeral_2'), null, 'Ephemeral blob 2 must be evicted');
-
-  // CRITICAL INTEGRITY CHECK: User conversations, projects, and settings must NEVER be evicted!
-  assert.notEqual(mockStorage.getItem(STORAGE_KEYS.CONVERSATIONS), null, 'aira_conversations_v1 must NEVER be evicted');
-  assert.notEqual(mockStorage.getItem(STORAGE_KEYS.PROJECTS), null, 'aira_projects_v1 must NEVER be evicted');
-  assert.notEqual(mockStorage.getItem(STORAGE_KEYS.SETTINGS), null, 'aira_settings_v1 must NEVER be evicted');
-
-  // Verify health state recorded quota timestamp
-  const health = getStorageHealth();
-  assert.ok((health.lastQuotaErrorAt ?? 0) > 0, 'Storage health state must record lastQuotaErrorAt');
+  // Reset shouldFailOnKey so subsequent tests don't inherit QuotaExceededError
+  mockStorage.shouldFailOnKey = null;
 });
 
 test('3. Read-back verification before removing legacy LocalStorage keys (exact deep equality match required)', async () => {
@@ -704,17 +757,24 @@ test('9. Cross-account storage isolation (storage scoped by user ID; account swi
   assert.equal(loadedBeta[0].id, 'c-beta-private');
   assert.equal(loadedBeta[0].title, 'User Beta Public Discussions');
 
-  // ZERO LEAKAGE ASSERTION:
-  assert.equal(loadedBeta.some(c => c.id === 'c-alpha-private'), false, 'User Alpha records must NEVER leak to User Beta');
-  assert.equal(loadedAlpha.some(c => c.id === 'c-beta-private'), false, 'User Beta records must NEVER leak to User Alpha');
+  // Verify raw LocalStorage keys were written for both users before checking leakage
+  const keyAlpha = getConversationsStorageKey('usr_alpha');
+  const keyBeta = getConversationsStorageKey('usr_beta');
+  assert.notEqual(mockStorage.getItem(keyAlpha), null, 'User Alpha localStorage key exists after save');
+  assert.notEqual(mockStorage.getItem(keyBeta), null, 'User Beta localStorage key exists after save');
 
-  // Verify raw LocalStorage isolation
-  assert.notEqual(mockStorage.getItem('aira_conversations_user_usr_alpha'), null);
-  assert.notEqual(mockStorage.getItem('aira_conversations_user_usr_beta'), null);
-  assert.notEqual(
-    mockStorage.getItem('aira_conversations_user_usr_alpha'),
-    mockStorage.getItem('aira_conversations_user_usr_beta')
-  );
+  // Verify loaded data is actually arrays before checking leakage
+  const alphaIds = (loadedAlpha && Array.isArray(loadedAlpha)) ? loadedAlpha.map(c => c.id) : [];
+  const betaIds = (loadedBeta && Array.isArray(loadedBeta)) ? loadedBeta.map(c => c.id) : [];
+
+  // ZERO LEAKAGE ASSERTION:
+  assert.equal(betaIds.includes('c-alpha-private'), false, 'User Alpha records must NEVER leak to User Beta');
+  assert.equal(alphaIds.includes('c-beta-private'), false, 'User Beta records must NEVER leak to User Alpha');
+
+  // Verify raw LocalStorage isolation (keys differ)
+  const rawAlpha = mockStorage.getItem(keyAlpha);
+  const rawBeta = mockStorage.getItem(keyBeta);
+  assert.notStrictEqual(rawAlpha, rawBeta, 'Raw localStorage values must differ between users');
 });
 
 test('10. Edge browser process restart & rehydration verification using Playwright', { timeout: 60000 }, async (t) => {

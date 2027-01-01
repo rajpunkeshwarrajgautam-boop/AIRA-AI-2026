@@ -138,7 +138,8 @@
     "test:oauth-cert-engine": "npx tsx --test test/staging-oauth-certification-engine.test.ts",
     "test:gemini-empty-stream": "npx tsx --test test/gemini-fallback-empty-stream-regression.test.ts",
     "test:projects-storage-regression": "npx tsx --test test/projects-storage-regression.test.ts",
-    "test:storage-regression": "npx tsx --test test/projects-storage-regression.test.ts"
+    "test:storage-regression": "npx tsx --test test/projects-storage-regression.test.ts",
+    "test:migration-isolation": "npx tsx test/regression-legacy-migration-isolation.ts"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
@@ -192,10 +193,10 @@
   },
   "overrides": {
     "@grpc/grpc-js": "1.14.5",
-    "postcss-selector-parser": "7.1.6",
+    "postcss-selector-parser": "7.1.8",
     "body-parser": "^2.4.0",
     "e2b": {
-      "tar": "8.1.2"
+      "tar": "8.2.4"
     }
   }
 }

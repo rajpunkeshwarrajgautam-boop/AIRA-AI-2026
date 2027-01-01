@@ -5,16 +5,16 @@ import {
   type CurrentSubscriptionPaymentMethod
 } from '../lib/accountBillingTruth';
 
-import React, { useEffect, useRef, useState, useCallback, useMemo, useSyncExternalStore } from 'react';
-import { 
-  Settings, 
-  X, 
-  Check, 
-  Download, 
-  Upload, 
-  Brain, 
-  User, 
-  Sliders, 
+import React, { useEffect, useRef, useState, useCallback, useSyncExternalStore } from 'react';
+import {
+  Settings,
+  X,
+  Check,
+  Download,
+  Upload,
+  Brain,
+  User,
+  Sliders,
   ShieldCheck,
   Palette,
   FileCode2,
@@ -27,11 +27,6 @@ import {
   Zap,
   Clock,
   ArrowRight,
-  AlertTriangle,
-  ChevronRight,
-  Info,
-  CheckCircle2,
-  TrendingUp,
   Shield,
   Lightbulb,
   Globe,
@@ -1102,14 +1097,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <div>
                     <label htmlFor="aira-settings-email" className="text-xs font-semibold text-claude-muted-light dark:text-claude-muted-dark block mb-2">Account Email</label>
                     <div className="relative">
-                      <input 
+                      <input
                         id="aira-settings-email"
-                        value={currentUser?.email || 'Not signed in (Guest Workspace)'} 
+                        value={currentUser?.email || 'Not signed in (Guest Workspace)'}
                         readOnly
                         disabled
                         aria-readonly="true"
                         title="Account email is bound to your verified authentication identity."
-                        className="w-full px-4 py-3 rounded-xl bg-claude-surface2-light/60 dark:bg-claude-surface2-dark/60 border border-claude-border-light dark:border-claude-border-dark text-[13px] font-medium text-claude-muted-light dark:text-claude-muted-dark outline-none cursor-not-allowed select-none" 
+                        className="w-full px-4 py-3 pr-12 rounded-xl bg-claude-surface2-light/60 dark:bg-claude-surface2-dark/60 border border-claude-border-light dark:border-claude-border-dark text-[13px] font-medium text-claude-text-light/80 dark:text-claude-text-dark/80 outline-none cursor-not-allowed select-none"
                       />
                       <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-claude-surface2-light dark:bg-white/10 text-claude-muted-light border border-claude-border-light/60 dark:border-white/10">
                         {currentUser ? 'Verified OAuth' : 'Guest'}

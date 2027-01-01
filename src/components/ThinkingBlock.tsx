@@ -16,7 +16,7 @@ export const ThinkingBlock: React.FC<ThinkingBlockProps> = ({ thinking }) => {
   return (
     <motion.div
       layout
-      className={`my-3 overflow-hidden rounded-[15px] border text-sm ${
+      className={`my-3 overflow-hidden rounded-lg border text-sm ${
         thinking.isStreaming
           ? 'border-claude-terracotta/25 bg-claude-terracotta/[0.035]'
           : 'border-claude-border-light bg-claude-surface-light/70 dark:border-claude-border-dark dark:bg-claude-surface-dark/70'
@@ -29,7 +29,7 @@ export const ThinkingBlock: React.FC<ThinkingBlockProps> = ({ thinking }) => {
         className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-claude-surface2-light/70 dark:hover:bg-claude-surface2-dark/70"
       >
         <span className="flex min-w-0 items-center gap-2.5">
-          <span className={`relative flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] ${
+          <span className={`relative flex h-7 w-7 shrink-0 items-center justify-center rounded-sm ${
             thinking.isStreaming
               ? 'bg-claude-terracotta/10 text-claude-terracotta'
               : 'bg-claude-surface2-light text-claude-muted-light dark:bg-claude-surface2-dark dark:text-claude-muted-dark'
@@ -37,7 +37,7 @@ export const ThinkingBlock: React.FC<ThinkingBlockProps> = ({ thinking }) => {
             {thinking.isStreaming ? <Cpu className="h-3.5 w-3.5" /> : <Brain className="h-3.5 w-3.5" />}
             {thinking.isStreaming && (
               <motion.span
-                className="absolute inset-0 rounded-[9px] border border-claude-terracotta/25"
+                className="absolute inset-0 rounded-sm border border-claude-terracotta/25"
                 animate={reducedMotion ? undefined : { opacity: [0.2, 0.8, 0.2], scale: [1, 1.08, 1] }}
                 transition={{ duration: 1.8, repeat: Infinity }}
               />
@@ -63,7 +63,7 @@ export const ThinkingBlock: React.FC<ThinkingBlockProps> = ({ thinking }) => {
         <motion.span
           animate={reducedMotion ? undefined : { rotate: isExpanded ? 180 : 0 }}
           transition={{ type: 'spring', stiffness: 300, damping: 26 }}
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[8px] text-claude-muted-light dark:text-claude-muted-dark"
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-sm text-claude-muted-light dark:text-claude-muted-dark"
         >
           <ChevronDown className="h-3.5 w-3.5" />
         </motion.span>

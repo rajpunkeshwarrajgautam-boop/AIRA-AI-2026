@@ -80,7 +80,7 @@
 
 .aira-prose h1, .aira-prose h2, .aira-prose h3, .aira-prose h4 {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 500;
   letter-spacing: -0.02em;
   color: var(--text-primary);
   margin-top: 1.8rem;

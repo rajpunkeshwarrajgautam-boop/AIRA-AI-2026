@@ -97,7 +97,7 @@ export const GenUIModal: React.FC<GenUIModalProps> = ({ isOpen, onClose }) => {
 
   return !isOpen ? null : (
     <div onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }} className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" role="dialog" aria-modal="true" aria-label="GenGUI Designer">
-      <div className="flex h-[85vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-zinc-700 bg-zinc-900 text-zinc-100 shadow-2xl">
+      <div className="flex h-[85vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-zinc-700 bg-zinc-900 text-zinc-100 aira-card-elev-3">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-zinc-700 px-6 py-4">
           <div className="flex items-center gap-3">

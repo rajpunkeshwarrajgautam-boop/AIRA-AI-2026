@@ -137,41 +137,41 @@ export const GreetingScreen: React.FC<GreetingScreenProps> = ({
   }, { scope: containerRef });
 
   return (
-    <div 
-      ref={containerRef} 
-      className="aira-editorial-greeting flex-none min-h-full w-full min-w-0 max-w-[760px] mx-auto px-4 sm:px-8 py-6 sm:py-10 md:py-14 flex flex-col items-center justify-center select-none text-center"
+    <div
+      ref={containerRef}
+      className="aira-editorial-greeting flex-none min-h-full w-full min-w-0 max-w-[800px] mx-auto px-6 sm:px-8 py-6 sm:py-10 md:py-16 flex flex-col items-center justify-center select-none text-center"
     >
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-claude-surface-light dark:bg-claude-surface-dark border border-claude-border-light dark:border-claude-border-dark shadow-sm flex items-center gap-2 text-xs font-sans text-claude-text-light dark:text-claude-text-dark animate-fade-in">
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full bg-claude-surface-light dark:bg-claude-surface-dark border border-claude-border-light dark:border-claude-border-dark aira-card-elev-1 flex items-center gap-2 text-sm font-sans text-claude-text-light dark:text-claude-text-dark animate-fade-in">
           <Zap className="w-3.5 h-3.5 text-claude-terracotta" />
           <span>{toastMessage}</span>
         </div>
       )}
 
       {/* Aira Neural Cognition Knot with Ambient Aura Glow */}
-      <div 
+      <div
         onClick={handleEmblemClick}
-        className="claude-fade-up relative cursor-pointer mb-7 flex items-center justify-center active:scale-95 transition-transform duration-200"
+        className="claude-fade-up relative cursor-pointer mb-4 sm:mb-6 flex items-center justify-center active:scale-95 transition-transform duration-200"
         title="Aira Intelligence"
       >
         <div className="aura-ambient-glow" />
-        <div className="relative z-10">
+        <div className="relative z-10 max-w-[120px] sm:max-w-none">
           <AiraMark size="hero" isAnimated={true} />
         </div>
       </div>
 
       {/* Literary Newsreader Serif Dynamic Greeting Headline */}
-      <h1 
-        className="claude-fade-up font-serif font-normal text-[clamp(2.25rem,5vw,3.5rem)] text-claude-text-light dark:text-claude-text-dark tracking-[-0.035em] leading-[1.08] mb-4 max-w-3xl"
+      <h1
+        className="claude-fade-up font-serif font-normal text-[clamp(2rem,5vw,3.25rem)] text-claude-text-light dark:text-claude-text-dark tracking-[-0.035em] leading-[1.1] mb-4 sm:mb-6 max-w-3xl"
         style={{ textWrap: 'balance' }}
       >
         {dynamicGreetingTitle}
       </h1>
 
       {/* Dynamic Situation Subtitle */}
-      <p 
-        className="claude-fade-up text-sm sm:text-base text-claude-muted-light dark:text-claude-muted-dark font-sans leading-[1.55] mb-8 max-w-xl"
+      <p
+        className="claude-fade-up text-base sm:text-lg text-claude-muted-light dark:text-claude-muted-dark font-sans leading-[1.6] mb-5 sm:mb-8 max-w-2xl"
         style={{ textWrap: 'balance' }}
       >
         {dynamicSubtitle}
@@ -181,14 +181,21 @@ export const GreetingScreen: React.FC<GreetingScreenProps> = ({
       {recentChat && onSelectChat && (
         <button
           onClick={() => onSelectChat(recentChat.id)}
-          className="claude-fade-up group inline-flex max-w-full items-center gap-2 text-xs text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-accentInk transition-colors"
+          className="claude-fade-up group inline-flex max-w-full items-center gap-2.5 min-h-12 min-w-12 rounded-lg px-3 py-1.5 text-sm text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-accentInk hover:bg-claude-surface2-light dark:hover:bg-claude-surface2-dark transition-colors"
         >
-          <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+          <RotateCcw className="w-4 h-4 shrink-0" />
           <span className="shrink-0">Continue:</span>
           <span className="truncate font-medium">{recentChat.title}</span>
-          <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+          <ArrowUpRight className="w-4 h-4 shrink-0" />
         </button>
       )}
+
+      {/* Legal links for unauthenticated guests — explicit mb to avoid mt-auto flex push */}
+      <div className="mb-3 flex items-center gap-2.5 text-[11px] text-claude-muted-light dark:text-claude-muted-dark">
+        <a href="/privacy" target="_blank" rel="noopener noreferrer" className="hover:text-claude-text-light dark:hover:text-white transition-colors underline-offset-2 hover:underline">Privacy Policy</a>
+        <span className="text-claude-border-light dark:text-claude-border-dark">·</span>
+        <a href="/terms" target="_blank" rel="noopener noreferrer" className="hover:text-claude-text-light dark:hover:text-white transition-colors underline-offset-2 hover:underline">Terms of Service</a>
+      </div>
 
     </div>
   );

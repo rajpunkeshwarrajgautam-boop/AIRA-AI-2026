@@ -294,6 +294,30 @@ export async function handleBffSignUpOtpVerify(req: Request, res: Response): Pro
       })
 
       if (!signInRes.ok) {
+        // Existing user without a Neon Auth password (e.g. OAuth-only account).
+        // Cannot authenticate via password — send a magic-link fallback so the user
+        // can set a password and complete sign-in in a follow-up step.
+        try {
+          const resetRes = await fetch(`${baseUrl}/sign-in/magic-link`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Origin': clientOrigin
+            },
+            body: JSON.stringify({ email: trimmedEmail })
+          })
+
+          if (resetRes.ok) {
+            res.status(200).json({
+              status: 'MAGIC_LINK_SENT',
+              message: 'A sign-in link has been sent to your email. Use it to set a password and continue.'
+            })
+            return
+          }
+        } catch {
+          // Non-blocking — fall through below
+        }
+
         res.status(400).json({ error: 'Authentication failed. Please try again.' })
         return
       }

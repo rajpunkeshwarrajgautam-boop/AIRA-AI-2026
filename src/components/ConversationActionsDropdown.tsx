@@ -143,7 +143,7 @@ export const ConversationActionsDropdown: React.FC<ConversationActionsDropdownPr
           exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: -4 }}
           transition={reducedMotion ? { duration: 0.12 } : { type: 'spring', stiffness: 340, damping: 27, mass: 0.72 }}
           style={{ position: 'fixed', top: position.top, left: position.left, width: MENU_WIDTH }}
-          className="z-[120] rounded-[14px] border border-claude-border-light dark:border-claude-border-dark bg-white/95 dark:bg-stone-900/95 p-1.5 shadow-lg dark:shadow-lg backdrop-blur-xl"
+          className="z-[120] rounded-lg border border-claude-border-light dark:border-claude-border-dark bg-white/95 dark:bg-stone-900/95 p-1.5 shadow-lg dark:shadow-lg backdrop-blur-xl"
           onClick={event => event.stopPropagation()}
         >
           <AnimatePresence mode="wait" initial={false}>
@@ -166,12 +166,12 @@ export const ConversationActionsDropdown: React.FC<ConversationActionsDropdownPr
                     onBlur={() => setActiveAction(current => current === id ? null : current)}
                     onClick={event => runAction(event, action)}
                     whileTap={reducedMotion ? undefined : { scale: 0.985 }}
-                    className="relative isolate flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-left text-[12px] font-medium outline-none transition-colors text-claude-text-light dark:text-claude-text-dark"
+                    className="relative isolate flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[12px] font-medium outline-none transition-colors text-claude-text-light dark:text-claude-text-dark"
                   >
                     {activeAction === id && (
                       <motion.span
                         layoutId={`conversation-action-highlight-${conversationId}`}
-                        className="absolute inset-0 -z-10 rounded-[10px] bg-claude-surface2-light dark:bg-claude-surface2-dark"
+                        className="absolute inset-0 -z-10 rounded-md bg-claude-surface2-light dark:bg-claude-surface2-dark"
                         transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 32 }}
                       />
                     )}
@@ -195,7 +195,7 @@ export const ConversationActionsDropdown: React.FC<ConversationActionsDropdownPr
                     setDeleteArmed(true);
                   }}
                   whileTap={reducedMotion ? undefined : { scale: 0.985 }}
-                  className="flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-left text-[12px] font-medium text-red-500 dark:text-red-400 outline-none hover:bg-red-50 dark:hover:bg-red-500/10"
+                  className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[12px] font-medium text-red-500 dark:text-red-400 outline-none hover:bg-red-50 dark:hover:bg-red-500/10"
                 >
                   <Trash2 className="h-3.5 w-3.5 shrink-0" />
                   <span>Delete</span>
@@ -229,7 +229,7 @@ export const ConversationActionsDropdown: React.FC<ConversationActionsDropdownPr
                       event.stopPropagation();
                       setDeleteArmed(false);
                     }}
-                    className="flex flex-1 items-center justify-center gap-1.5 rounded-[10px] px-2.5 py-2 text-[12px] font-medium text-claude-muted-light dark:text-claude-muted-dark hover:bg-claude-surface2-light dark:hover:bg-claude-surface2-dark"
+                    className="flex flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 py-2 text-[12px] font-medium text-claude-muted-light dark:text-claude-muted-dark hover:bg-claude-surface2-light dark:hover:bg-claude-surface2-dark"
                   >
                     <X className="h-3.5 w-3.5" />
                     Cancel
@@ -238,7 +238,7 @@ export const ConversationActionsDropdown: React.FC<ConversationActionsDropdownPr
                     type="button"
                     onClick={event => runAction(event, onDelete)}
                     whileTap={reducedMotion ? undefined : { scale: 0.97 }}
-                    className="flex flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-red-500 px-2.5 py-2 text-[12px] font-semibold text-white shadow-sm hover:bg-red-600"
+                    className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-red-500 px-2.5 py-2 text-[12px] font-semibold text-white shadow-sm hover:bg-red-600"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     Delete
@@ -263,7 +263,7 @@ export const ConversationActionsDropdown: React.FC<ConversationActionsDropdownPr
         aria-controls={isOpen ? menuId : undefined}
         onClick={toggleMenu}
         whileTap={reducedMotion ? undefined : { scale: 0.9 }}
-        className={`rounded-lg min-h-10 min-w-10 sm:min-h-7 sm:min-w-7 flex items-center justify-center p-1.5 outline-none transition-colors ${
+        className={`rounded-lg min-h-11 min-w-11 sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center p-1.5 outline-none transition-colors ${
           isOpen
             ? 'bg-claude-surface2-light dark:bg-claude-surface2-dark text-claude-text-light dark:text-white'
             : 'hover:bg-claude-surface2-light dark:hover:bg-claude-surface2-dark'

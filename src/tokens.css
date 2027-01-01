@@ -6,7 +6,7 @@
   --space-sm: 12px;
   --space-md: 16px;
   --space-lg: 24px;
-  --space-xl: 40px;
+  --space-xl: 32px;
   --space-2xl: 64px;
   --space-3xl: 96px;
   --space-4xl: 144px;
@@ -1013,4 +1013,98 @@ html.dark[data-theme="vanguard-monolith"],
   --v3-panel-max: 760px;
   --v3-panel-default: 480px;
   --v3-focus-outline: var(--color-focus);
+}
+
+/* AdminRBACModal design token aliases */
+.admin-rbac-modal {
+  --modal-label-text: #334155;
+  --modal-border: var(--border-color);
+  --modal-slate400: #cbd5e1;
+  --modal-text-muted: var(--text-muted);
+  --modal-bg-surface: var(--bg-main);
+  --modal-primary-blue: #3b82f6;
+  --modal-danger-red: #dc2626;
+  --modal-danger-bg: #fee2e2;
+  --modal-secondary-bg: #f1f5f9;
+  --modal-secondary-text: #475569;
+}
+
+/* ==========================================================================
+   AIRA COMPONENT DESIGN TOKENS — Phase C
+   Unified component surface for consistent buttons, inputs, badges, cards,
+   focus rings, and elevation across all frontend surfaces.
+   ========================================================================== */
+
+/* Line-height scale */
+:root {
+  --leading-none: 1;
+  --leading-tight: 1.25;
+  --leading-base: 1.55;
+  --leading-loose: 1.75;
+}
+
+/* Font-weight scale */
+:root {
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+}
+
+/* Button component tokens */
+:root {
+  --btn-height-sm: 32px;
+  --btn-height-md: 40px;
+  --btn-height-lg: 48px;
+  --btn-padding-inline-sm: 12px;
+  --btn-padding-inline-md: 16px;
+  --btn-padding-inline-lg: 24px;
+  --btn-font-size-sm: var(--text-xs);
+  --btn-font-size-md: var(--text-sm);
+  --btn-font-size-lg: var(--text-md);
+  --btn-font-weight: var(--font-weight-semibold);
+  --btn-radius: var(--radius-card);
+  --btn-focus-ring: 2px solid var(--color-focus);
+  --btn-focus-offset: 2px;
+  --btn-transition: all 140ms var(--ease-out);
+}
+
+/* Input component tokens */
+:root {
+  --input-height: 40px;
+  --input-padding-inline: 12px;
+  --input-radius: var(--radius-card);
+  --input-focus-ring: 2px solid var(--color-focus);
+  --input-focus-offset: 1px;
+}
+
+/* Badge component tokens */
+:root {
+  --badge-height: 24px;
+  --badge-padding-inline: 8px;
+  --badge-radius: var(--radius-pill);
+  --badge-font-size: var(--text-xs);
+  --badge-font-weight: var(--font-weight-medium);
+}
+
+/* Card elevation scale */
+:root {
+  --elev-1: 0 0 0 1px rgba(45, 40, 30, 0.06), 0 1px 2px rgba(45, 40, 30, 0.03);
+  --elev-2: 0 0 0 1px rgba(45, 40, 30, 0.06), 0 4px 12px rgba(45, 40, 30, 0.04);
+  --elev-3: 0 0 0 1px rgba(45, 40, 30, 0.06), 0 8px 24px rgba(45, 40, 30, 0.06);
+  --elev-hover: 0 0 0 1px rgba(45, 40, 30, 0.08), 0 12px 28px rgba(45, 40, 30, 0.08);
+}
+
+/* Focus ring tokens */
+:root {
+  --focus-ring-width: 2px;
+  --focus-ring-color: var(--color-focus);
+  --focus-ring-offset: 2px;
+  --focus-ring-inset: -2px;
+}
+
+/* Component transition defaults */
+:root {
+  --comp-transition-colors: color 140ms var(--ease-out);
+  --comp-transition-all: all 140ms var(--ease-out);
+  --comp-transition-transform: transform 140ms var(--ease-out);
 }

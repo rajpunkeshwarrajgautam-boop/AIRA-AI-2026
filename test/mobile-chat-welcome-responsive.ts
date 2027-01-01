@@ -23,7 +23,7 @@ async function main() {
           messages: [{ id: 'saved-reply', role: 'assistant', timestamp: now,
             content: 'Saved response.\n\nSecond paragraph.\n\n- First item\n- Second item\n\n> Quotation\n\n| Column | Value |\n|---|---|\n| Test | $x^2$ |\n\n```js\nconst value = 1;\n```' }],
         };
-        localStorage.setItem('aira_conversations_v1', JSON.stringify([conversation]));
+        localStorage.setItem('aira_conversations_guest_v1', JSON.stringify([conversation]));
         localStorage.setItem('aira_active_chat_id_v1', conversation.id);
         localStorage.setItem('aira_settings_v1', JSON.stringify({ theme: 'light', aestheticPreset: 'default', activeModel: 'aira-auto', extendedThinking: true }));
       });
@@ -36,13 +36,13 @@ async function main() {
       assert.equal(await page.locator('main textarea').inputValue(), '');
       // Existing guest settings may contain Auto; the first render must be usable without manual selection.
       assert.match(await page.locator('[aria-haspopup="listbox"]').innerText(), /Aira Fast/, 'Guest default must be an entitled model');
-      const history = await page.evaluate(() => localStorage.getItem('aira_conversations_v1'));
+      const history = await page.evaluate(() => localStorage.getItem('aira_conversations_guest_v1'));
       for (let visit = 0; visit < 2; visit++) {
         await page.reload();
         await page.locator('main textarea').waitFor();
         assert.equal(await page.locator('.aira-prose').count(), 0, 'Root reload must show welcome when no chat is active');
         assert.match(await page.locator('[aria-haspopup="listbox"]').innerText(), /Aira Fast/, 'Guest reload must retain safe effective model');
-        assert.equal(await page.evaluate(() => localStorage.getItem('aira_conversations_v1')), history,
+        assert.equal(await page.evaluate(() => localStorage.getItem('aira_conversations_guest_v1')), history,
           'Reload changes history or creates an empty conversation');
       }
 

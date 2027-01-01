@@ -85,6 +85,7 @@ export default {
         'claude-card-hover': '0 0 0 1px rgba(255, 107, 90, 0.25), 0 4px 16px -2px rgba(10, 10, 10, 0.08)',
         'claude-popup': '0 0 0 1px rgba(10, 10, 10, 0.08), 0 20px 50px -10px rgba(0, 0, 0, 0.16)',
         'claude-popup-dark': '0 0 0 1px rgba(255, 250, 240, 0.1), 0 20px 50px -10px rgba(0, 0, 0, 0.6)',
+      radius: { xs: '6px', sm: '8px', md: '12px', lg: '16px', xl: '24px' },
       },
       keyframes: {
         shimmer: {
