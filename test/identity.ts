@@ -59,7 +59,7 @@ async function startApiServer() {
   console.log('Starting identity test API server on port', API_PORT);
   apiServer = spawn('npx', ['tsx', 'apps/api/src/index.ts'], {
     env: { ...process.env, PORT: String(API_PORT), NODE_ENV: 'test' },
-    stdio: 'inherit',
+    stdio: 'pipe',
     shell: true,
   });
   for (let i = 0; i < 30; i++) {
@@ -74,7 +74,16 @@ async function startApiServer() {
 }
 
 function killApiServer() {
-  if (apiServer) { apiServer.kill('SIGKILL'); apiServer = null; }
+  if (apiServer) {
+    // Force-terminate the server process without blocking on taskkill.
+    // On Windows, SIGKILL maps to TerminateProcess which ends immediately.
+    try {
+      apiServer.kill('SIGKILL');
+    } catch {
+      /* ignore */
+    }
+    apiServer = null;
+  }
 }
 
 async function runIdentityTests() {

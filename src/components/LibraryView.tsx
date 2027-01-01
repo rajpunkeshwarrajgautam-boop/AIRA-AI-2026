@@ -246,7 +246,7 @@ export const LibraryView: React.FC = () => {
           </button>
           <button
             onClick={() => setIsIngestOpen(true)}
-            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-claude-terracotta hover:opacity-90 text-white font-medium text-xs shadow-sm shadow-claude-terracotta/20 transition-transform duration-150 motion-reduce:transition-none active:scale-95"
+            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-claude-terracotta hover:opacity-90 text-white font-medium text-xs aira-card-elev-1 aira-focus-ring shadow-claude-terracotta/20 transition-transform duration-150 motion-reduce:transition-none active:scale-95"
           >
             <Plus className="w-4 h-4" />
             <span>Ingest Document</span>
@@ -261,7 +261,7 @@ export const LibraryView: React.FC = () => {
             onClick={() => setActiveTab('sources')}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors duration-150 ${
               activeTab === 'sources'
-                ? 'bg-claude-terracotta text-white shadow-sm'
+                ? 'bg-claude-terracotta text-white aira-card-elev-1 aira-focus-ring'
                 : 'text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light'
             }`}
           >
@@ -271,7 +271,7 @@ export const LibraryView: React.FC = () => {
             onClick={() => setActiveTab('memories')}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors duration-150 ${
               activeTab === 'memories'
-                ? 'bg-claude-terracotta text-white shadow-sm'
+                ? 'bg-claude-terracotta text-white aira-card-elev-1 aira-focus-ring'
                 : 'text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light'
             }`}
           >
@@ -281,7 +281,7 @@ export const LibraryView: React.FC = () => {
             onClick={() => setActiveTab('graph')}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors duration-150 ${
               activeTab === 'graph'
-                ? 'bg-claude-terracotta text-white shadow-sm'
+                ? 'bg-claude-terracotta text-white aira-card-elev-1 aira-focus-ring'
                 : 'text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light'
             }`}
           >
@@ -360,7 +360,7 @@ export const LibraryView: React.FC = () => {
                   searchResults.map((res) => (
                     <div
                       key={res.chunk.id}
-                      className="p-4 rounded-xl bg-claude-surface-light dark:bg-claude-surface-dark border border-claude-border-light dark:border-claude-border-dark shadow-sm hover:border-claude-terracotta/40 transition-colors duration-150"
+                      className="p-4 rounded-xl bg-claude-surface-light dark:bg-claude-surface-dark border border-claude-border-light dark:border-claude-border-dark aira-card-elev-1 hover:border-claude-terracotta/40 transition-colors duration-150"
                     >
                       <div className="flex items-center justify-between gap-2 mb-2">
                         <span className="font-medium text-xs text-claude-accentInk">
@@ -388,7 +388,7 @@ export const LibraryView: React.FC = () => {
                 </p>
                 <button
                   onClick={() => setIsIngestOpen(true)}
-                  className="px-4 py-2 rounded-xl bg-claude-terracotta hover:opacity-90 text-white font-medium text-xs shadow-sm transition-colors duration-150"
+                  className="px-4 py-2 rounded-xl bg-claude-terracotta hover:opacity-90 text-white font-medium text-xs aira-card-elev-1 aira-focus-ring transition-colors duration-150"
                 >
                   Ingest First Document
                 </button>
@@ -399,7 +399,7 @@ export const LibraryView: React.FC = () => {
                   <motion.div
                     key={source.id}
                     layout
-                    className="p-4 rounded-xl bg-claude-surface-light dark:bg-claude-surface-dark border border-claude-border-light dark:border-claude-border-dark shadow-sm hover:border-claude-terracotta/40 hover:shadow-md transition-colors duration-150 flex flex-col justify-between"
+                    className="p-4 rounded-xl bg-claude-surface-light dark:bg-claude-surface-dark border border-claude-border-light dark:border-claude-border-dark aira-card-elev-1 hover:border-claude-terracotta/40 hover:shadow-md transition-colors duration-150 flex flex-col justify-between"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2 mb-2">
@@ -557,7 +557,7 @@ export const LibraryView: React.FC = () => {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-lg rounded-2xl bg-claude-surface-light dark:bg-claude-surface-dark border border-claude-border-light dark:border-claude-border-dark shadow-lg p-6"
+              className="w-full max-w-lg rounded-2xl bg-claude-surface-light dark:bg-claude-surface-dark border border-claude-border-light dark:border-claude-border-dark aira-card-elev-2 p-6"
             >
               <div className="flex items-center justify-between pb-4 border-b border-claude-border-light dark:border-claude-border-dark">
                 <h3 className="font-serif font-medium text-base">Ingest New Document</h3>
@@ -640,7 +640,7 @@ export const LibraryView: React.FC = () => {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-2xl bg-claude-surface-light dark:bg-claude-surface-dark border border-claude-border-light dark:border-claude-border-dark shadow-lg p-6"
+              className="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-2xl bg-claude-surface-light dark:bg-claude-surface-dark border border-claude-border-light dark:border-claude-border-dark aira-card-elev-2 p-6"
             >
               <div className="flex items-start justify-between pb-4 border-b border-claude-border-light dark:border-claude-border-dark">
                 <div>
