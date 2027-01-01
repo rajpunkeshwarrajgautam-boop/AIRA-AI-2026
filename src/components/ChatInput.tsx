@@ -257,7 +257,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 onClick={() => onWorkspaceModeChange('chat')}
                 aria-pressed={workspaceMode === 'chat'}
                 aria-label={compactViewport ? 'Chat mode' : undefined}
-                className={`min-h-10 min-w-10 flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-[11px] font-semibold transition-colors duration-150 aira-focus-ring ${
+                className={`min-w-10 min-h-10 flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-[11px] font-semibold transition-colors duration-150 aira-focus-ring ${
                   workspaceMode === 'chat'
                     ? 'bg-aira-blue text-white aira-card-elev-1'
                     : 'text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light dark:hover:text-white'
@@ -283,7 +283,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 }}
                 aria-pressed={workspaceMode === 'agent'}
                 aria-label={compactViewport ? 'Agent mode' : undefined}
-                className={`min-h-10 min-w-10 flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-[11px] font-semibold transition-colors duration-150 aira-focus-ring ${
+                className={`min-w-10 min-h-10 flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-[11px] font-semibold transition-colors duration-150 aira-focus-ring ${
                   workspaceMode === 'agent'
                     ? 'bg-aira-blue text-white aira-card-elev-1'
                     : 'text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light dark:hover:text-white'
