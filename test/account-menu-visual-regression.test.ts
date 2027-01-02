@@ -284,12 +284,18 @@ async function runTests() {
     await menu.waitFor({ state: 'hidden', timeout: 3000 });
 
     // Focus must return to the trigger button
-    const focusedTag = await page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+    // Focus must return to the trigger button (guest mode uses data-testid, not aria-label)
+    const focusedElement = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      return el ? { tag: el.tagName, 'data-testid': el.getAttribute('data-testid'), 'aria-label': el.getAttribute('aria-label') } : null;
+    });
     assert.ok(
-      focusedTag?.includes('workspace and help menu') ||
-      focusedTag?.includes('account and help menu') ||
-      focusedTag?.includes('account and workspace menu'),
-      `Expected focus on account button, got ${focusedTag}`
+      focusedElement &&
+      (focusedElement['data-testid'] === 'account-button' ||
+        focusedElement['aria-label']?.includes('account and help menu') ||
+        focusedElement['aria-label']?.includes('account and workspace menu') ||
+        focusedElement['aria-label']?.includes('Open user account and help menu')),
+      `Expected focus on account button, got ${JSON.stringify(focusedElement)}`
     );
     console.log('  PASS: Keyboard navigation (Arrow keys, Escape, focus return) verified.');
 

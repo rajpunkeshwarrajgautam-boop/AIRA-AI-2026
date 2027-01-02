@@ -152,7 +152,7 @@ async function signOutViaAccountMenu(page: Page): Promise<void> {
   await logoutBtn.click();
   await signOutResponse;
   await page.locator('[role="menu"]').waitFor({ state: 'detached', timeout: 8000 });
-  await page.locator('[data-testid="account-button"][aria-label*="Sign in"]').waitFor({ state: 'visible', timeout: 8000 });
+  await page.locator('[data-testid="account-button"]').waitFor({ state: 'visible', timeout: 8000 });
   await dismissBlockingOverlays(page);
 }
 

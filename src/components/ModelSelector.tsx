@@ -69,7 +69,6 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
   const [menuBounds, setMenuBounds] = useState<{
     left: number; top: number; width: number; maxHeight: number;
   } | null>(null);
-  const bottomSheetRef = useRef<HTMLDivElement>(null);
   const [isMobileViewport, setIsMobileViewport] = useState(false);
   const reducedMotion = useReducedMotion();
   const activeModelInfo = AVAILABLE_MODELS.find(model => model.id === currentModel) || AVAILABLE_MODELS[0];
@@ -136,8 +135,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
     if (!isOpen) return;
     const handlePointer = (event: PointerEvent) => {
       if (!containerRef.current?.contains(event.target as Node) &&
-          !menuRef.current?.contains(event.target as Node) &&
-          !bottomSheetRef.current?.contains(event.target as Node)) setIsOpen(false);
+          !menuRef.current?.contains(event.target as Node)) setIsOpen(false);
     };
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -161,14 +159,19 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
   };
 
   const revealOption = (option: HTMLButtonElement) => {
-    const menu = menuRef.current;
-    if (!menu) return;
-    const bounds = menu.getBoundingClientRect();
+    const listbox = option.closest<HTMLDivElement>('[role="listbox"]');
+    const listboxStyle = listbox ? getComputedStyle(listbox) : null;
+    const scrollable =
+      listbox && listboxStyle && (listboxStyle.overflowY === 'auto' || listboxStyle.overflowY === 'scroll')
+        ? listbox
+        : menuRef.current;
+    if (!scrollable) return;
+    const bounds = scrollable.getBoundingClientRect();
     const row = option.getBoundingClientRect();
-    const top = bounds.top + menu.clientTop + 8;
-    const bottom = bounds.top + menu.clientTop + menu.clientHeight - 8;
-    if (row.top < top) menu.scrollTop += row.top - top;
-    else if (row.bottom > bottom) menu.scrollTop += row.bottom - bottom;
+    const top = bounds.top + scrollable.clientTop + 8;
+    const bottom = bounds.top + scrollable.clientTop + scrollable.clientHeight - 8;
+    if (row.top < top) scrollable.scrollTop += row.top - top;
+    else if (row.bottom > bottom) scrollable.scrollTop += row.bottom - bottom;
   };
 
   return (
@@ -218,13 +221,14 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
         <AnimatePresence>
           {isOpen && (
             <motion.div
-              ref={bottomSheetRef}
+              ref={menuRef}
               data-testid="model-menu"
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
+              initial={reducedMotion ? { opacity: 0 } : { y: '100%' }}
+              animate={{ opacity: 1, y: 0 }}
               exit={{ y: '100%' }}
               transition={reducedMotion ? { duration: 0.12 } : { type: 'spring', stiffness: 400, damping: 30 }}
-              className="fixed left-0 bottom-0 right-0 z-[200] bg-claude-surface-light dark:bg-claude-surface-dark border-t border-claude-border-light dark:border-claude-border-dark shadow-2xl overflow-hidden aira-card-elev-3"
+              className="fixed left-0 bottom-0 right-0 z-[200] bg-claude-surface-light dark:bg-claude-surface-dark border-t border-claude-border-light dark:border-claude-border-dark shadow-2xl overflow-y-auto max-h-[85vh] overscroll-contain aira-card-elev-3 pb-2"
+              style={{ backgroundColor: 'var(--bg-main)' }}
             >
               <div className="flex justify-center py-2">
                 <div className="w-8 h-1.5 rounded-full bg-claude-border-light dark:bg-claude-border-dark" />
@@ -256,7 +260,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
                           : event.key === 'ArrowUp' ? (index + options.length - 1) % options.length : -1;
                         if (next >= 0) {
                           event.preventDefault();
-                          options[next]?.focus({ preventScroll: true });
+                          options[next]?.focus();
                         }
                       }}
                       onMouseEnter={() => setActiveRow(model.id)}
@@ -414,7 +418,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
                           : event.key === 'ArrowUp' ? (index + options.length - 1) % options.length : -1;
                         if (next >= 0) {
                           event.preventDefault();
-                          options[next]?.focus({ preventScroll: true });
+                          options[next]?.focus();
                         }
                       }}
                       onMouseEnter={() => setActiveRow(model.id)}

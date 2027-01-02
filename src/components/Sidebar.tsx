@@ -361,7 +361,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             className={`flex min-h-11 min-w-0 flex-1 items-center rounded-md px-2 text-left transition-colors aira-focus-ring ${isDesktop && effectiveCollapsed ? 'justify-center' : 'text-sm font-medium tracking-tight'}`}
           >
             <MessageSquareText className="mr-2.5 h-4.5 w-4.5 shrink-0 opacity-70" aria-hidden="true" />
-            {!isDesktop || !effectiveCollapsed && <span className="min-w-0 flex-1 truncate">{c.title}</span>}
+            {(!isDesktop || !effectiveCollapsed) && <span className="min-w-0 flex-1 truncate">{c.title}</span>}
           </button>
         )}
         <ConversationActionsDropdown
@@ -411,7 +411,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <div className="shrink-0 p-6 pb-4 flex items-center justify-between">
               <div className="flex items-center space-x-3 min-w-0">
                 <AiraMark size="md" isAnimated={true} motionConcept="a" />
-                {!isDesktop || !effectiveCollapsed && (
+                {(!isDesktop || !effectiveCollapsed) && (
                   <div>
                     <div className="font-serif font-normal text-[28px] tracking-tight text-claude-text-light dark:text-claude-text-dark leading-none">Aira</div>
                   </div>
@@ -438,9 +438,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button onClick={handleNewChatMobile} className={`w-full min-h-12 flex items-center px-4 py-3 rounded-xl bg-claude-terracotta-hover hover:bg-claude-terracotta text-claude-onAccent transition-colors active:scale-[0.99] group aira-focus-ring ${isDesktop && effectiveCollapsed ? 'justify-center' : 'justify-between'}`}>
                 <div className="flex items-center space-x-3">
                   <Plus className="w-4.5 h-4.5" />
-                  {!isDesktop || !effectiveCollapsed && <span>Start new chat</span>}
+                  {(!isDesktop || !effectiveCollapsed) && <span>Start new chat</span>}
                 </div>
-                {!isDesktop || !effectiveCollapsed && <kbd className="text-[11px] font-mono px-1.5 py-0.5 rounded border border-current/20 bg-black/5">Ctrl N</kbd>}
+                {(!isDesktop || !effectiveCollapsed) && <kbd className="text-[11px] font-mono px-1.5 py-0.5 rounded border border-current/20 bg-black/5">Ctrl N</kbd>}
               </button>
             </div>
 
@@ -453,9 +453,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
             >
               <span className="flex items-center gap-3">
                 <FolderGit2 className="w-4.5 h-4.5 text-claude-accentInk" />
-                {!isDesktop || !effectiveCollapsed && <span>Projects</span>}
+                {(!isDesktop || !effectiveCollapsed) && <span>Projects</span>}
               </span>
-              {!isDesktop || !effectiveCollapsed && (
+              {(!isDesktop || !effectiveCollapsed) && (
                 <span className="text-[11px] font-bold px-2.5 py-1 rounded-md bg-claude-surface2-light dark:bg-claude-surface2-dark text-claude-muted-light dark:text-claude-muted-dark">
                   {projects.length}
                 </span>
@@ -472,9 +472,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
             >
               <span className="aira-v3-agent-link-leading">
                 <Bot size={18} aria-hidden="true" />
-                {!isDesktop || !effectiveCollapsed && <span>Agent workspace</span>}
+                {(!isDesktop || !effectiveCollapsed) && <span>Agent workspace</span>}
               </span>
-              {!isDesktop || !effectiveCollapsed && <ChevronRight size={17} aria-hidden="true" />}
+              {(!isDesktop || !effectiveCollapsed) && <ChevronRight size={17} aria-hidden="true" />}
             </button>
           </div>
           <div className={`px-4 pt-5 pb-3 ${isDesktop && effectiveCollapsed ? 'justify-center' : ''}`}>
@@ -488,7 +488,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               >
                 <Search className="w-4.5 h-4.5" />
               </button>
-              {!isDesktop || !effectiveCollapsed && (
+              {(!isDesktop || !effectiveCollapsed) && (
                 <input
                   type="text"
                   aria-label="Search workspace conversations"
@@ -505,7 +505,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 />
               )}
             </div>
-            {!isDesktop || !effectiveCollapsed && <p className="aira-v3-search-hint">Search chats and messages · Enter</p>}
+            {(!isDesktop || !effectiveCollapsed) && <p className="aira-v3-search-hint">Search chats and messages · Enter</p>}
           </div>
 
           <div className="px-4 pt-4 pb-5">
@@ -516,8 +516,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     <motion.div animate={{ rotate: starredExpanded ? 0 : -90 }} transition={{ type: "spring", stiffness: 200, damping: 20 }}>
                       <ChevronDown className="w-4 h-4" />
                     </motion.div>
-                    {!isDesktop || !effectiveCollapsed && <span>Bookmarked</span>}
-                    {!isDesktop || !effectiveCollapsed && <span className="text-[11px] tabular-nums font-mono bg-claude-surface2-light dark:bg-claude-surface2-dark px-2 py-1 rounded-md ml-auto">{starred.length}</span>}
+                    {(!isDesktop || !effectiveCollapsed) && <span>Bookmarked</span>}
+                    {(!isDesktop || !effectiveCollapsed) && <span className="text-[11px] tabular-nums font-mono bg-claude-surface2-light dark:bg-claude-surface2-dark px-2 py-1 rounded-md ml-auto">{starred.length}</span>}
                   </button>
                   <AnimatePresence initial={false}>
                     {starredExpanded && (
@@ -539,7 +539,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               )}
               {grouped.map(group => (
                 <div key={group.title}>
-                  {!isDesktop || !effectiveCollapsed && <div className="px-4 py-2 text-sm font-semibold text-claude-muted-light dark:text-claude-muted-dark">{group.title}</div>}
+                  {(!isDesktop || !effectiveCollapsed) && <div className="px-4 py-2 text-sm font-semibold text-claude-muted-light dark:text-claude-muted-dark">{group.title}</div>}
                   <div className="mt-1 space-y-1">{group.list.map(renderChatItem)}</div>
                 </div>
               ))}
@@ -570,7 +570,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                               ? 'bg-emerald-500'
                               : 'bg-stone-400'
                   }`} />
-                  {!isDesktop || !effectiveCollapsed && (
+                  {(!isDesktop || !effectiveCollapsed) && (
                     <span className="text-[11px] font-bold text-claude-text-light dark:text-white truncate">
                       {entitlementState === 'pending'
                         ? 'Resolving plan...'
@@ -586,7 +586,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     </span>
                   )}
                 </div>
-                {!isDesktop || !effectiveCollapsed && (
+                {(!isDesktop || !effectiveCollapsed) && (
                   <span className="text-[10px] font-bold text-claude-accentInk group-hover:underline flex items-center gap-0.5 shrink-0">
                     <span>Usage</span>
                     <ChevronDown className="w-3 h-3 -rotate-90" />
@@ -602,7 +602,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   data-testid="account-button"
                   aria-haspopup="menu"
                   aria-expanded={isAccountMenuOpen}
-                  aria-label={neonUser ? "Open user account and help menu" : "Sign in to account and workspace menu"}
+                  aria-label={neonUser ? "Open user account and help menu" : undefined}
                   onClick={() => setIsAccountMenuOpen(prev => !prev)}
                   className={`flex w-full min-w-0 items-center ${isDesktop && effectiveCollapsed ? 'justify-center' : 'space-x-2.5'} p-2.5 rounded-xl hover:bg-claude-surface-light dark:hover:bg-claude-surface-dark border border-claude-border-light/60 dark:border-claude-border-dark/60 transition-transform duration-150 motion-reduce:transition-none text-left active:scale-[0.98] aira-focus-ring`}
                 >
@@ -615,7 +615,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       <ShieldCheck className="w-3.5 h-3.5" />
                     )}
                   </div>
-                  {!isDesktop || !effectiveCollapsed && (
+                  {(!isDesktop || !effectiveCollapsed) && (
                     <div className="min-w-0 flex-1">
                       <div className="text-sm font-bold text-claude-text-light dark:text-white tracking-tight truncate">
                         {neonUser ? neonUser.name || neonUser.email || 'Authenticated User' : 'Guest Workspace'}
@@ -717,7 +717,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </div>
 
               <div className={`flex items-center justify-between gap-2 px-1 ${isDesktop && effectiveCollapsed ? 'justify-center' : ''}`}>
-                {!isDesktop || !effectiveCollapsed && <span className="text-xs font-semibold text-claude-muted-light dark:text-claude-muted-dark">Theme</span>}
+                {(!isDesktop || !effectiveCollapsed) && <span className="text-xs font-semibold text-claude-muted-light dark:text-claude-muted-dark">Theme</span>}
                 <ThemeToggle theme={settings.theme} onChange={(t) => onUpdateSettings({ theme: t })} />
               </div>
             </div>

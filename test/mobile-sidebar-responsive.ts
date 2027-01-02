@@ -285,7 +285,7 @@ async function main() {
 
     // Real mobile hit testing: the portaled account menu must sit above the drawer,
     // and the authentication modal must take over when a guest chooses sign-in.
-    await page.getByRole('button', { name: 'Sign in to account and workspace menu' }).click();
+    await page.getByTestId('account-button').click();
     await page.getByTestId('account-menu-signin').click();
     const authDialog = page.getByRole('dialog', { name: 'Account Authentication' });
     await authDialog.waitFor({ state: 'visible', timeout: 7000 });

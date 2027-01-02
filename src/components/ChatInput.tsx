@@ -176,7 +176,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   };
 
   return (
-    <div className="aira-composer mx-auto w-full min-w-0 max-w-full sm:max-w-3xl px-[clamp(0.75rem,3vw,1.5rem)] pb-4 sm:pb-6" ref={controlsRef}>
+    <div id="aira-chat-input" className="aira-composer mx-auto w-full min-w-0 max-w-full sm:max-w-3xl px-[clamp(0.75rem,3vw,1.5rem)] pb-4 sm:pb-6" ref={controlsRef}>
       <motion.div
         layout={!reducedMotion}
         className="aira-composer-card overflow-visible rounded-xl border border-claude-border-light bg-claude-surface-light aira-card-elev-1 transition-all duration-150 focus-within:border-claude-terracotta focus-within:ring-2 focus-within:ring-claude-terracotta/40 dark:border-claude-border-dark dark:bg-claude-surface-dark dark:focus-within:border-claude-terracotta/80 dark:focus-within:ring-claude-terracotta/30"
@@ -299,7 +299,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                 {(userTier === 'guest' || userTier === 'free') && (
                   <span
                     data-testid="chat-mode-agent-locked"
-                    className="flex items-center gap-0.5 rounded px-1.5 py-0.5 text-xs font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                    className="flex items-center gap-0.5 rounded px-1.5 py-0.5 text-xs font-semibold bg-amber-500/15 text-amber-900 dark:text-amber-100"
                   >
                     <Lock className="w-2.5 h-2.5" />
                     <span className="max-[359px]:sr-only">PLUS</span>
