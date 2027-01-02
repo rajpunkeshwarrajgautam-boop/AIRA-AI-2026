@@ -6,7 +6,7 @@
   "status": "paused",
   "current_position": "PR #256 frontend corrective fixes — CI re-run in progress",
   "branch": "fix/staging-frontend-corrective-20270102",
-  "head_sha": "74bc216",
+  "head_sha": "9bb3b31",
   "repository": "rajpunkeshwarrajgautam-boop/AIRA-AI-2026",
   "worktree": "D:\\AIRA-DEPENDENCY-CERT",
   "completed_tasks": [
@@ -49,8 +49,8 @@
     {
       "id": 6,
       "name": "Monitor PR #256 CI until all checks pass",
-      "status": "in_progress",
-      "progress": "Fast CI, browser-viewport, static-and-security, payment durability, semantic search, PostgreSQL 18 all queued/in_progress after push; need to confirm 'Main / PR certification' succeeds"
+      "status": "blocked",
+      "progress": "CI certification FAILED on run 53256676183 (commit 9bb3b31). Fast CI passed, but 'Main / PR certification' Playwright E2E failed. Local reproduction: sidebar (all 10 viewports + touch + guest auth PASS), settings (all 13 viewports PASS), e2e (PASS). Cannot access CI job logs to determine which certification sub-test failed. Need to re-run CI or investigate CI environment difference (Ubuntu/Chromium vs local Windows/Edge)."
     },
     {
       "id": 7,
@@ -79,9 +79,9 @@
   ],
   "blockers": [
     {
-      "description": "PR #256 CI re-run in progress; must confirm 'Main / PR certification' (Playwright E2E) passes before PR can be considered green",
+      "description": "PR #256 'Main / PR certification' FAILED on CI run 53256676183. Local tests pass (sidebar, settings, e2e) but CI certification cannot be reproduced locally. Need CI job logs or CI re-run to identify failing sub-test.",
       "type": "technical",
-      "workaround": "Wait for CI to complete; if Fast CI passes but certification fails on sidebar test, re-investigate"
+      "workaround": "Re-run CI on PR #256 to check if flaky; if consistently failing, obtain CI job logs to identify which certification sub-test (sidebar, settings, e2e, viewport spectrum, identity, session-auth, startup, account-settings-isolation) is failing"
     }
   ],
   "human_actions_pending": [
@@ -112,8 +112,8 @@
     "diag-sidebar.mjs (untracked diagnostic script — not part of fix, leave untracked)"
   ],
   "blocking_constraints": [],
-  "next_action": "Monitor PR #256 CI on GitHub (actions runs 53256477634 / 53256481015). Confirm all checks pass, especially 'Main / PR certification' Playwright E2E. If all green, notify user that PR #256 is CI-ready and awaiting owner approval for merge. Do NOT merge without owner approval.",
-  "context_notes": "Session work was Phase F frontend corrective fixes (PR #256), NOT Cashfree/gate-4-cashfree. The detected phase directory gate-4-cashfree is stale (last updated 2026-11-24, about PR #204 Cashfree checkout). Actual branch is fix/staging-frontend-corrective-20270102 at 74bc216. Vite dev server was killed after local test run; no background processes running.",
+  "next_action": "PR #256 CI certification FAILED on run 53256676183. Need to identify which certification sub-test failed. Options: (1) Re-run CI on PR #256 to check for flakiness, (2) Obtain CI job logs to identify failing test, (3) If sidebar test is still flaky in CI, investigate Ubuntu/Chromium timing differences vs local Windows/Edge. Do NOT merge PR #256 without owner approval regardless of CI outcome.",
+  "context_notes": "Session work was Phase F frontend corrective fixes (PR #256), NOT Cashfree/gate-4-cashfree. The detected phase directory gate-4-cashfree is stale (last updated 2026-11-24, about PR #204 Cashfree checkout). Actual branch is fix/staging-frontend-corrective-20270102 at 9bb3b31. Fix commit 3994c7b: Sidebar.tsx operator-precedence fix (14 occurrences) + test selector fix. Local tests ALL PASS: sidebar (10 viewports + touch + guest auth), settings (13 viewports), e2e. CI certification FAILED but cannot reproduce locally or access CI logs. Vite dev server killed; no background processes running.",
   "files_modified": [
     "src/components/Sidebar.tsx (14 operator-precedence fixes + aria-label guest-state cleanup)",
     "test/mobile-sidebar-responsive.ts (test selector fix)",
