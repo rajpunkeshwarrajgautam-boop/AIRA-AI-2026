@@ -275,12 +275,17 @@ async function main() {
     await openSidebar.click();
       // Dismiss sidebar by clicking on the backdrop element directly.
       // locator.click() natively dispatches DOM pointer events — must reach the backdrop, not fall back to Escape.
-      // At narrow viewports the right-aligned drawer covers most of the screen; click near the left edge
-      // (outside the drawer bounds) so Playwright's hit-test lands on the backdrop itself.
+      // The drawer is anchored to the left, matching its header trigger.
+      // Click the exposed right edge to exercise native backdrop hit testing.
       const backdrop = page.locator('[data-testid="sidebar-backdrop"]');
       await backdrop.waitFor({ state: 'visible' });
-      const { width } = await page.viewportSize();
-      await backdrop.click({ position: { x: Math.max(10, width - 320), y: 50 } });
+      await page.waitForFunction(() => {
+        const drawer = document.querySelector('[data-testid="sidebar-drawer"]');
+        return !!drawer && Math.abs(drawer.getBoundingClientRect().left) <= 1;
+      });
+      const viewport = page.viewportSize();
+      if (!viewport) throw new Error('Expected a browser viewport');
+      await backdrop.click({ position: { x: viewport.width - 10, y: 50 } });
 
     // Wait for the sidebar to close (drawer opacity → 0 via Framer Motion exit animation).
     // Both drawer and backdrop unmount when isOpen=false; the drawer animates out first.

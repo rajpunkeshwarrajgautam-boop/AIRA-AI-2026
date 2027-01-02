@@ -688,3 +688,23 @@ body.aira-sidebar-drawer-open .aira-v3-intro-style-trigger {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: var(--focus-ring-offset);
 }
+
+/* Desktop collapsed navigation: preserve a single, centered 44px target column. */
+.aira-sidebar-shell[data-collapsed="true"] [data-rail-item="true"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 44px;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  margin-inline: auto;
+}
+.aira-sidebar-shell[data-collapsed="true"] .aira-sidebar-scroll {
+  scrollbar-width: none;
+}
+.aira-sidebar-shell[data-collapsed="true"] .aira-sidebar-scroll::-webkit-scrollbar {
+  display: none;
+}

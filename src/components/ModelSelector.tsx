@@ -67,7 +67,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [menuBounds, setMenuBounds] = useState<{
-    left: number; top: number; width: number; maxHeight: number;
+    left: number; top?: number; bottom?: number; width: number; maxHeight: number;
   } | null>(null);
   const [isMobileViewport, setIsMobileViewport] = useState(false);
   const reducedMotion = useReducedMotion();
@@ -89,43 +89,47 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
       return;
     }
     const placeMenu = () => {
-      const anchor = containerRef.current?.getBoundingClientRect();
+      const anchor = containerRef.current?.querySelector('button')?.getBoundingClientRect();
       if (!anchor) return;
       const viewport = window.visualViewport;
-      const leftEdge = (viewport?.offsetLeft || 0) + 12;
-      const topEdge = (viewport?.offsetTop || 0) + 12;
-      const rightEdge = leftEdge + (viewport?.width || window.innerWidth) - 24;
-      const bottomEdge = topEdge + (viewport?.height || window.innerHeight) - 24;
-      // Responsive width cap: shrink below 380px when viewport is narrow.
-        const availableWidth = rightEdge - leftEdge;
-        // Subtract border (2px) + padding (16px) to prevent content overflow.
-        const cssBoxOverhead = 18;
-        const width = Math.max(0, Math.min(380, Math.max(260, availableWidth - cssBoxOverhead)));
-      const spaceBelow = Math.max(0, bottomEdge - anchor.bottom - 8);
-      const spaceAbove = Math.max(0, anchor.top - topEdge - 8);
-      // The selector lives in the bottom composer. Prefer opening upward
-      // when the lower viewport would clip model and thinking controls.
-      const openAbove = spaceBelow < 240 && spaceAbove > spaceBelow;
-      // A resize can temporarily leave the composer trigger outside the visual
-      // viewport. Never size the portaled menu beyond the viewport itself.
-      const viewportHeight = Math.max(0, bottomEdge - topEdge);
-      // Ensure a minimum height so the deep-reasoning switch stays visible even in tight space.
-      const minHeight = 280;
-      // Ensure the popover never shrinks below minHeight so controls stay visible.
-      const maxHeight = Math.max(minHeight, Math.min(420, viewportHeight), openAbove ? spaceAbove : spaceBelow);
-      const desiredTop = openAbove ? anchor.top - 8 - maxHeight : anchor.bottom + 8;
-      const top = Math.max(topEdge, Math.min(desiredTop, bottomEdge - maxHeight));
+      const offsetLeft = viewport?.offsetLeft ?? 0;
+      const offsetTop = viewport?.offsetTop ?? 0;
+      const leftEdge = offsetLeft + 12;
+      const topEdge = offsetTop + 12;
+      const rightEdge = offsetLeft + (viewport?.width ?? window.innerWidth) - 12;
+      const bottomEdge = offsetTop + (viewport?.height ?? window.innerHeight) - 12;
+      const width = Math.max(0, Math.min(380, rightEdge - leftEdge));
+      const gap = 8;
+      const aboveEdge = Math.max(topEdge, Math.min(bottomEdge, anchor.top - gap));
+      const belowEdge = Math.max(topEdge, Math.min(bottomEdge, anchor.bottom + gap));
+      const spaceAbove = aboveEdge - topEdge;
+      const spaceBelow = bottomEdge - belowEdge;
+      const preferredHeight = 540;
+      // Prefer below when it fits; a bottom-composer trigger normally has more
+      // room above. Position by the actual adjoining edge, not an estimated height.
+      const openAbove = spaceBelow < preferredHeight && spaceAbove > spaceBelow;
+      const availableHeight = openAbove ? spaceAbove : spaceBelow;
+      const left = Math.max(leftEdge, Math.min(anchor.right - width, rightEdge - width));
+      if (availableHeight < 1) {
+        setMenuBounds({ left, top: topEdge, width, maxHeight: Math.max(0, bottomEdge - topEdge) });
+        return;
+      }
       setMenuBounds({
-        left: Math.max(leftEdge, Math.min(anchor.left, rightEdge - width)),
-        top, width, maxHeight,
+        left, width, maxHeight: Math.min(preferredHeight, availableHeight),
+        ...(openAbove
+          ? { bottom: Math.max(0, window.innerHeight - aboveEdge) }
+          : { top: belowEdge }),
       });
     };
     placeMenu();
     window.addEventListener('resize', placeMenu);
+    const observer = new ResizeObserver(placeMenu);
+    if (containerRef.current) observer.observe(containerRef.current);
     window.visualViewport?.addEventListener('resize', placeMenu);
     window.visualViewport?.addEventListener('scroll', placeMenu);
     return () => {
       window.removeEventListener('resize', placeMenu);
+      observer.disconnect();
       window.visualViewport?.removeEventListener('resize', placeMenu);
       window.visualViewport?.removeEventListener('scroll', placeMenu);
     };
@@ -378,7 +382,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
             <motion.div
               ref={menuRef}
               data-testid="model-menu"
-              style={{ ...menuBounds, backgroundColor: 'var(--bg-main)', transformOrigin: 'top left' }}
+              style={{ ...menuBounds, backgroundColor: 'var(--bg-main)', transformOrigin: menuBounds.bottom !== undefined ? 'bottom right' : 'top right' }}
               initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 5, scale: 0.985 }}

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
 const URL = process.env.AIRA_FRONTEND_TEST_URL || 'http://127.0.0.1:5173/';
-const sizes = [[320, 568], [360, 640], [375, 812], [390, 844], [414, 896], [430, 932], [640, 360], [768, 1024], [820, 1180], [1280, 720], [1440, 900], [1920, 1080], [2560, 1440]];
+const sizes = [[320, 568], [360, 640], [375, 812], [390, 844], [414, 896], [430, 932], [640, 360], [768, 1024], [820, 1180], [1279, 1300], [1280, 720], [1440, 900], [1920, 1080], [2560, 1440]];
 const presets = ['default', 'warm-parchment', 'liquid-glass', 'linear-precision',
   'industrial-brutalist', 'nordic-moss', 'nordic-earth', 'solar-gold', 'tokyo-neon', 'vanguard-monolith'];
 
@@ -109,6 +109,14 @@ async function main() {
             `${preset}: menu leaves viewport: ${JSON.stringify(geometry)}`);
           assert(!geometry.background.includes('rgba') && geometry.background !== 'transparent', `${preset}: menu is translucent`);
           assert.equal(geometry.overflow, 'auto');
+          if (width >= 640) {
+            const anchor = await trigger.boundingBox();
+            assert(anchor, 'Model trigger must remain visible');
+            const gapAbove = anchor.y - geometry.bottom;
+            const gapBelow = geometry.top - (anchor.y + anchor.height);
+            assert((gapAbove >= 4 && gapAbove <= 12) || (gapBelow >= 4 && gapBelow <= 12),
+              `Model menu detached from trigger: ${JSON.stringify({ anchor, geometry, gapAbove, gapBelow })}`);
+          }
           if (height <= 568) assert(geometry.scroll > geometry.height, 'Short menu has no internal scroll range');
           const options = menu.getByRole('option');
           await options.first().focus();
@@ -128,12 +136,12 @@ async function main() {
       }
       await trigger.click();
       await page.setViewportSize({ width, height: 220 });
-      // The menu bounds are calculated at open time; they do not recalculate on viewport resize.
-      // Wait briefly for any CSS transition to settle, then verify the page does not crash or overflow.
-      try { await page.waitForFunction(() => {
+      // The open menu must stay inside the resized viewport, not silently skip a failure.
+      await page.waitForFunction(() => {
         const box = document.querySelector('[data-testid="model-menu"]')?.getBoundingClientRect();
-        return !!box && box.bottom <= window.innerHeight + 1;
-      }, { timeout: 5000 }); } catch { /* bounds stale after resize — not a crash */ }
+        return !!box && box.top >= -1 && box.bottom <= window.innerHeight + 1 &&
+          box.left >= -1 && box.right <= window.innerWidth + 1;
+      }, { timeout: 5000 });
       await page.locator('header').click({ position: { x: 5, y: 5 } });
       await menu.waitFor({ state: 'hidden' });
       await page.setViewportSize({ width, height });
