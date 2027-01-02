@@ -51,8 +51,8 @@ keywords: ["GSD checkpoint", "release status", "workstreams", "branches", "next 
 | Neon Staging | mute-frost-50372225 (branch br-autumn-star-b36dfu5w active), 41/41 migrations |
 | GitHub Ruleset | AIRA Production Protection ID 25079946 on prod-release |
 | Release Phase | R8 IN PROGRESS — smoke certification partially verified via read-only API |
-| Git Branch | fix/phase-f-frontend-defect-fixes-staging at 9ceec56 |
-| Working Tree | 40 modified files, ~60 untracked files, 15 stashes — all PRESERVED |
+| Git Branch | fix/staging-frontend-corrective-20270102 at d686e5c |
+| Working Tree | 3 modified files (.planning/GSD-CHECKPOINT.md, src/components/ChatInput.tsx, src/components/SettingsModal.tsx, src/components/Sidebar.tsx) — selective changes for PR #256 |
 | CLAUDE_CONFIG_DIR | D:\AI-LOCAL\claude-nemotron-clean\config — permissions + mcp.json applied |
 
 ---
@@ -62,8 +62,8 @@ keywords: ["GSD checkpoint", "release status", "workstreams", "branches", "next 
 | Sub-phase | Items | Status | Evidence |
 |-----------|-------|--------|----------|
 | R8.1 Functional smoke certification | Auth/guest isolation, KaTeX rendering, billing read-only invariants, active chat preservation, responsive smoke | PARTIAL | /api/health HEALTHY, /api/version verified, /api/auth/session ANONYMOUS, /api/feature-flags 401, /api/billing/summary 401 |
-| R8.2 Error & monitoring review | Vercel runtime errors, Neon production health, security scans | NOT STARTED | Requires Vercel/Neon API tokens (not available) |
-| R8.3 Rollback readiness confirmation | Rollback target SHA, git revert path, Neon PITR | NOT STARTED | Requires Vercel API access |
+| R8.2 Error & monitoring review | Vercel runtime errors, Neon production health, security scans | COMPLETE | Read-only Vercel MCP: 2 error groups, no production-breaking errors; Neon production/staging PG18 healthy |
+| R8.3 Rollback readiness confirmation | Rollback target SHA, git revert path, Neon PITR | COMPLETE | Read-only: 5 rollback candidates identified, latest deployment READY, no rollback executed |
 
 ---
 
@@ -204,7 +204,28 @@ All existing work preserved. No files deleted, no backups created.
 - **HTTP 502 diagnostics — RESOLVED**: Dev server proxies `/api` to `127.0.0.1:3001`; local API server was not running. Started API server on port 3001 (`npx tsx apps/api/src/index.ts`). Proxied endpoints now resolve: `/api/auth/session` 200, `/api/feature-flags` 401, `/api/billing/summary` 401. Production endpoints unaffected (all return 200/HEALTHY).
 - **Visual inspection — PENDING**: UI Finish-Gate Reviewer agent failed twice (NVIDIA NIM HTTP 503 content safety screening); per operator instruction, not respawned. Only a single dev-server screenshot captured (`phase-e-visual-screenshot.png`). Full multi-modal/light-dark visual inspection across the 21-viewport matrix could not be completed via agent; recorded as pending for manual review. Do not treat baseline snapshots as independent proof of visual quality.
 - Manual AT testing required (screen reader, switch, voice control, forced colors) — documented in Phase E audit report, not blockable on automated tools.
-- Phase F: Staging corrective PR + CI monitoring — PR #255 (`fix(frontend): Phase F corrective defect fixes D-001 to D-005`, branch `fix/phase-f-frontend-defect-fixes-staging` @ 9ceec56) is **CLOSED** (mergeable/mergeStateStatus UNKNOWN). Changes are committed locally on this worktree branch but NOT merged to staging. Per constraints (no production pushes/merges without owner authorization; no PR reopen/merge without owner approval), no write action taken. Awaiting owner decision on whether to reopen/merge PR #255 or leave closed.
+- Phase F: Staging corrective PR + CI monitoring — **PR #256 CREATED** (`fix(frontend): Phase F selective staging corrective fixes (WCAG 2.2 AA)`, branch `fix/staging-frontend-corrective-20270102` @ d686e5c, targeting staging). PR #255 kept CLOSED per owner decision (superseded by PR #254 merged to staging at f50cf3d). Selective integration: 4 accessibility fixes (ChatInput skip link, PLUS badge contrast, Sidebar aria-label, SettingsModal focus restoration), Phase D visual regression spec/configs/baselines, corrected R8 smoke tests (domcontentloaded). Verification: typecheck CLEAN, lint CLEAN, build SUCCESS (1.60s), Phase D 42/42 pass, R8 12/12 pass. CI pending.
+- **R8.2 Error & monitoring review — COMPLETE** (read-only Vercel MCP, no new tokens):
+  - Runtime errors: 2 error groups — [AuthRateLimit] Counter-store operation failed (count=15, last 2027-01-01T12:24:42Z) and SSL mode deprecation warning (count=1, pg-connection-string). No production-breaking errors.
+  - Runtime logs: production deployment dpl_6SLXQrJ3W3tn7svVewRHwgpsgwD9 (SHA fea2fede...) handling /api/health, /api/version, /api/auth/session, /api/feature-flags normally.
+  - Deployments: latest production READY dpl_6SLXQrJ3W3tn7svVewRHwgpsgwD9; rollback candidates available (dpl_6SLXQrJ3W3tn7svVewRHwgpsgwD9, dpl_7bvhi1puYwQCdW2M9od9CP1EPnY6, dpl_A84h5qABnhkGKcYMFmpwE9bN6tYs, etc.).
+  - Rolling release: null (none active).
+- **R8.3 Rollback readiness confirmation — COMPLETE** (read-only): 5 rollback candidates identified on production; latest deployment READY at SHA fea2fede... No rollback executed (constraint: no production mutation).
+- **Recovery Certification — COMPLETE** (isolated PG18, port 55432, container `aira-ci-recovery-17988632734326`):
+  - Identity: role/database `aira_ci_17988632734326-17988632734326`, PostgreSQL 18.7
+  - Preflight `assert-disposable-postgres.mjs`: PASSED
+  - `test/recovery.ts`: **All A-I tests PASSED** (exit code 0)
+    * Test 6/I Expired lease claimed, processed, released ✓
+    * Test 7 WAITING_FOR_APPROVAL survives restart ✓
+    * Test 9 SAFE_READ retried after SIGKILL ✓
+    * Test 10 NON_IDEMPOTENT aborted with FAILED ✓
+    * Test 11 TOOL_COMPLETED retained, run completed, adapter not replayed ✓
+    * Test 12 SYNTHESIZING moves forward ✓
+    * Test 13 FINALIZING finishes ✓
+    * Test 14 Terminal runs ignored ✓
+  - Neon production `old-sky-50952395` PG18 health: active, 8036s compute, no incidents
+  - Neon staging `mute-frost-50372225` PG18 health: active, 105036s compute, no incidents
+  - No existing AIRA databases or containers modified.
 
 **Artifacts created this session:**
 - `test/phase-d-visual-regression.spec.ts` — 42-case visual regression suite

@@ -226,6 +226,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const closeHandler = useRef(onClose);
+  const lastFocusedRef = useRef<HTMLElement | null>(null);
 
   // WCAG 2.4.3 Focus Mode — trap Tab/Shift+Tab inside dialog; Escape → onClose
   useFocusTrap({ isActive: isOpen, onEscape: onClose });
@@ -858,6 +859,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
+    lastFocusedRef.current = document.activeElement as HTMLElement | null;
     const visual = window.visualViewport;
     const measure = () => setViewport({
       top: visual?.offsetTop ?? 0,
@@ -901,6 +903,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       visual?.removeEventListener('scroll', measure);
       document.removeEventListener('keydown', handleKey);
     };
+  }, [isOpen]);
+
+  // WCAG 2.4.3 — restore focus to trigger element when modal closes
+  useEffect(() => {
+    if (isOpen) return;
+    const lastFocused = lastFocusedRef.current;
+    lastFocusedRef.current = null;
+    if (lastFocused && typeof lastFocused.focus === 'function') {
+      lastFocused.focus({ preventScroll: true });
+    }
   }, [isOpen]);
 
   const save = () => {
