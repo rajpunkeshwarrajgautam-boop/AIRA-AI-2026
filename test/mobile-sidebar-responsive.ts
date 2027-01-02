@@ -75,6 +75,45 @@ async function main() {
       const padding = await search.evaluate(el => parseFloat(getComputedStyle(el).paddingLeft));
       assert(field && icon && field.x + padding >= icon.x + icon.width + 3,
         label + ' search text overlaps search icon: ' + JSON.stringify({ field, icon, padding }));
+      if (width >= 1280) {
+        await drawer.getByRole('button', { name: 'Collapse sidebar' }).click();
+        await page.waitForFunction(() => {
+          const rail = document.querySelector('[data-testid="sidebar-drawer"]');
+          return rail?.getAttribute('data-collapsed') === 'true' &&
+            Math.abs(rail.getBoundingClientRect().width - 72) <= 1;
+        });
+        const rail = await drawer.evaluate(el => {
+          const r = el.getBoundingClientRect();
+          const items = Array.from(el.querySelectorAll<HTMLElement>('[data-rail-item="true"]'));
+          return {
+            width: r.width, center: r.left + r.width / 2,
+            items: items.map(item => {
+              const b = item.getBoundingClientRect();
+              return { name: item.getAttribute('aria-label'), center: b.left + b.width / 2,
+                width: b.width, height: b.height, left: b.left, right: b.right };
+            }),
+            left: r.left, right: r.right,
+          };
+        });
+        assert(rail.items.length >= 9, label + ' missing collapsed navigation controls');
+        for (const item of rail.items) {
+          assert(item.name && Math.abs(item.center - rail.center) <= 2 &&
+            item.width >= 44 && item.height >= 44 &&
+            item.left >= rail.left && item.right <= rail.right,
+            label + ' collapsed rail item misaligned or clipped: ' + JSON.stringify(item));
+        }
+        await page.mouse.move(rail.center, 40);
+        await page.waitForTimeout(350);
+        assert(Math.abs((await drawer.boundingBox())!.width - 72) <= 1,
+          label + ' collapsed rail expands on hover');
+        await drawer.getByRole('button', { name: 'Expand sidebar' }).click();
+        await page.waitForFunction(() => {
+          const rail = document.querySelector('[data-testid="sidebar-drawer"]');
+          return rail?.getAttribute('data-collapsed') === 'false' &&
+            Math.abs(rail.getBoundingClientRect().width - 288) <= 1;
+        });
+        assert(await search.isVisible(), label + ' expanded search missing');
+      }
       if (width < 1280) {
         // Sidebar content is inside the drawer portal; wait for it before scrolling.
         await page.getByText('Mobile sidebar fixture').first().waitFor({ state: 'attached', timeout: 15_000 });

@@ -79,7 +79,7 @@ const itemVariants: Variants = {
   show: { opacity: 1, x: 0, transition: { type: "spring", stiffness: 300, damping: 24 } }
 };
 
-const ThemeToggle = ({ theme, onChange }: { theme: 'light' | 'dark' | 'system', onChange: (theme: 'light' | 'dark' | 'system') => void }) => {
+const ThemeToggle = ({ theme, onChange, vertical = false }: { theme: 'light' | 'dark' | 'system', onChange: (theme: 'light' | 'dark' | 'system') => void, vertical?: boolean }) => {
   const options = [
     { id: 'light', icon: Sun },
     { id: 'system', icon: Laptop },
@@ -87,13 +87,14 @@ const ThemeToggle = ({ theme, onChange }: { theme: 'light' | 'dark' | 'system', 
   ] as const;
 
   return (
-    <div className="flex items-center gap-0.5 bg-claude-surface-light dark:bg-claude-surface-dark p-1 rounded-md border border-claude-border-light dark:border-claude-border-dark relative overflow-hidden">
+    <div className={`flex items-center gap-0.5 bg-claude-surface-light dark:bg-claude-surface-dark rounded-md border border-claude-border-light dark:border-claude-border-dark relative ${vertical ? 'flex-col p-0' : 'p-1 overflow-hidden'}`}>
       {options.map(({ id, icon: Icon }) => (
         <button
           key={id}
           type="button"
           aria-label={`Use ${id} theme`}
           aria-pressed={theme === id}
+          data-rail-item={vertical ? 'true' : undefined}
           onClick={() => onChange(id)}
           className={`relative min-h-10 min-w-10 p-2 rounded-sm flex items-center justify-center transition-colors duration-200 aira-focus-ring ${
             theme === id
@@ -192,14 +193,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
   }, []);
 
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
 
   // Collapsed rail only applies on desktop; on mobile the drawer is always full-width.
   const effectiveCollapsed = isMobileDrawer ? false : isCollapsed;
 
   const isDesktop = !isMobileDrawer;
-  // When collapsed and not hovered on desktop, shrink to icon-only rail width.
-  const railWidth = isDesktop && effectiveCollapsed && !isHovered ? 64 : 288;
+  // Keep a predictable icon rail; no hover-driven layout shifts.
+  const compactRail = isDesktop && effectiveCollapsed;
 
   // Modal only on smaller screens. Keep keyboard focus inside the temporary
   // navigation and restore focus to the opener when the drawer closes.
@@ -325,7 +325,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <motion.div
       variants={itemVariants}
       key={c.id}
-      className={`group relative flex items-center rounded-xl px-2 py-1 transition-colors duration-150 ${activeChatId === c.id ? 'text-claude-text-light dark:text-white' : 'text-claude-muted-light dark:text-claude-muted-dark hover:bg-claude-surface2-light dark:hover:bg-claude-surface2-dark hover:text-claude-text-light dark:hover:text-white'}`}
+      className={`group relative flex items-center rounded-xl ${compactRail ? 'px-0' : 'px-2'} py-1 transition-colors duration-150 ${activeChatId === c.id ? 'text-claude-text-light dark:text-white' : 'text-claude-muted-light dark:text-claude-muted-dark hover:bg-claude-surface2-light dark:hover:bg-claude-surface2-dark hover:text-claude-text-light dark:hover:text-white'}`}
     >
       {activeChatId === c.id && (
         <motion.div
@@ -336,7 +336,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         />
       )}
       <div className="relative z-10 flex w-full min-w-0 items-center">
-        {editingChatId === c.id ? (
+        {editingChatId === c.id && !compactRail ? (
           <div className="flex min-w-0 flex-1 items-center gap-3 px-2">
             <MessageSquareText className="h-4.5 w-4.5 shrink-0 opacity-70" aria-hidden="true" />
             <input
@@ -358,13 +358,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onClick={() => handleSelectChatMobile(c.id)}
             aria-current={activeChatId === c.id ? 'page' : undefined}
             aria-label={`Open conversation: ${c.title}`}
+            title={compactRail ? c.title : undefined}
+            data-rail-item={compactRail ? 'true' : undefined}
             className={`flex min-h-11 min-w-0 flex-1 items-center rounded-md px-2 text-left transition-colors aira-focus-ring ${isDesktop && effectiveCollapsed ? 'justify-center' : 'text-sm font-medium tracking-tight'}`}
           >
-            <MessageSquareText className="mr-2.5 h-4.5 w-4.5 shrink-0 opacity-70" aria-hidden="true" />
+            <MessageSquareText className={`${compactRail ? '' : 'mr-2.5'} h-4.5 w-4.5 shrink-0 opacity-70`} aria-hidden="true" />
             {(!isDesktop || !effectiveCollapsed) && <span className="min-w-0 flex-1 truncate">{c.title}</span>}
           </button>
         )}
-        <ConversationActionsDropdown
+        {!compactRail && <ConversationActionsDropdown
           conversationId={c.id}
           isPinned={c.isPinned}
           visible={activeChatId === c.id}
@@ -374,7 +376,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           onDuplicate={() => onDuplicateChat(c.id)}
           onShare={() => onShareChat(c.id)}
           onDelete={() => onDeleteChat(c.id)}
-        />
+        />}
       </div>
     </motion.div>
   );
@@ -404,11 +406,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
           exit={{ x: -320, opacity: 0, pointerEvents: 'none' }}
           transition={prefersReducedMotion ? { duration: 0 } : { type: "spring", stiffness: 320, damping: 32 }}
           style={{ pointerEvents: isOpen ? 'auto' : 'none' }}
-          onMouseEnter={() => isDesktop && setIsHovered(true)}
-          onMouseLeave={() => isDesktop && setIsHovered(false)}
-          className={`fixed inset-y-0 left-0 z-[10001] xl:relative xl:z-30 w-auto max-w-[min(240px,92vw)] md:max-w-[280px] xl:w-[${railWidth}px] h-[100dvh] min-h-0 overflow-hidden flex flex-col bg-claude-surface-light dark:bg-claude-surface-dark border-r border-claude-border-light dark:border-claude-border-dark select-none flex-shrink-0 aira-card-elev-3 xl:shadow-none aira-sidebar-shell transition-all duration-300 ease-in-out`}
+          data-collapsed={compactRail ? 'true' : 'false'}
+          className={`fixed inset-y-0 left-0 z-[10001] xl:relative xl:z-30 w-auto max-w-[min(240px,92vw)] md:max-w-[280px] xl:max-w-none ${compactRail ? 'xl:w-[72px]' : 'xl:w-[288px]'} h-[100dvh] min-h-0 overflow-hidden flex flex-col bg-claude-surface-light dark:bg-claude-surface-dark border-r border-claude-border-light dark:border-claude-border-dark select-none flex-shrink-0 aira-card-elev-3 xl:shadow-none aira-sidebar-shell transition-all duration-300 ease-in-out`}
         >
-            <div className="shrink-0 p-6 pb-4 flex items-center justify-between">
+            <div className={`shrink-0 flex items-center ${compactRail ? 'flex-col gap-2 p-2' : 'p-6 pb-4 justify-between'}`}>
               <div className="flex items-center space-x-3 min-w-0">
                 <AiraMark size="md" isAnimated={true} motionConcept="a" />
                 {(!isDesktop || !effectiveCollapsed) && (
@@ -421,6 +422,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <button
                   type="button"
                   aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                  aria-expanded={!isCollapsed}
+                  data-rail-item={compactRail ? 'true' : undefined}
                   onClick={() => setIsCollapsed(!isCollapsed)}
                   className="min-h-12 min-w-12 flex items-center justify-center p-2.5 rounded-xl text-claude-muted-light dark:text-claude-muted-dark hover:bg-claude-surface-light dark:hover:bg-claude-surface-dark hover:text-claude-text-light dark:hover:text-claude-text-dark transition-colors aira-focus-ring"
                   title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
@@ -434,8 +437,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
               )}
             </div>
 
-            <div className="shrink-0 px-3.5 py-1.5">
-              <button onClick={handleNewChatMobile} className={`w-full min-h-12 flex items-center px-4 py-3 rounded-xl bg-claude-terracotta-hover hover:bg-claude-terracotta text-claude-onAccent transition-colors active:scale-[0.99] group aira-focus-ring ${isDesktop && effectiveCollapsed ? 'justify-center' : 'justify-between'}`}>
+            <div className={`shrink-0 py-1.5 ${compactRail ? 'px-2' : 'px-3.5'}`}>
+              <button onClick={handleNewChatMobile} aria-label={compactRail ? 'Start new chat' : undefined} title={compactRail ? 'Start new chat' : undefined} data-rail-item={compactRail ? 'true' : undefined} className={`w-full min-h-12 flex items-center px-4 py-3 rounded-xl bg-claude-terracotta-hover hover:bg-claude-terracotta text-claude-onAccent transition-colors active:scale-[0.99] group aira-focus-ring ${isDesktop && effectiveCollapsed ? 'justify-center' : 'justify-between'}`}>
                 <div className="flex items-center space-x-3">
                   <Plus className="w-4.5 h-4.5" />
                   {(!isDesktop || !effectiveCollapsed) && <span>Start new chat</span>}
@@ -446,9 +449,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
           {/* Navigation, search and all conversation groups share one genuine touch-scroll surface. */}
           <div data-testid="sidebar-scroll-region" className="aira-sidebar-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain touch-pan-y">
-          <div className="px-3.5 pt-2 pb-1 space-y-1">
+          <div className={`pt-2 pb-1 space-y-1 ${compactRail ? 'px-2' : 'px-3.5'}`}>
             <button
               onClick={() => { onOpenProjects(); handleClose(); }}
+              aria-label={compactRail ? 'Projects' : undefined}
+              title={compactRail ? 'Projects' : undefined}
+              data-rail-item={compactRail ? 'true' : undefined}
               className={`w-full min-h-12 flex items-center ${isDesktop && effectiveCollapsed ? 'justify-center' : 'justify-between'} px-4 py-3 rounded-xl text-sm font-semibold transition-colors duration-150 aira-focus-ring ${activeProjectId ? 'bg-claude-surface-light dark:bg-claude-surface-dark text-claude-text-light dark:text-white aira-card-elev-1 border border-claude-border-light dark:border-claude-border-dark' : 'text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light dark:hover:text-white hover:bg-claude-surface-light dark:hover:bg-claude-surface-dark border border-transparent'}`}
             >
               <span className="flex items-center gap-3">
@@ -463,12 +469,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </button>
           </div>
 
-          <div className="px-4 pb-1">
+          <div className={`pb-1 ${compactRail ? 'px-2' : 'px-4'}`}>
             <button
               type="button"
               className={`aira-v3-agent-link w-full flex items-center ${isDesktop && effectiveCollapsed ? 'justify-center' : 'justify-between'} px-4 py-3 rounded-xl`}
               onClick={() => { onSelectWorkspace('agent'); handleClose(); }}
               aria-label="Open agent workspace"
+              title={compactRail ? 'Agent workspace' : undefined}
+              data-rail-item={compactRail ? 'true' : undefined}
             >
               <span className="aira-v3-agent-link-leading">
                 <Bot size={18} aria-hidden="true" />
@@ -477,7 +485,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {(!isDesktop || !effectiveCollapsed) && <ChevronRight size={17} aria-hidden="true" />}
             </button>
           </div>
-          <div className={`px-4 pt-5 pb-3 ${isDesktop && effectiveCollapsed ? 'justify-center' : ''}`}>
+          <div className={`pt-5 pb-3 ${compactRail ? 'px-2 justify-center' : 'px-4'}`}>
             <div className={`relative flex min-h-11 items-center group w-full ${isDesktop && effectiveCollapsed ? 'justify-center' : ''}`}>
               <button
                 type="button"
@@ -485,6 +493,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 className={`${isDesktop && effectiveCollapsed ? 'relative' : 'absolute left-1'} z-10 inline-flex items-center justify-center min-h-11 min-w-11 sm:min-h-[44px] sm:min-w-[44px] rounded-md p-1.5 text-claude-muted-light transition-colors hover:text-claude-accentInk dark:text-claude-muted-dark aira-focus-ring`}
                 title="Search all conversation content"
                 aria-label="Search all conversation content"
+                data-rail-item={compactRail ? 'true' : undefined}
               >
                 <Search className="w-4.5 h-4.5" />
               </button>
@@ -509,11 +518,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {(!isDesktop || !effectiveCollapsed) && <p className="aira-v3-search-hint">Search chats and messages · Enter</p>}
           </div>
 
-          <div className="px-4 pt-4 pb-5">
-            <motion.div variants={listVariants} initial="hidden" animate="show" className="space-y-8">
+          <div className={`pt-4 pb-5 ${compactRail ? 'px-2' : 'px-4'}`}>
+            <motion.div variants={listVariants} initial="hidden" animate="show" className={compactRail ? 'space-y-2' : 'space-y-8'}>
               {starred.length > 0 && (
                 <div>
-                  <button type="button" aria-expanded={starredExpanded} onClick={() => setStarredExpanded(!starredExpanded)} className={`flex items-center space-x-2 px-4 py-2 text-sm font-semibold text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light dark:hover:text-white ${isDesktop && effectiveCollapsed ? 'justify-center' : 'w-full'} transition-colors aira-focus-ring`}>
+                  <button type="button" aria-expanded={starredExpanded} aria-label={compactRail ? 'Bookmarked conversations' : undefined} title={compactRail ? 'Bookmarked conversations' : undefined} data-rail-item={compactRail ? 'true' : undefined} onClick={() => setStarredExpanded(!starredExpanded)} className={`flex items-center space-x-2 px-4 py-2 text-sm font-semibold text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light dark:hover:text-white ${isDesktop && effectiveCollapsed ? 'justify-center' : 'w-full'} transition-colors aira-focus-ring`}>
                     <motion.div animate={{ rotate: starredExpanded ? 0 : -90 }} transition={{ type: "spring", stiffness: 200, damping: 20 }}>
                       <ChevronDown className="w-4 h-4" />
                     </motion.div>
@@ -554,6 +563,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 type="button"
                 data-testid="sidebar-plan-badge"
+                aria-label={compactRail ? 'View plan and usage' : undefined}
+                title={compactRail ? 'View plan and usage' : undefined}
+                data-rail-item={compactRail ? 'true' : undefined}
                 onClick={() => onOpenSettings('plan')}
                 className={`w-full min-h-10 flex items-center ${isDesktop && effectiveCollapsed ? 'justify-center' : 'justify-between'} px-4 py-2.5 rounded-xl bg-claude-surface2-light/60 dark:bg-white/[0.04] border border-claude-border-light/60 dark:border-white/10 hover:border-claude-terracotta/40 transition-colors duration-150 text-left group`}
               >
@@ -595,15 +607,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 )}
               </button>
 
-              <div className="flex items-center gap-1.5">
-                <div className="relative flex-1 min-w-0">
+              <div className={`flex items-center gap-1.5 ${compactRail ? 'flex-col' : ''}`}>
+                <div className={`relative min-w-0 ${compactRail ? 'w-full' : 'flex-1'}`}>
                 <button
                   ref={accountButtonRef}
                   type="button"
                   data-testid="account-button"
                   aria-haspopup="menu"
                   aria-expanded={isAccountMenuOpen}
-                  aria-label={neonUser ? "Open user account and help menu" : undefined}
+                  aria-label={neonUser ? "Open user account and help menu" : compactRail ? "Sign in to account and workspace menu" : undefined}
+                  title={compactRail ? 'Account and workspace menu' : undefined}
+                  data-rail-item={compactRail ? 'true' : undefined}
                   onClick={() => setIsAccountMenuOpen(prev => !prev)}
                   className={`flex w-full min-w-0 items-center ${isDesktop && effectiveCollapsed ? 'justify-center' : 'space-x-2.5'} p-2.5 rounded-xl hover:bg-claude-surface-light dark:hover:bg-claude-surface-dark border border-claude-border-light/60 dark:border-claude-border-dark/60 transition-transform duration-150 motion-reduce:transition-none text-left active:scale-[0.98] aira-focus-ring`}
                 >
@@ -709,6 +723,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <button
                   type="button"
                   aria-label="Open settings"
+                  data-rail-item={compactRail ? 'true' : undefined}
                   onClick={() => onOpenSettings('general')}
                   className="min-h-10 min-w-10 sm:min-h-[44px] sm:min-w-[44px] inline-flex items-center justify-center p-2.5 rounded-xl hover:bg-claude-surface-light dark:hover:bg-claude-surface-dark border border-claude-border-light/60 dark:border-claude-border-dark/60 text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light transition-colors duration-150 aira-focus-ring"
                   title="Settings"
@@ -717,9 +732,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </button>
               </div>
 
-              <div className={`flex items-center justify-between gap-2 px-1 ${isDesktop && effectiveCollapsed ? 'justify-center' : ''}`}>
+              <div className={`flex items-center gap-2 ${compactRail ? 'justify-center' : 'justify-between px-1'}`}>
                 {(!isDesktop || !effectiveCollapsed) && <span className="text-xs font-semibold text-claude-muted-light dark:text-claude-muted-dark">Theme</span>}
-                <ThemeToggle theme={settings.theme} onChange={(t) => onUpdateSettings({ theme: t })} />
+                <ThemeToggle theme={settings.theme} onChange={(t) => onUpdateSettings({ theme: t })} vertical={compactRail} />
               </div>
             </div>
           </div>
