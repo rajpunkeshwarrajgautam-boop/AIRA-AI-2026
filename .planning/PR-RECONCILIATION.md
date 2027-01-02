@@ -62,6 +62,7 @@
 | 82 | feat(inference): honest model verification and real upstream TTFT metrics | fix/nvidia-provenance-real-ttft-20261017 | prod-release | Yes | DIRTY | Draft NVIDIA inference; production hold |
 | 80 | feat(nvidia): private hosted model access diagnostic | feat/nvidia-model-access-diagnostic-20261016 | prod-release | Yes | DIRTY | Draft NVIDIA diagnostic; production hold |
 | 77 | fix(agent): evidence-gated tool completion (Microsoft agent patterns) | feat/microsoft-agent-patterns-evidence-gate-20261016 | prod-release | Yes | DIRTY | Draft agent safety fix; production hold |
+| 108 | feat(ux): UX 2.0A Account Profile Popup, Truthful Switcher, Settings Center & Environment Scoping | feat/aira-ux-account-settings-v2-20261024 | prod-release | Yes | DIRTY | Draft UX feature; production hold |
 | 67 | Agent execution fidelity: eliminate invented tool inputs and false mission completion | feat/agent-execution-truth-20261014 | prod-release | Yes | DIRTY | Draft Runtime V2; production hold |
 | 63 | P0: quarantine legacy knowledge graph derived from private sources | fix/legacy-graph-provenance-quarantine-20261014 | prod-release | Yes | DIRTY | Draft P0 security; production hold; **security-sensitive** |
 | 61 | Fix reminder time zones, duplicate schedules and cron execution claims | fix/automation-intent-timezone-idempotency-20261014 | prod-release | Yes | DIRTY | Draft automations fix; production hold |
@@ -83,6 +84,10 @@
 | 69 | AIRA Autonomous Runtime V2: signed model planning, independent verification, workspace security | feat/aira-autonomous-agent-runtime-v2-20261014 | feat/durable-autonomous-missions-20261014 | Yes | CLEAN | Runtime V2 |
 | 68 | Autonomous Missions Phase 1: durable, evidence-verified multi-step execution | feat/durable-autonomous-missions-20261014 | feat/agent-execution-truth-20261014 | Yes | CLEAN | Runtime V2 |
 | 62 | Cloudflare Free Cron dispatcher — staging-only, fail closed | feat/cloudflare-automation-scheduler-staging-20261014 | fix/automation-intent-timezone-idempotency-20261014 | Yes | CLEAN | Automation cron |
+| 6 | Aira Bot: durable worker execution fencing | feat/aira-bot-durable-workers | feat/aira-bot-skills-connectors | Yes | CLEAN | Aira Bot chain (6→5→4→3→2→1) |
+| 5 | Add Aira Bot reusable skills and safe MCP connectors | feat/aira-bot-skills-connectors | feat/aira-bot-orchestration | Yes | CLEAN | Aira Bot chain |
+| 3 | Add Aira Bot isolated persistent computer and human takeover | feat/aira-bot-isolated-computer | feat/aira-bot-computer-runtime | Yes | CLEAN | Aira Bot chain |
+| 2 | Add Aira Bot persistent computer runtime | feat/aira-bot-computer-runtime | feat/aira-bot-service | Yes | CLEAN | Aira Bot chain |
 | 46 | fix(vercel): decouple preview frontend build from branch-scoped database validation | fix/vercel-preview-db-build-separation-20261011 | feat/aira-builder-cloud-artifacts-20261010 | Yes | CLEAN | Builder (46→45→44→43→42) |
 | 16 | feat(ui): add animated conversation actions dropdown | feat/conversation-dropdown-actions | fix/production-api-routing | Yes | CLEAN | Conversation dropdown |
 
@@ -136,10 +141,32 @@
 | Production hold | 252, 247, 232, 175, 134, 133, 132, 131, 129, 120, 109, 105, 94, 93, 82, 80, 77, 67, 63, 61, 60, 47, 38 | 23 |
 | Dependency update (subset of production hold) | 252, 247, 120, 109, 105, 94 | 6 |
 | Security-sensitive | 63 | 1 |
-| Feature chain (internal, no prod impact) | 72, 71, 70, 69, 68, 62, 46, 16 | 8 |
+| Feature chain (internal, no prod impact) | 72, 71, 70, 69, 68, 62, 46, 16, 6, 5, 3, 2 | 12 |
 | Owner decision required | 136, 135, 40, 18, 14, 1 | 6 |
 | Requires corrective changes (UNSTABLE/DIRTY) | 45, 44, 43, 42, 4, 40, 18, 1 | 8 (overlaps with owner decision) |
 | **Total** | | **48** |
+
+## Ordered Owner Decision List (PR Disposition)
+
+The following is the recommended order for owner decisions. No PR will be closed or merged without explicit authorization.
+
+| Priority | PR | Recommended Disposition | Reason |
+|---|---|---|---|
+| 1 | #256 | Merge (technically GO) | All CI green, mergeable, targeting staging. Blocked solely on owner approval. |
+| 2 | #136 | Review / Close | Docs PR to staging; DIRTY merge state. Needs owner review before any action. |
+| 3 | #135 | Review | Governance doc to main; draft, CLEAN. Low risk. |
+| 4 | #14 | Review | Cert CI/CD test to main; CLEAN. Low risk. |
+| 5 | #252 | Evaluate / Close | Dependabot to prod-release; CLEAN but production hold. |
+| 6 | #247 | Evaluate / Close | Dependabot to prod-release; CLEAN but production hold. |
+| 7 | #120 | Evaluate / Close | Dependabot to prod-release; DIRTY/CONFLICTING; production hold. |
+| 8 | #109 | Evaluate / Close | Dependabot to prod-release; DIRTY/CONFLICTING; production hold. |
+| 9 | #105 | Evaluate / Close | Dependabot to prod-release; DIRTY/CONFLICTING; production hold. |
+| 10 | #94 | Evaluate / Close | Dependabot to prod-release; DIRTY/CONFLICTING; production hold. |
+| 11 | #63 | Security review | P0 legacy KG quarantine to prod-release; DIRTY draft; security-sensitive; production hold. |
+| 12 | #40, #18, #1 | Corrective changes | Main-targeted; DIRTY; needs work before merge consideration. |
+| 13 | #45, #44, #43, #42, #4 | Corrective changes | UNSTABLE merge state; needs work before merge consideration. |
+| 14 | #232, #175, #134, #133, #132, #131, #129, #93, #82, #80, #77, #67, #61, #60, #47 | Production hold | Draft prod-release PRs; no action without separate owner authorization. |
+| 15 | #72→#67 Runtime V2 chain, #62, #46→#42 Builder chain, #16 | Owner decision | Feature-chain PRs; internal, no production impact. Owner decides merge/close. |
 
 **Key constraints maintained:**
 - No PR closed or merged without owner authorization
