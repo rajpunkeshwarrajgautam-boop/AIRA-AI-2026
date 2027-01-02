@@ -4,7 +4,7 @@ import { chromium, type BrowserContext } from 'playwright';
 const VIEWPORTS = [
   [320, 568], [360, 640], [375, 667], [390, 844], [430, 932],
   [640, 360], [768, 1024], [820, 1180], [1024, 768],
-  [1280, 800], [1440, 900], [1920, 1080],
+  [1279, 1300], [1280, 800], [1440, 900], [1920, 1080],
 ] as const;
 
 const BASE_URL = process.env.AIRA_SIDEBAR_TEST_URL || 'http://127.0.0.1:5173/';
@@ -65,9 +65,16 @@ async function main() {
           const drawer = document.querySelector('[data-testid="sidebar-drawer"]');
           if (!drawer) return false;
           const box = drawer.getBoundingClientRect();
-          return box.left >= -1 && Math.abs(box.right - window.innerWidth) <= 1 && box.width > 150;
+          return Math.abs(box.left) <= 1 && box.right <= window.innerWidth + 1 && box.width > 150;
         }, undefined, { timeout: 5000 });
       }
+      const search = drawer.getByRole('textbox', { name: 'Search workspace conversations' });
+      const searchButton = drawer.getByRole('button', { name: 'Search all conversation content' });
+      const field = await search.boundingBox();
+      const icon = await searchButton.boundingBox();
+      const padding = await search.evaluate(el => parseFloat(getComputedStyle(el).paddingLeft));
+      assert(field && icon && field.x + padding >= icon.x + icon.width + 3,
+        label + ' search text overlaps search icon: ' + JSON.stringify({ field, icon, padding }));
       if (width < 1280) {
         // Sidebar content is inside the drawer portal; wait for it before scrolling.
         await page.getByText('Mobile sidebar fixture').first().waitFor({ state: 'attached', timeout: 15_000 });
@@ -252,7 +259,7 @@ async function main() {
       const sidebar = document.querySelector('[data-testid="sidebar-drawer"]');
       if (!sidebar) return false;
       const r = sidebar.getBoundingClientRect();
-      return r.left >= -1 && Math.abs(r.right - window.innerWidth) <= 1 && r.width > 150;
+      return Math.abs(r.left) <= 1 && r.right <= window.innerWidth + 1 && r.width > 150;
     }, undefined, { timeout: 5000 });
     await page.waitForTimeout(300);
     const scroll = page.getByTestId('sidebar-scroll-region');

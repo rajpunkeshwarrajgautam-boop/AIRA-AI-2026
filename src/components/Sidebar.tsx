@@ -399,14 +399,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
           aria-modal={isMobileDrawer ? true : undefined}
           tabIndex={isMobileDrawer ? -1 : undefined}
           aria-label="Workspace navigation"
-          initial={{ x: 320, opacity: 0 }}
+          initial={{ x: -320, opacity: 0 }}
           animate={{ x: 0, opacity: 1 }}
-          exit={{ x: 320, opacity: 0, pointerEvents: 'none' }}
+          exit={{ x: -320, opacity: 0, pointerEvents: 'none' }}
           transition={prefersReducedMotion ? { duration: 0 } : { type: "spring", stiffness: 320, damping: 32 }}
           style={{ pointerEvents: isOpen ? 'auto' : 'none' }}
           onMouseEnter={() => isDesktop && setIsHovered(true)}
           onMouseLeave={() => isDesktop && setIsHovered(false)}
-          className={`fixed inset-y-0 right-0 z-[10001] xl:relative xl:z-30 w-auto max-w-[min(240px,92vw)] md:max-w-[280px] xl:w-[${railWidth}px] h-[100dvh] min-h-0 overflow-hidden flex flex-col bg-claude-surface-light dark:bg-claude-surface-dark border-l border-claude-border-light dark:border-claude-border-dark select-none flex-shrink-0 aira-card-elev-3 xl:shadow-none aira-sidebar-shell transition-all duration-300 ease-in-out`}
+          className={`fixed inset-y-0 left-0 z-[10001] xl:relative xl:z-30 w-auto max-w-[min(240px,92vw)] md:max-w-[280px] xl:w-[${railWidth}px] h-[100dvh] min-h-0 overflow-hidden flex flex-col bg-claude-surface-light dark:bg-claude-surface-dark border-r border-claude-border-light dark:border-claude-border-dark select-none flex-shrink-0 aira-card-elev-3 xl:shadow-none aira-sidebar-shell transition-all duration-300 ease-in-out`}
         >
             <div className="shrink-0 p-6 pb-4 flex items-center justify-between">
               <div className="flex items-center space-x-3 min-w-0">
@@ -478,11 +478,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </button>
           </div>
           <div className={`px-4 pt-5 pb-3 ${isDesktop && effectiveCollapsed ? 'justify-center' : ''}`}>
-            <div className="relative flex items-center group w-full">
+            <div className={`relative flex min-h-11 items-center group w-full ${isDesktop && effectiveCollapsed ? 'justify-center' : ''}`}>
               <button
                 type="button"
                 onClick={() => onOpenSearch(searchQuery)}
-                className="absolute left-1 z-10 inline-flex items-center justify-center min-h-11 min-w-11 sm:min-h-[44px] sm:min-w-[44px] rounded-md p-1.5 text-claude-muted-light transition-colors hover:text-claude-accentInk dark:text-claude-muted-dark aira-focus-ring"
+                className={`${isDesktop && effectiveCollapsed ? 'relative' : 'absolute left-1'} z-10 inline-flex items-center justify-center min-h-11 min-w-11 sm:min-h-[44px] sm:min-w-[44px] rounded-md p-1.5 text-claude-muted-light transition-colors hover:text-claude-accentInk dark:text-claude-muted-dark aira-focus-ring`}
                 title="Search all conversation content"
                 aria-label="Search all conversation content"
               >
@@ -501,7 +501,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       onOpenSearch(searchQuery);
                     }
                   }}
-                  className="w-full text-sm font-medium pl-12 pr-4 py-3 rounded-xl bg-claude-surface-light dark:bg-claude-surface-dark border border-claude-border-light dark:border-claude-border-dark placeholder-claude-muted-light dark:placeholder-claude-muted-dark focus:outline-none focus:border-claude-terracotta/50 text-claude-text-light dark:text-white transition-colors duration-150 aira-input-base"
+                  style={{ paddingInlineStart: '3.25rem' }}
+                  className="w-full min-w-0 text-sm font-medium pr-4 py-3 rounded-xl bg-claude-surface-light dark:bg-claude-surface-dark border border-claude-border-light dark:border-claude-border-dark placeholder-claude-muted-light dark:placeholder-claude-muted-dark focus:outline-none focus:border-claude-terracotta/50 text-claude-text-light dark:text-white transition-colors duration-150 aira-input-base"
                 />
               )}
             </div>
