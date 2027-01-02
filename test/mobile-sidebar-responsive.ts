@@ -82,6 +82,18 @@ async function main() {
           return rail?.getAttribute('data-collapsed') === 'true' &&
             Math.abs(rail.getBoundingClientRect().width - 72) <= 1;
         });
+        // Framer Motion may still be translating items into place after the rail
+        // reports 72px. Wait for every rail item to settle at its final geometry
+        // (zero horizontal translate, full opacity) before the strict 2px check.
+        await page.waitForFunction(() => {
+          const items = document.querySelectorAll<HTMLElement>('[data-rail-item="true"]');
+          if (!items.length) return false;
+          return Array.from(items).every(item => {
+            const style = getComputedStyle(item);
+            const hasMatrix = /matrix|translate/.test(style.transform || style.webkitTransform || '');
+            return style.opacity === '1' && !hasMatrix;
+          });
+        }, undefined, { timeout: 5000 });
         const rail = await drawer.evaluate(el => {
           const r = el.getBoundingClientRect();
           const items = Array.from(el.querySelectorAll<HTMLElement>('[data-rail-item="true"]'));

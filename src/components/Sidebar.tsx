@@ -66,19 +66,6 @@ interface SidebarProps {
   unreadAnnouncementsCount?: number;
 }
 
-const listVariants: Variants = {
-  hidden: { opacity: 0 },
-  show: {
-    opacity: 1,
-    transition: { staggerChildren: 0.05 }
-  }
-};
-
-const itemVariants: Variants = {
-  hidden: { opacity: 0, x: -10 },
-  show: { opacity: 1, x: 0, transition: { type: "spring", stiffness: 300, damping: 24 } }
-};
-
 const ThemeToggle = ({ theme, onChange, vertical = false }: { theme: 'light' | 'dark' | 'system', onChange: (theme: 'light' | 'dark' | 'system') => void, vertical?: boolean }) => {
   const options = [
     { id: 'light', icon: Sun },
@@ -321,9 +308,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   // Conversation selection is a native button. Action menus and rename inputs are
   // siblings, so keyboard focus never enters nested interactive controls.
+  const collapsedItemVariants: Variants = { hidden: { opacity: 0 }, show: { opacity: 1 } };
+  const expandedItemVariants: Variants = {
+    hidden: { opacity: 0, x: -10 },
+    show: { opacity: 1, x: 0, transition: { type: "spring", stiffness: 300, damping: 24 } },
+  };
+  const collapsedListVariants: Variants = { hidden: { opacity: 0 }, show: { opacity: 1 } };
+  const expandedListVariants: Variants = {
+    hidden: { opacity: 0 },
+    show: { opacity: 1, transition: { staggerChildren: 0.05 } },
+  };
+  // In collapsed rail mode (or under reduced motion) items land at final geometry
+  // immediately: no x-translation and no stagger, so each [data-rail-item] is
+  // centered and fully inside the 72px rail as soon as the drawer reports 72px.
+  const useCollapsed = prefersReducedMotion || effectiveCollapsed;
   const renderChatItem = (c: Conversation) => (
     <motion.div
-      variants={itemVariants}
+      variants={useCollapsed ? collapsedItemVariants : expandedItemVariants}
       key={c.id}
       className={`group relative flex items-center rounded-xl ${compactRail ? 'px-0' : 'px-2'} py-1 transition-colors duration-150 ${activeChatId === c.id ? 'text-claude-text-light dark:text-white' : 'text-claude-muted-light dark:text-claude-muted-dark hover:bg-claude-surface2-light dark:hover:bg-claude-surface2-dark hover:text-claude-text-light dark:hover:text-white'}`}
     >
@@ -519,7 +520,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
 
           <div className={`pt-4 pb-5 ${compactRail ? 'px-2' : 'px-4'}`}>
-            <motion.div variants={listVariants} initial="hidden" animate="show" className={compactRail ? 'space-y-2' : 'space-y-8'}>
+            <motion.div variants={useCollapsed ? collapsedListVariants : expandedListVariants} initial="hidden" animate="show" className={compactRail ? 'space-y-2' : 'space-y-8'}>
               {starred.length > 0 && (
                 <div>
                   <button type="button" aria-expanded={starredExpanded} aria-label={compactRail ? 'Bookmarked conversations' : undefined} title={compactRail ? 'Bookmarked conversations' : undefined} data-rail-item={compactRail ? 'true' : undefined} onClick={() => setStarredExpanded(!starredExpanded)} className={`flex items-center space-x-2 px-4 py-2 text-sm font-semibold text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light dark:hover:text-white ${isDesktop && effectiveCollapsed ? 'justify-center' : 'w-full'} transition-colors aira-focus-ring`}>
