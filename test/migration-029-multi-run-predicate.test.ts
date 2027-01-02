@@ -243,6 +243,13 @@ async function main() {
     const preRepairStale = await db('approval_resumption_outbox').where({ id: outboxId }).first();
     const preFencingTokenStale = Number(preRepairStale.fencing_token);
 
+    // Guard: confirm wfRunId1 is actually stale before running migration.
+    // If this assertion fails, state leaked from TEST 3 (which leaves wfRunId1 active)
+    // and TEST 4 cannot validly exercise the stale-row rejection path.
+    const wfRunStale = await db('workflow_runs').where({ id: wfRunId1 }).first();
+    assert.equal(wfRunStale.state, 'RUNNING', 'TEST 4 guard: wfRunId1 must be RUNNING (stale) before migration');
+    assert.equal(wfRunStale.pending_approval_step_id, null, 'TEST 4 guard: pending_approval_step_id must be NULL (stale) before migration');
+
     // Run repair — should NOT succeed because the only row is stale
     await repairApprovalResumptionTargets(db);
 
