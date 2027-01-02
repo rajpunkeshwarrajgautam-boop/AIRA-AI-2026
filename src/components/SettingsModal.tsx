@@ -226,6 +226,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const closeHandler = useRef(onClose);
+  const lastFocusedRef = useRef<HTMLElement | null>(null);
 
   // WCAG 2.4.3 Focus Mode — trap Tab/Shift+Tab inside dialog; Escape → onClose
   useFocusTrap({ isActive: isOpen, onEscape: onClose });
@@ -858,6 +859,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
+    lastFocusedRef.current = document.activeElement as HTMLElement | null;
     const visual = window.visualViewport;
     const measure = () => setViewport({
       top: visual?.offsetTop ?? 0,
@@ -901,6 +903,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       visual?.removeEventListener('scroll', measure);
       document.removeEventListener('keydown', handleKey);
     };
+  }, [isOpen]);
+
+  // WCAG 2.4.3 — restore focus to trigger element when modal closes
+  useEffect(() => {
+    if (isOpen) return;
+    const lastFocused = lastFocusedRef.current;
+    lastFocusedRef.current = null;
+    if (lastFocused && typeof lastFocused.focus === 'function') {
+      lastFocused.focus({ preventScroll: true });
+    }
   }, [isOpen]);
 
   const save = () => {
@@ -1097,14 +1109,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <div>
                     <label htmlFor="aira-settings-email" className="text-xs font-semibold text-claude-muted-light dark:text-claude-muted-dark block mb-2">Account Email</label>
                     <div className="relative">
-                      <input 
+                      <input
                         id="aira-settings-email"
-                        value={currentUser?.email || 'Not signed in (Guest Workspace)'} 
+                        value={currentUser?.email || 'Not signed in (Guest Workspace)'}
                         readOnly
                         disabled
                         aria-readonly="true"
                         title="Account email is bound to your verified authentication identity."
-                        className="w-full px-4 py-3 rounded-xl bg-claude-surface2-light/60 dark:bg-claude-surface2-dark/60 border border-claude-border-light dark:border-claude-border-dark text-[13px] font-medium text-claude-muted-light dark:text-claude-muted-dark outline-none cursor-not-allowed select-none" 
+                        className="w-full px-4 py-3 pr-12 rounded-xl bg-claude-surface2-light/60 dark:bg-claude-surface2-dark/60 border border-claude-border-light dark:border-claude-border-dark text-[13px] font-medium text-claude-text-light/80 dark:text-claude-text-dark/80 outline-none cursor-not-allowed select-none"
                       />
                       <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-claude-surface2-light dark:bg-white/10 text-claude-muted-light border border-claude-border-light/60 dark:border-white/10">
                         {currentUser ? 'Verified OAuth' : 'Guest'}

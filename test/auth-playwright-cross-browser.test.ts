@@ -147,8 +147,8 @@ async function main() {
     await pageA.goto(VITE_URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
     await pageA.waitForSelector('main textarea', { timeout: 20000 });
 
-    // Open Auth Modal via sidebar footer
-    const authBtnA = pageA.locator('button[aria-label*="Sign in"], button[aria-label*="account"]');
+    // Open Auth Modal via sidebar footer (guest-mode account button uses data-testid, not aria-label)
+    const authBtnA = pageA.getByTestId('account-button');
     await authBtnA.click();
     await pageA.waitForSelector('#auth-modal-title', { timeout: 10000 });
 

@@ -186,12 +186,12 @@ export const MemoryVaultModal: React.FC<MemoryVaultModalProps> = ({ isOpen, onCl
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 16 }}
           transition={{ type: 'spring', stiffness: 350, damping: 28 }}
-          className="relative w-full max-w-4xl max-h-[88vh] flex flex-col rounded-2xl bg-claude-surface-light dark:bg-stone-900 border border-claude-border-light dark:border-claude-border-dark shadow-lg overflow-hidden z-10 font-sans"
+          className="relative w-full max-w-4xl max-h-[88vh] flex flex-col rounded-2xl bg-claude-surface-light dark:bg-stone-900 border border-claude-border-light dark:border-claude-border-dark aira-card-elev-2 overflow-hidden z-10 font-sans"
         >
           {/* Header */}
           <div className="p-5 border-b border-claude-border-light dark:border-claude-border-dark flex items-center justify-between bg-claude-surface2-light/60 dark:bg-black/20">
             <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 rounded-xl bg-claude-terracotta/10 border border-claude-terracotta/30 flex items-center justify-center text-claude-accentInk shadow-sm">
+              <div className="w-10 h-10 rounded-xl bg-claude-terracotta/10 border border-claude-terracotta/30 flex items-center justify-center text-claude-accentInk aira-card-elev-1">
                 <Brain className="w-5 h-5" />
               </div>
               <div>
@@ -212,7 +212,7 @@ export const MemoryVaultModal: React.FC<MemoryVaultModalProps> = ({ isOpen, onCl
             <div className="flex items-center space-x-2">
               <button
                 onClick={() => setIsAdding(!isAdding)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-medium flex items-center space-x-1.5 transition-transform duration-150 motion-reduce:transition-none shadow-sm ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-medium flex items-center space-x-1.5 transition-transform duration-150 motion-reduce:transition-none aira-card-elev-1 aira-focus-ring ${
                   isAdding
                     ? 'bg-claude-surface2-light dark:bg-stone-800 text-claude-text-light dark:text-white'
                     : 'bg-claude-terracotta text-claude-onAccent hover:bg-claude-terracotta-hover active:scale-95'
@@ -384,7 +384,7 @@ export const MemoryVaultModal: React.FC<MemoryVaultModalProps> = ({ isOpen, onCl
                     </button>
                     <button
                       type="submit"
-                      className="px-4 py-1.5 rounded-xl text-xs font-medium bg-claude-terracotta text-claude-onAccent hover:bg-claude-terracotta-hover shadow-sm"
+                      className="px-4 py-1.5 rounded-xl text-xs font-medium bg-claude-terracotta text-claude-onAccent hover:bg-claude-terracotta-hover aira-card-elev-1 aira-focus-ring"
                     >
                       Commit Memory
                     </button>
@@ -416,7 +416,7 @@ export const MemoryVaultModal: React.FC<MemoryVaultModalProps> = ({ isOpen, onCl
                   onClick={() => setActiveTier(tier)}
                   className={`px-3 py-1 rounded-lg capitalize whitespace-nowrap transition-colors duration-150 ${
                     activeTier === tier
-                      ? 'bg-claude-surface-light dark:bg-stone-800 text-claude-text-light dark:text-white font-semibold shadow-sm'
+                      ? 'bg-claude-surface-light dark:bg-stone-800 text-claude-text-light dark:text-white font-semibold aira-card-elev-1 aira-focus-ring'
                       : 'text-claude-muted-light dark:text-stone-400 hover:text-claude-text-light dark:hover:text-white'
                   }`}
                 >
@@ -457,7 +457,7 @@ export const MemoryVaultModal: React.FC<MemoryVaultModalProps> = ({ isOpen, onCl
                     animate={{ opacity: 1, y: 0 }}
                     className={`group p-4 rounded-xl border transition-colors duration-150 ${
                       mem.isPinned
-                        ? 'bg-claude-surface-light dark:bg-stone-900 border-claude-terracotta/30 shadow-sm'
+                        ? 'bg-claude-surface-light dark:bg-stone-900 border-claude-terracotta/30 aira-card-elev-1'
                         : 'bg-claude-surface-light dark:bg-stone-900 border-claude-border-light dark:border-stone-800 hover:border-claude-terracotta/20'
                     }`}
                   >

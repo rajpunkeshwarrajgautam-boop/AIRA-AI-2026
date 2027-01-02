@@ -4,6 +4,7 @@ import {
   FolderGit2,
   Bot,
   ChevronRight,
+  ChevronLeft,
   Settings,
   Search,
   ChevronDown,
@@ -65,20 +66,7 @@ interface SidebarProps {
   unreadAnnouncementsCount?: number;
 }
 
-const listVariants: Variants = {
-  hidden: { opacity: 0 },
-  show: {
-    opacity: 1,
-    transition: { staggerChildren: 0.05 }
-  }
-};
-
-const itemVariants: Variants = {
-  hidden: { opacity: 0, x: -10 },
-  show: { opacity: 1, x: 0, transition: { type: "spring", stiffness: 300, damping: 24 } }
-};
-
-const ThemeToggle = ({ theme, onChange }: { theme: 'light' | 'dark' | 'system', onChange: (theme: 'light' | 'dark' | 'system') => void }) => {
+const ThemeToggle = ({ theme, onChange, vertical = false }: { theme: 'light' | 'dark' | 'system', onChange: (theme: 'light' | 'dark' | 'system') => void, vertical?: boolean }) => {
   const options = [
     { id: 'light', icon: Sun },
     { id: 'system', icon: Laptop },
@@ -86,16 +74,17 @@ const ThemeToggle = ({ theme, onChange }: { theme: 'light' | 'dark' | 'system', 
   ] as const;
 
   return (
-    <div className="flex items-center gap-0.5 bg-claude-surface-light dark:bg-claude-surface-dark p-1 rounded-md border border-claude-border-light dark:border-claude-border-dark relative overflow-hidden">
+    <div className={`flex items-center gap-0.5 bg-claude-surface-light dark:bg-claude-surface-dark rounded-md border border-claude-border-light dark:border-claude-border-dark relative ${vertical ? 'flex-col p-0' : 'p-1 overflow-hidden'}`}>
       {options.map(({ id, icon: Icon }) => (
         <button
           key={id}
           type="button"
           aria-label={`Use ${id} theme`}
           aria-pressed={theme === id}
+          data-rail-item={vertical ? 'true' : undefined}
           onClick={() => onChange(id)}
-          className={`relative min-h-10 min-w-10 p-2 rounded-sm flex items-center justify-center transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-claude-terracotta ${
-            theme === id 
+          className={`relative min-h-10 min-w-10 p-2 rounded-sm flex items-center justify-center transition-colors duration-200 aira-focus-ring ${
+            theme === id
               ? 'text-claude-onAccent'
               : 'text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light dark:hover:text-white'
           }`}
@@ -189,6 +178,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
     query.addEventListener('change', onChange);
     return () => query.removeEventListener('change', onChange);
   }, []);
+
+  const [isCollapsed, setIsCollapsed] = useState(false);
+
+  // Collapsed rail only applies on desktop; on mobile the drawer is always full-width.
+  const effectiveCollapsed = isMobileDrawer ? false : isCollapsed;
+
+  const isDesktop = !isMobileDrawer;
+  // Keep a predictable icon rail; no hover-driven layout shifts.
+  const compactRail = isDesktop && effectiveCollapsed;
 
   // Modal only on smaller screens. Keep keyboard focus inside the temporary
   // navigation and restore focus to the opener when the drawer closes.
@@ -310,24 +308,38 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   // Conversation selection is a native button. Action menus and rename inputs are
   // siblings, so keyboard focus never enters nested interactive controls.
+  const collapsedItemVariants: Variants = { hidden: { opacity: 0 }, show: { opacity: 1 } };
+  const expandedItemVariants: Variants = {
+    hidden: { opacity: 0, x: -10 },
+    show: { opacity: 1, x: 0, transition: { type: "spring", stiffness: 300, damping: 24 } },
+  };
+  const collapsedListVariants: Variants = { hidden: { opacity: 0 }, show: { opacity: 1 } };
+  const expandedListVariants: Variants = {
+    hidden: { opacity: 0 },
+    show: { opacity: 1, transition: { staggerChildren: 0.05 } },
+  };
+  // In collapsed rail mode (or under reduced motion) items land at final geometry
+  // immediately: no x-translation and no stagger, so each [data-rail-item] is
+  // centered and fully inside the 72px rail as soon as the drawer reports 72px.
+  const useCollapsed = prefersReducedMotion || effectiveCollapsed;
   const renderChatItem = (c: Conversation) => (
     <motion.div
-      variants={itemVariants}
+      variants={useCollapsed ? collapsedItemVariants : expandedItemVariants}
       key={c.id}
-      className={`group relative flex items-center rounded-lg px-1.5 py-0.5 transition-colors duration-150 ${activeChatId === c.id ? 'text-claude-text-light dark:text-white' : 'text-claude-muted-light dark:text-claude-muted-dark hover:bg-claude-surface2-light dark:hover:bg-claude-surface2-dark hover:text-claude-text-light dark:hover:text-white'}`}
+      className={`group relative flex items-center rounded-xl ${compactRail ? 'px-0' : 'px-2'} py-1 transition-colors duration-150 ${activeChatId === c.id ? 'text-claude-text-light dark:text-white' : 'text-claude-muted-light dark:text-claude-muted-dark hover:bg-claude-surface2-light dark:hover:bg-claude-surface2-dark hover:text-claude-text-light dark:hover:text-white'}`}
     >
       {activeChatId === c.id && (
         <motion.div
           layoutId="active-chat-indicator"
-          className="absolute inset-0 z-0 rounded-lg border border-claude-border-light bg-claude-surface2-light dark:border-claude-border-dark dark:bg-claude-surface2-dark"
+          className="absolute inset-0 z-0 rounded-xl border border-claude-border-light bg-claude-surface2-light dark:border-claude-border-dark dark:bg-claude-surface2-dark"
           transition={{ type: 'spring', stiffness: 400, damping: 30 }}
           aria-hidden="true"
         />
       )}
       <div className="relative z-10 flex w-full min-w-0 items-center">
-        {editingChatId === c.id ? (
-          <div className="flex min-w-0 flex-1 items-center gap-2.5 px-1.5">
-            <MessageSquareText className="h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
+        {editingChatId === c.id && !compactRail ? (
+          <div className="flex min-w-0 flex-1 items-center gap-3 px-2">
+            <MessageSquareText className="h-4.5 w-4.5 shrink-0 opacity-70" aria-hidden="true" />
             <input
               autoFocus
               aria-label={`Rename conversation: ${c.title}`}
@@ -347,13 +359,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onClick={() => handleSelectChatMobile(c.id)}
             aria-current={activeChatId === c.id ? 'page' : undefined}
             aria-label={`Open conversation: ${c.title}`}
-            className="flex min-h-10 min-w-0 flex-1 items-center rounded-md px-1.5 text-left text-[13px] font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-claude-terracotta"
+            title={compactRail ? c.title : undefined}
+            data-rail-item={compactRail ? 'true' : undefined}
+            className={`flex min-h-11 min-w-0 flex-1 items-center rounded-md px-2 text-left transition-colors aira-focus-ring ${isDesktop && effectiveCollapsed ? 'justify-center' : 'text-sm font-medium tracking-tight'}`}
           >
-            <MessageSquareText className="mr-2.5 h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
-            <span className="min-w-0 flex-1 truncate">{c.title}</span>
+            <MessageSquareText className={`${compactRail ? '' : 'mr-2.5'} h-4.5 w-4.5 shrink-0 opacity-70`} aria-hidden="true" />
+            {(!isDesktop || !effectiveCollapsed) && <span className="min-w-0 flex-1 truncate">{c.title}</span>}
           </button>
         )}
-        <ConversationActionsDropdown
+        {!compactRail && <ConversationActionsDropdown
           conversationId={c.id}
           isPinned={c.isPinned}
           visible={activeChatId === c.id}
@@ -363,7 +377,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           onDuplicate={() => onDuplicateChat(c.id)}
           onShare={() => onShareChat(c.id)}
           onDelete={() => onDeleteChat(c.id)}
-        />
+        />}
       </div>
     </motion.div>
   );
@@ -380,7 +394,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         />
       )}
       {isOpen && (
-        <motion.aside 
+        <motion.aside
           key="sidebar-drawer"
           ref={drawerRef}
           data-testid="sidebar-drawer"
@@ -388,105 +402,133 @@ export const Sidebar: React.FC<SidebarProps> = ({
           aria-modal={isMobileDrawer ? true : undefined}
           tabIndex={isMobileDrawer ? -1 : undefined}
           aria-label="Workspace navigation"
-          initial={{ x: 320, opacity: 0 }}
+          initial={{ x: -320, opacity: 0 }}
           animate={{ x: 0, opacity: 1 }}
-          exit={{ x: 320, opacity: 0, pointerEvents: 'none' }}
+          exit={{ x: -320, opacity: 0, pointerEvents: 'none' }}
           transition={prefersReducedMotion ? { duration: 0 } : { type: "spring", stiffness: 320, damping: 32 }}
           style={{ pointerEvents: isOpen ? 'auto' : 'none' }}
-          className="fixed inset-y-0 right-0 z-[10001] xl:relative xl:z-30 w-auto max-w-[19rem] xl:w-[272px] h-[100dvh] min-h-0 overflow-hidden flex flex-col bg-claude-surface-light dark:bg-claude-surface-dark border-l border-claude-border-light dark:border-claude-border-dark select-none flex-shrink-0 shadow-2xl xl:shadow-none aira-sidebar-shell"
+          data-collapsed={compactRail ? 'true' : 'false'}
+          className={`fixed inset-y-0 left-0 z-[10001] xl:relative xl:z-30 w-auto max-w-[min(240px,92vw)] md:max-w-[280px] xl:max-w-none ${compactRail ? 'xl:w-[72px]' : 'xl:w-[288px]'} h-[100dvh] min-h-0 overflow-hidden flex flex-col bg-claude-surface-light dark:bg-claude-surface-dark border-r border-claude-border-light dark:border-claude-border-dark select-none flex-shrink-0 aira-card-elev-3 xl:shadow-none aira-sidebar-shell transition-all duration-300 ease-in-out`}
         >
-            <div className="shrink-0 p-5 pb-3 flex items-center justify-between">
-              <div className="flex items-center space-x-2.5">
+            <div className={`shrink-0 flex items-center ${compactRail ? 'flex-col gap-2 p-2' : 'p-6 pb-4 justify-between'}`}>
+              <div className="flex items-center space-x-3 min-w-0">
                 <AiraMark size="md" isAnimated={true} motionConcept="a" />
-                <div>
-                  <div className="font-serif font-normal text-[24px] tracking-tight text-claude-text-light dark:text-claude-text-dark leading-none">Aira</div>
-                </div>
+                {(!isDesktop || !effectiveCollapsed) && (
+                  <div>
+                    <div className="font-serif font-normal text-[28px] tracking-tight text-claude-text-light dark:text-claude-text-dark leading-none">Aira</div>
+                  </div>
+                )}
               </div>
-              <button type="button" aria-label="Close sidebar navigation" onClick={handleClose} className="min-h-10 min-w-10 flex items-center justify-center p-2 rounded-lg text-claude-muted-light dark:text-claude-muted-dark hover:bg-claude-surface-light dark:hover:bg-claude-surface-dark hover:text-claude-text-light dark:hover:text-claude-text-dark transition-colors" title="Close sidebar">
-                <PanelLeftClose className="w-4 h-4" />
-              </button>
+              {isDesktop ? (
+                <button
+                  type="button"
+                  aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                  aria-expanded={!isCollapsed}
+                  data-rail-item={compactRail ? 'true' : undefined}
+                  onClick={() => setIsCollapsed(!isCollapsed)}
+                  className="min-h-12 min-w-12 flex items-center justify-center p-2.5 rounded-xl text-claude-muted-light dark:text-claude-muted-dark hover:bg-claude-surface-light dark:hover:bg-claude-surface-dark hover:text-claude-text-light dark:hover:text-claude-text-dark transition-colors aira-focus-ring"
+                  title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                >
+                  {effectiveCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+                </button>
+              ) : (
+                <button type="button" aria-label="Close sidebar navigation" onClick={handleClose} className="min-h-10 min-w-10 flex items-center justify-center p-2.5 rounded-xl text-claude-muted-light dark:text-claude-muted-dark hover:bg-claude-surface-light dark:hover:bg-claude-surface-dark hover:text-claude-text-light dark:hover:text-claude-text-dark transition-colors aira-focus-ring" title="Close sidebar">
+                  <PanelLeftClose className="w-4.5 h-4.5" />
+                </button>
+              )}
             </div>
 
-            <div className="shrink-0 px-3.5 py-1.5">
-              <button onClick={handleNewChatMobile} className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-claude-terracotta-hover hover:bg-claude-terracotta text-claude-onAccent text-[13px] font-medium transition-colors active:scale-[0.99] group">
-                <div className="flex items-center space-x-2.5">
-                  <Plus className="w-4 h-4" />
-                  <span>Start new chat</span>
+            <div className={`shrink-0 py-1.5 ${compactRail ? 'px-2' : 'px-3.5'}`}>
+              <button onClick={handleNewChatMobile} aria-label={compactRail ? 'Start new chat' : undefined} title={compactRail ? 'Start new chat' : undefined} data-rail-item={compactRail ? 'true' : undefined} className={`w-full min-h-12 flex items-center px-4 py-3 rounded-xl bg-claude-terracotta-hover hover:bg-claude-terracotta text-claude-onAccent transition-colors active:scale-[0.99] group aira-focus-ring ${isDesktop && effectiveCollapsed ? 'justify-center' : 'justify-between'}`}>
+                <div className="flex items-center space-x-3">
+                  <Plus className="w-4.5 h-4.5" />
+                  {(!isDesktop || !effectiveCollapsed) && <span>Start new chat</span>}
                 </div>
-                <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-current/20 bg-black/5">Ctrl N</kbd>
+                {(!isDesktop || !effectiveCollapsed) && <kbd className="text-[11px] font-mono px-1.5 py-0.5 rounded border border-current/20 bg-black/5">Ctrl N</kbd>}
               </button>
             </div>
 
           {/* Navigation, search and all conversation groups share one genuine touch-scroll surface. */}
           <div data-testid="sidebar-scroll-region" className="aira-sidebar-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain touch-pan-y">
-          <div className="px-3.5 pt-2 pb-1 space-y-1">
+          <div className={`pt-2 pb-1 space-y-1 ${compactRail ? 'px-2' : 'px-3.5'}`}>
             <button
               onClick={() => { onOpenProjects(); handleClose(); }}
-              className={`w-full min-h-10 flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13px] font-semibold transition-colors duration-150 ${activeProjectId ? 'bg-claude-surface-light dark:bg-claude-surface-dark text-claude-text-light dark:text-white shadow-sm border border-claude-border-light dark:border-claude-border-dark' : 'text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light dark:hover:text-white hover:bg-claude-surface-light dark:hover:bg-claude-surface-dark border border-transparent'}`}
+              aria-label={compactRail ? 'Projects' : undefined}
+              title={compactRail ? 'Projects' : undefined}
+              data-rail-item={compactRail ? 'true' : undefined}
+              className={`w-full min-h-12 flex items-center ${isDesktop && effectiveCollapsed ? 'justify-center' : 'justify-between'} px-4 py-3 rounded-xl text-sm font-semibold transition-colors duration-150 aira-focus-ring ${activeProjectId ? 'bg-claude-surface-light dark:bg-claude-surface-dark text-claude-text-light dark:text-white aira-card-elev-1 border border-claude-border-light dark:border-claude-border-dark' : 'text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light dark:hover:text-white hover:bg-claude-surface-light dark:hover:bg-claude-surface-dark border border-transparent'}`}
             >
-              <span className="flex items-center gap-2.5">
-                <FolderGit2 className="w-4 h-4 text-claude-accentInk" />
-                <span>Projects</span>
+              <span className="flex items-center gap-3">
+                <FolderGit2 className="w-4.5 h-4.5 text-claude-accentInk" />
+                {(!isDesktop || !effectiveCollapsed) && <span>Projects</span>}
               </span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-claude-surface2-light dark:bg-claude-surface2-dark text-claude-muted-light dark:text-claude-muted-dark">
-                {projects.length}
-              </span>
+              {(!isDesktop || !effectiveCollapsed) && (
+                <span className="text-[11px] font-bold px-2.5 py-1 rounded-md bg-claude-surface2-light dark:bg-claude-surface2-dark text-claude-muted-light dark:text-claude-muted-dark">
+                  {projects.length}
+                </span>
+              )}
             </button>
           </div>
 
-          <div className="px-3.5 pb-1">
+          <div className={`pb-1 ${compactRail ? 'px-2' : 'px-4'}`}>
             <button
               type="button"
-              className="aira-v3-agent-link"
+              className={`aira-v3-agent-link w-full flex items-center ${isDesktop && effectiveCollapsed ? 'justify-center' : 'justify-between'} px-4 py-3 rounded-xl`}
               onClick={() => { onSelectWorkspace('agent'); handleClose(); }}
               aria-label="Open agent workspace"
+              title={compactRail ? 'Agent workspace' : undefined}
+              data-rail-item={compactRail ? 'true' : undefined}
             >
               <span className="aira-v3-agent-link-leading">
-                <Bot size={16} aria-hidden="true" />
-                <span>Agent workspace</span>
+                <Bot size={18} aria-hidden="true" />
+                {(!isDesktop || !effectiveCollapsed) && <span>Agent workspace</span>}
               </span>
-              <ChevronRight size={15} aria-hidden="true" />
+              {(!isDesktop || !effectiveCollapsed) && <ChevronRight size={17} aria-hidden="true" />}
             </button>
           </div>
-          <div className="px-4 pt-4 pb-2">
-            <div className="relative flex items-center group">
+          <div className={`pt-5 pb-3 ${compactRail ? 'px-2 justify-center' : 'px-4'}`}>
+            <div className={`relative flex min-h-11 items-center group w-full ${isDesktop && effectiveCollapsed ? 'justify-center' : ''}`}>
               <button
                 type="button"
                 onClick={() => onOpenSearch(searchQuery)}
-                className="absolute left-1 z-10 inline-flex items-center justify-center min-h-10 min-w-10 sm:min-h-8 sm:min-w-8 rounded-md p-1.5 text-claude-muted-light transition-colors hover:text-claude-accentInk dark:text-claude-muted-dark"
+                className={`${isDesktop && effectiveCollapsed ? 'relative' : 'absolute left-1'} z-10 inline-flex items-center justify-center min-h-11 min-w-11 sm:min-h-[44px] sm:min-w-[44px] rounded-md p-1.5 text-claude-muted-light transition-colors hover:text-claude-accentInk dark:text-claude-muted-dark aira-focus-ring`}
                 title="Search all conversation content"
                 aria-label="Search all conversation content"
+                data-rail-item={compactRail ? 'true' : undefined}
               >
-                <Search className="w-4 h-4" />
+                <Search className="w-4.5 h-4.5" />
               </button>
-              <input
-                type="text"
-                aria-label="Search workspace conversations"
-                placeholder="Search workspace..."
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                onKeyDown={e => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    onOpenSearch(searchQuery);
-                  }
-                }}
-                className="w-full text-[13px] font-medium pl-11 pr-4 py-2.5 rounded-xl bg-claude-surface-light dark:bg-claude-surface-dark border border-claude-border-light dark:border-claude-border-dark placeholder-claude-muted-light dark:placeholder-claude-muted-dark focus:outline-none focus:border-claude-terracotta/50 text-claude-text-light dark:text-white transition-colors duration-150"
-              />
+              {(!isDesktop || !effectiveCollapsed) && (
+                <input
+                  type="text"
+                  aria-label="Search workspace conversations"
+                  placeholder="Search workspace..."
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      onOpenSearch(searchQuery);
+                    }
+                  }}
+                  style={{ paddingInlineStart: '3.25rem' }}
+                  className="w-full min-w-0 text-sm font-medium pr-4 py-3 rounded-xl bg-claude-surface-light dark:bg-claude-surface-dark border border-claude-border-light dark:border-claude-border-dark placeholder-claude-muted-light dark:placeholder-claude-muted-dark focus:outline-none focus:border-claude-terracotta/50 text-claude-text-light dark:text-white transition-colors duration-150 aira-input-base"
+                />
+              )}
             </div>
-            <p className="aira-v3-search-hint">Search chats and messages · Enter</p>
+            {(!isDesktop || !effectiveCollapsed) && <p className="aira-v3-search-hint">Search chats and messages · Enter</p>}
           </div>
 
-          <div className="px-3 pt-3 pb-4">
-            <motion.div variants={listVariants} initial="hidden" animate="show" className="space-y-6">
+          <div className={`pt-4 pb-5 ${compactRail ? 'px-2' : 'px-4'}`}>
+            <motion.div variants={useCollapsed ? collapsedListVariants : expandedListVariants} initial="hidden" animate="show" className={compactRail ? 'space-y-2' : 'space-y-8'}>
               {starred.length > 0 && (
                 <div>
-                  <button type="button" aria-expanded={starredExpanded} onClick={() => setStarredExpanded(!starredExpanded)} className="flex items-center space-x-2 px-3 py-1.5 text-xs font-semibold text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light dark:hover:text-white w-full transition-colors">
+                  <button type="button" aria-expanded={starredExpanded} aria-label={compactRail ? 'Bookmarked conversations' : undefined} title={compactRail ? 'Bookmarked conversations' : undefined} data-rail-item={compactRail ? 'true' : undefined} onClick={() => setStarredExpanded(!starredExpanded)} className={`flex items-center space-x-2 px-4 py-2 text-sm font-semibold text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light dark:hover:text-white ${isDesktop && effectiveCollapsed ? 'justify-center' : 'w-full'} transition-colors aira-focus-ring`}>
                     <motion.div animate={{ rotate: starredExpanded ? 0 : -90 }} transition={{ type: "spring", stiffness: 200, damping: 20 }}>
-                      <ChevronDown className="w-3.5 h-3.5" />
+                      <ChevronDown className="w-4 h-4" />
                     </motion.div>
-                    <span>Bookmarked</span>
-                    <span className="text-[10px] tabular-nums font-mono bg-claude-surface2-light dark:bg-claude-surface2-dark px-1.5 py-0.5 rounded-md ml-auto">{starred.length}</span>
+                    {(!isDesktop || !effectiveCollapsed) && <span>Bookmarked</span>}
+                    {(!isDesktop || !effectiveCollapsed) && <span className="text-[11px] tabular-nums font-mono bg-claude-surface2-light dark:bg-claude-surface2-dark px-2 py-1 rounded-md ml-auto">{starred.length}</span>}
                   </button>
                   <AnimatePresence initial={false}>
                     {starredExpanded && (
@@ -508,7 +550,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               )}
               {grouped.map(group => (
                 <div key={group.title}>
-                  <div className="px-3 py-1.5 text-xs font-semibold text-claude-muted-light dark:text-claude-muted-dark">{group.title}</div>
+                  {(!isDesktop || !effectiveCollapsed) && <div className="px-4 py-2 text-sm font-semibold text-claude-muted-light dark:text-claude-muted-dark">{group.title}</div>}
                   <div className="mt-1 space-y-1">{group.list.map(renderChatItem)}</div>
                 </div>
               ))}
@@ -522,8 +564,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 type="button"
                 data-testid="sidebar-plan-badge"
+                aria-label={compactRail ? 'View plan and usage' : undefined}
+                title={compactRail ? 'View plan and usage' : undefined}
+                data-rail-item={compactRail ? 'true' : undefined}
                 onClick={() => onOpenSettings('plan')}
-                className="w-full min-h-10 flex items-center justify-between px-3 py-2 rounded-xl bg-claude-surface2-light/60 dark:bg-white/[0.04] border border-claude-border-light/60 dark:border-white/10 hover:border-claude-terracotta/40 transition-colors duration-150 text-left group"
+                className={`w-full min-h-10 flex items-center ${isDesktop && effectiveCollapsed ? 'justify-center' : 'justify-between'} px-4 py-2.5 rounded-xl bg-claude-surface2-light/60 dark:bg-white/[0.04] border border-claude-border-light/60 dark:border-white/10 hover:border-claude-terracotta/40 transition-colors duration-150 text-left group`}
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <span className={`w-2 h-2 rounded-full shrink-0 ${
@@ -539,39 +584,45 @@ export const Sidebar: React.FC<SidebarProps> = ({
                               ? 'bg-emerald-500'
                               : 'bg-stone-400'
                   }`} />
-                  <span className="text-[11px] font-bold text-claude-text-light dark:text-white truncate">
-                    {entitlementState === 'pending'
-                      ? 'Resolving plan...'
-                      : entitlementState === 'unavailable'
-                        ? 'Plan Unavailable'
-                        : userTier === 'pro'
-                          ? 'AIRA Pro'
-                          : userTier === 'plus'
-                            ? 'AIRA Plus'
-                            : userTier === 'free'
-                              ? 'AIRA Free'
-                              : 'Guest Workspace'}
-                  </span>
+                  {(!isDesktop || !effectiveCollapsed) && (
+                    <span className="text-[11px] font-bold text-claude-text-light dark:text-white truncate">
+                      {entitlementState === 'pending'
+                        ? 'Resolving plan...'
+                        : entitlementState === 'unavailable'
+                          ? 'Plan Unavailable'
+                          : userTier === 'pro'
+                            ? 'AIRA Pro'
+                            : userTier === 'plus'
+                              ? 'AIRA Plus'
+                              : userTier === 'free'
+                                ? 'AIRA Free'
+                                : 'Guest Workspace'}
+                    </span>
+                  )}
                 </div>
-                <span className="text-[10px] font-bold text-claude-accentInk group-hover:underline flex items-center gap-0.5 shrink-0">
-                  <span>Usage</span>
-                  <ChevronDown className="w-3 h-3 -rotate-90" />
-                </span>
+                {(!isDesktop || !effectiveCollapsed) && (
+                  <span className="text-[10px] font-bold text-claude-accentInk group-hover:underline flex items-center gap-0.5 shrink-0">
+                    <span>Usage</span>
+                    <ChevronDown className="w-3 h-3 -rotate-90" />
+                  </span>
+                )}
               </button>
 
-              <div className="flex items-center gap-1.5">
-                <div className="relative flex-1 min-w-0">
+              <div className={`flex items-center gap-1.5 ${compactRail ? 'flex-col' : ''}`}>
+                <div className={`relative min-w-0 ${compactRail ? 'w-full' : 'flex-1'}`}>
                 <button
                   ref={accountButtonRef}
                   type="button"
                   data-testid="account-button"
                   aria-haspopup="menu"
                   aria-expanded={isAccountMenuOpen}
-                  aria-label={neonUser ? "Open user account and help menu" : "Sign in to account and workspace menu"}
+                  aria-label={neonUser ? "Open user account and help menu" : compactRail ? "Sign in to account and workspace menu" : undefined}
+                  title={compactRail ? 'Account and workspace menu' : undefined}
+                  data-rail-item={compactRail ? 'true' : undefined}
                   onClick={() => setIsAccountMenuOpen(prev => !prev)}
-                  className="flex w-full min-w-0 items-center space-x-2.5 p-2 rounded-xl hover:bg-claude-surface-light dark:hover:bg-claude-surface-dark border border-claude-border-light/60 dark:border-claude-border-dark/60 transition-transform duration-150 motion-reduce:transition-none text-left active:scale-[0.98]"
+                  className={`flex w-full min-w-0 items-center ${isDesktop && effectiveCollapsed ? 'justify-center' : 'space-x-2.5'} p-2.5 rounded-xl hover:bg-claude-surface-light dark:hover:bg-claude-surface-dark border border-claude-border-light/60 dark:border-claude-border-dark/60 transition-transform duration-150 motion-reduce:transition-none text-left active:scale-[0.98] aira-focus-ring`}
                 >
-                  <div className="w-7 h-7 rounded-sm bg-claude-terracotta-hover text-claude-onAccent font-semibold text-xs flex items-center justify-center flex-shrink-0 overflow-hidden">
+                  <div className="w-8 h-8 rounded-sm bg-claude-terracotta-hover text-claude-onAccent font-semibold text-sm flex items-center justify-center flex-shrink-0 overflow-hidden">
                     {neonUser?.image ? (
                       <img src={neonUser.image} alt={neonUser.name || 'User'} className="w-full h-full object-cover" />
                     ) : neonUser ? (
@@ -580,21 +631,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       <ShieldCheck className="w-3.5 h-3.5" />
                     )}
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[12px] font-bold text-claude-text-light dark:text-white tracking-tight truncate">
-                      {neonUser ? neonUser.name || neonUser.email || 'Authenticated User' : 'Guest Workspace'}
+                  {(!isDesktop || !effectiveCollapsed) && (
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-bold text-claude-text-light dark:text-white tracking-tight truncate">
+                        {neonUser ? neonUser.name || neonUser.email || 'Authenticated User' : 'Guest Workspace'}
+                      </div>
+                      <div className="text-xs font-medium text-claude-muted-light dark:text-claude-muted-dark flex items-center space-x-1">
+                        {neonUser ? (
+                          <>
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                            <span>Account & Billing</span>
+                          </>
+                        ) : (
+                          <span>Sign in · Persistent sync</span>
+                        )}
+                      </div>
                     </div>
-                    <div className="text-[10px] font-medium text-claude-muted-light dark:text-claude-muted-dark flex items-center space-x-1">
-                      {neonUser ? (
-                        <>
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                          <span>Account & Billing</span>
-                        </>
-                      ) : (
-                        <span>Sign in · Persistent sync</span>
-                      )}
-                    </div>
-                  </div>
+                  )}
                 </button>
 
                 <AccountMenuDropdown
@@ -671,17 +724,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <button
                   type="button"
                   aria-label="Open settings"
+                  data-rail-item={compactRail ? 'true' : undefined}
                   onClick={() => onOpenSettings('general')}
-                  className="min-h-10 min-w-10 sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center p-2 rounded-xl hover:bg-claude-surface-light dark:hover:bg-claude-surface-dark border border-claude-border-light/60 dark:border-claude-border-dark/60 text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light transition-colors duration-150"
+                  className="min-h-10 min-w-10 sm:min-h-[44px] sm:min-w-[44px] inline-flex items-center justify-center p-2.5 rounded-xl hover:bg-claude-surface-light dark:hover:bg-claude-surface-dark border border-claude-border-light/60 dark:border-claude-border-dark/60 text-claude-muted-light dark:text-claude-muted-dark hover:text-claude-text-light transition-colors duration-150 aira-focus-ring"
                   title="Settings"
                 >
-                  <Settings className="w-4 h-4" />
+                  <Settings className="w-4.5 h-4.5" />
                 </button>
               </div>
 
-              <div className="flex items-center justify-between gap-2 px-1">
-                <span className="text-xs font-semibold text-claude-muted-light dark:text-claude-muted-dark">Theme</span>
-                <ThemeToggle theme={settings.theme} onChange={(t) => onUpdateSettings({ theme: t })} />
+              <div className={`flex items-center gap-2 ${compactRail ? 'justify-center' : 'justify-between px-1'}`}>
+                {(!isDesktop || !effectiveCollapsed) && <span className="text-xs font-semibold text-claude-muted-light dark:text-claude-muted-dark">Theme</span>}
+                <ThemeToggle theme={settings.theme} onChange={(t) => onUpdateSettings({ theme: t })} vertical={compactRail} />
               </div>
             </div>
           </div>

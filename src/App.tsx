@@ -84,6 +84,7 @@ import {
 } from './utils/featureDiscovery';
 import type { Announcement } from '../packages/contracts/src/index';
 import { isGuestPrincipal, type PlanTier } from './types/commercial-types';
+import { resolveGuestChatOptions } from './lib/guestChatOptions';
 import { parseBillingSummary, type EntitlementResolutionState } from './lib/accountBillingTruth';
 import { neonAuth, authenticatedApiFetch } from './lib/neonAuth';
 import { dispatchRunApproval } from './utils/approvalDispatch';
@@ -301,6 +302,13 @@ function App() {
 
   const [entitlementState, setEntitlementState] = useState<EntitlementResolutionState>(() => neonAuth.getCurrentUser() ? 'pending' : 'guest');
   const [userTier, setUserTier] = useState<PlanTier>(() => neonAuth.getCurrentUser() ? 'free' : 'guest');
+  // Derive the usable model from the current identity; keep stored account preferences intact.
+  // The identity check closes the render gap during sign-out before tier reconciliation.
+  const effectiveChatSettings: AppSettings = {
+    ...settings,
+    ...resolveGuestChatOptions(settings.activeModel, settings.extendedThinking,
+      isGuestPrincipal(currentUserId) || userTier === 'guest'),
+  };
 
   const handleTriggerUpgrade = useCallback((trigger: string) => {
     setUpgradeModalTrigger(trigger);
@@ -651,6 +659,9 @@ useEffect(() => {
 
       // Identity transition boundary: immediately isolate and purge prior account in-memory state
       if (nextUserId !== currentUserId) {
+        const guestIdentity = isGuestPrincipal(nextUserId);
+        setUserTier(guestIdentity ? 'guest' : 'free');
+        setEntitlementState(guestIdentity ? 'guest' : 'pending');
         if (activeAbortControllerRef.current) {
           activeAbortControllerRef.current.abort();
           activeAbortControllerRef.current = null;
@@ -1467,9 +1478,9 @@ useEffect(() => {
       role: 'assistant',
       content: '',
       timestamp: Date.now(),
-      modelUsed: settings.activeModel,
+      modelUsed: effectiveChatSettings.activeModel,
       isStreaming: true,
-      thinking: settings.extendedThinking ? { text: '', isStreaming: true } : undefined,
+      thinking: effectiveChatSettings.extendedThinking ? { text: '', isStreaming: true } : undefined,
       artifacts: [],
     };
 
@@ -1606,8 +1617,8 @@ useEffect(() => {
       await streamAIResponse(
         rawText,
         history,
-        settings.activeModel,
-        settings,
+        effectiveChatSettings.activeModel,
+        effectiveChatSettings,
         attachments,
         {
           onThinkingChunk: chunk => {
@@ -2001,9 +2012,9 @@ useEffect(() => {
       <InlineToast message={toastMessage} />
 
       <main id="aira-main-content" className={`${ADAPTIVE_STUDIO_PREVIEW ? 'aira-adaptive-main ' : 'bg-mesh-canvas '}flex-1 min-w-0 min-h-0 h-[100dvh] flex flex-col overflow-hidden w-full max-w-full`}>
-        <header className={`aira-editorial-header ${ADAPTIVE_STUDIO_PREVIEW ? 'aira-adaptive-header ' : ''}min-h-[60px] h-auto md:h-[64px] shrink-0 px-2 sm:px-3 md:px-6 py-1 md:py-0 flex items-center justify-between max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:auto-rows-min max-sm:gap-y-1 border-b border-claude-border-light dark:border-claude-border-dark gradient-fade-header relative z-30 bg-claude-bg-light dark:bg-claude-bg-dark`}>
-          <div className="aira-header-leading flex flex-1 items-center gap-1 min-w-0 max-sm:contents">
-            <div className="aira-header-primary flex min-w-0 items-center gap-1 max-sm:flex-wrap">
+        <header className={`aira-editorial-header ${ADAPTIVE_STUDIO_PREVIEW ? 'aira-adaptive-header ' : ''}min-h-[72px] h-auto md:h-[88px] shrink-0 px-3 sm:px-4 md:px-8 py-2 sm:py-3 md:py-4 flex items-center justify-between max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:auto-rows-min max-sm:gap-y-2 border-b border-claude-border-light dark:border-claude-border-dark gradient-fade-header relative z-30 bg-claude-bg-light dark:bg-claude-bg-dark`}>
+          <div className="aira-header-leading flex flex-1 items-center gap-2 min-w-0 max-sm:contents">
+            <div className="aira-header-primary flex min-w-0 items-center gap-2 max-sm:flex-wrap">
             {!sidebarOpen && (
               <>
                 <button
@@ -2013,14 +2024,14 @@ useEffect(() => {
                     sidebarOpenAnchorRef.current = document.activeElement as HTMLElement | null;
                     setSidebarOpen(true);
                   }}
-                  className="min-h-[44px] min-w-10 flex items-center justify-center p-2 -ml-1 rounded-lg text-claude-muted-light dark:text-claude-muted-dark hover:bg-claude-surface2-light dark:hover:bg-claude-surface2-dark transition-colors touch-manipulation"
+                  className="min-h-[44px] min-w-11 flex items-center justify-center p-2.5 -ml-1 rounded-lg text-claude-muted-light dark:text-claude-muted-dark hover:bg-claude-surface2-light dark:hover:bg-claude-surface2-dark transition-colors touch-manipulation"
                   title="Open sidebar"
                   aria-label="Open sidebar navigation"
                 >
-                  <PanelLeft className="w-4 h-4" />
+                  <PanelLeft className="w-5 h-5" />
                 </button>
-                <div className="flex items-center gap-1.5 mr-1">
-                  <AiraMark size="sm" isAnimated={true} motionConcept="a" />
+                <div className="flex items-center gap-2 mr-1">
+                  <AiraMark size="md" isAnimated={true} motionConcept="a" />
                 </div>
               </>
             )}
@@ -2035,9 +2046,9 @@ useEffect(() => {
               </div>
             )}
             </div>
-            {currentProject && <button onClick={() => setIsProjectsOpen(true)} className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-aira-blue/10 text-aira-blue text-xs max-w-[180px]"><FolderGit2 className="w-3 h-3" /><span className="truncate">{currentProject.name}</span></button>}
+            {currentProject && <button onClick={() => setIsProjectsOpen(true)} className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-aira-blue/10 text-aira-blue text-sm max-w-[180px]"><FolderGit2 className="w-4 h-4" /><span className="truncate">{currentProject.name}</span></button>}
           </div>
-          <div className="aira-header-actions flex shrink-0 items-center gap-1 sm:gap-1.5 max-sm:col-start-2 max-sm:row-start-1 max-sm:justify-self-end max-sm:self-start max-sm:max-w-[50vw] max-sm:flex-wrap">
+          <div className="aira-header-actions flex shrink-0 items-center gap-2 sm:gap-2.5 max-sm:col-start-2 max-sm:row-start-1 max-sm:justify-self-end max-sm:self-start max-sm:max-w-[50vw] max-sm:flex-wrap">
             {workspaceMode === 'agent' && (
               <button
                 onClick={() => {
@@ -2053,21 +2064,21 @@ useEffect(() => {
                     }
                   }
                 }}
-                className={`flex min-h-[44px] min-w-10 items-center justify-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
+                className={`flex min-h-[44px] min-w-11 items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
                   isStudioOpen
                     ? 'bg-aira-blue text-white'
                     : 'bg-aira-blue/10 text-aira-blue dark:text-aira-silver hover:bg-aira-blue/20'
                 }`}
                 title="Toggle Agent Workspace Panel"
               >
-                <Bot className="w-3.5 h-3.5" />
+                <Bot className="w-4 h-4" />
                 <span className="hidden md:inline">Agent Panel</span>
               </button>
             )}
             {(isLoading || isBuilderBusy) && (
               <button
                 onClick={handleCancelExecution}
-                className="flex min-h-[44px] min-w-10 items-center justify-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-rose-500 hover:bg-rose-500/10 active:scale-95 transition-transform duration-150 motion-reduce:transition-none"
+                className="flex min-h-[44px] min-w-11 items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-sm font-medium text-rose-500 hover:bg-rose-500/10 active:scale-95 transition-transform duration-150 motion-reduce:transition-none"
                 title="Cancel active execution"
               >
                 Cancel
@@ -2089,7 +2100,7 @@ useEffect(() => {
                     }
                   }
                 }}
-                className={`flex min-h-[44px] min-w-10 items-center justify-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
+                className={`flex min-h-[44px] min-w-11 items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
                   isStudioOpen
                     ? 'bg-aira-blue text-white shadow-sm'
                     : 'hover:bg-claude-surface2-light dark:hover:bg-white/5 text-claude-text-light dark:text-claude-text-dark'
@@ -2098,21 +2109,21 @@ useEffect(() => {
                 aria-label={isStudioOpen ? 'Close Artifact Studio' : 'Open Artifact Studio'}
                 aria-expanded={isStudioOpen}
               >
-                <Layers className="w-3.5 h-3.5" />
+                <Layers className="w-4 h-4" />
                 <span className="hidden md:inline">Artifact Studio</span>
               </button>
             )}
-            {activeConversation && <button type="button" aria-label={activeConversation.isPinned ? "Remove bookmark" : "Bookmark conversation"} onClick={() => handleToggleStar(activeConversation.id)} className="min-h-[44px] min-w-10 flex items-center justify-center p-2 rounded-lg hover:bg-claude-surface2-light dark:hover:bg-white/5 active:scale-95 transition-transform duration-150 motion-reduce:transition-none" title={activeConversation.isPinned ? 'Remove bookmark' : 'Bookmark conversation'}><Bookmark className={`w-4 h-4 ${activeConversation.isPinned ? 'fill-aira-blue text-aira-blue' : 'text-claude-muted-light dark:text-claude-muted-dark'}`} /></button>}
-            <button type="button" aria-label={sharedCopied ? "Conversation link copied" : "Share conversation"} onClick={handleShare} className="min-h-[44px] min-w-10 flex items-center justify-center p-2 rounded-lg hover:bg-claude-surface2-light dark:hover:bg-white/5">{sharedCopied ? <Check className="w-4 h-4 text-emerald-400" /> : <Share2 className="w-4 h-4 text-claude-muted-light dark:text-claude-muted-dark" />}</button>
+            {activeConversation && <button type="button" aria-label={activeConversation.isPinned ? "Remove bookmark" : "Bookmark conversation"} onClick={() => handleToggleStar(activeConversation.id)} className="min-h-[44px] min-w-11 flex items-center justify-center p-2.5 rounded-lg hover:bg-claude-surface2-light dark:hover:bg-white/5 active:scale-95 transition-transform duration-150 motion-reduce:transition-none" title={activeConversation.isPinned ? 'Remove bookmark' : 'Bookmark conversation'}><Bookmark className={`w-5 h-5 ${activeConversation.isPinned ? 'fill-aira-blue text-aira-blue' : 'text-claude-muted-light dark:text-claude-muted-dark'}`} /></button>}
+            <button type="button" aria-label={sharedCopied ? "Conversation link copied" : "Share conversation"} onClick={handleShare} className="min-h-[44px] min-w-11 flex items-center justify-center p-2.5 rounded-lg hover:bg-claude-surface2-light dark:hover:bg-white/5">{sharedCopied ? <Check className="w-5 h-5 text-emerald-400" /> : <Share2 className="w-5 h-5 text-claude-muted-light dark:text-claude-muted-dark" />}</button>
             {/* Visible auth entry points for unauthenticated users */}
             {!currentUserId && (
               <>
-                <button type="button" onClick={() => setIsAuthOpen(true)} className="flex min-h-[44px] items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-claude-border-light dark:border-claude-border-dark hover:bg-claude-surface2-light dark:hover:bg-white/5 transition-colors" title="Sign in to AIRA">
-                  <LogIn className="w-3.5 h-3.5 text-claude-text-light dark:text-claude-text-dark" />
+                <button type="button" onClick={() => setIsAuthOpen(true)} className="flex min-h-[44px] items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium border border-claude-border-light dark:border-claude-border-dark hover:bg-claude-surface2-light dark:hover:bg-white/5 transition-colors" title="Sign in to AIRA">
+                  <LogIn className="w-4 h-4 text-claude-text-light dark:text-claude-text-dark" />
                   <span className="hidden sm:inline text-claude-text-light dark:text-claude-text-dark">Sign In</span>
                 </button>
-                <button type="button" onClick={() => setIsAuthOpen(true)} className="flex min-h-[44px] items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-aira-blue hover:bg-aira-blue/90 text-white transition-colors shadow-sm" title="Create AIRA account">
-                  <User className="w-3.5 h-3.5" />
+                <button type="button" onClick={() => setIsAuthOpen(true)} className="flex min-h-[44px] items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium bg-aira-blue hover:bg-aira-blue/90 text-white transition-colors shadow-sm" title="Create AIRA account">
+                  <User className="w-4 h-4" />
                   <span className="hidden sm:inline">Sign Up</span>
                 </button>
               </>
@@ -2144,7 +2155,7 @@ useEffect(() => {
                   workspaceMode={workspaceMode}
                   conversations={conversations}
                   activeProject={currentProject}
-                  extendedThinking={settings.extendedThinking}
+                  extendedThinking={effectiveChatSettings.extendedThinking}
                   onSelectChat={handleSelectChat}
                 />
               }
@@ -2174,7 +2185,7 @@ useEffect(() => {
         )}
 
         {/* Persistent Composer (Visible in both Chat Mode and Agent Mode) */}
-        <div className={`${ADAPTIVE_STUDIO_PREVIEW ? 'aira-adaptive-composer ' : ''}shrink-0 min-w-0 relative z-10 pt-2 sm:pt-4 gradient-mask-bottom`}>
+        <div className={`${ADAPTIVE_STUDIO_PREVIEW ? 'aira-adaptive-composer ' : ''}shrink-0 min-w-0 relative z-10 pt-3 sm:pt-5 gradient-mask-bottom`}>
           {executionStatus && (
             <div className="max-w-2xl mx-auto px-4 mb-2">
               <div className="flex items-center gap-2 text-xs text-aira-blue dark:text-aira-silver bg-aira-blue/10 border border-aira-blue/20 rounded-lg px-3 py-1.5 shadow-sm backdrop-blur">
@@ -2228,10 +2239,10 @@ useEffect(() => {
             onSendMessage={handleSendMessage}
             repairDraft={repairDraft}
             isLoading={isLoading}
-            currentModel={settings.activeModel}
+            currentModel={effectiveChatSettings.activeModel}
             onSelectModel={model => updateSettings({ activeModel: model })}
             onToggleThinking={enabled => updateSettings({ extendedThinking: enabled })}
-            extendedThinking={settings.extendedThinking}
+            extendedThinking={effectiveChatSettings.extendedThinking}
             workspaceMode={workspaceMode}
             onWorkspaceModeChange={handleSelectWorkspaceMode}
             userTier={userTier}
@@ -2288,7 +2299,7 @@ useEffect(() => {
               workspaceMode={workspaceMode}
               activeAgentPrompt={activeAgentPrompt}
               onActivePromptConsumed={() => setActiveAgentPrompt(undefined)}
-              model={settings.activeModel}
+              model={effectiveChatSettings.activeModel}
               onPreviewAvailable={() => {
                 showToast('Live sandboxed preview ready in workspace.');
               }}

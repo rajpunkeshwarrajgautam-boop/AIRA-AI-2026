@@ -4,7 +4,7 @@ import { chromium, type BrowserContext } from 'playwright';
 const VIEWPORTS = [
   [320, 568], [360, 640], [375, 667], [390, 844], [430, 932],
   [640, 360], [768, 1024], [820, 1180], [1024, 768],
-  [1280, 800], [1440, 900], [1920, 1080],
+  [1279, 1300], [1280, 800], [1440, 900], [1920, 1080],
 ] as const;
 
 const BASE_URL = process.env.AIRA_SIDEBAR_TEST_URL || 'http://127.0.0.1:5173/';
@@ -65,8 +65,66 @@ async function main() {
           const drawer = document.querySelector('[data-testid="sidebar-drawer"]');
           if (!drawer) return false;
           const box = drawer.getBoundingClientRect();
-          return box.left >= -1 && Math.abs(box.right - window.innerWidth) <= 1 && box.width > 150;
+          return Math.abs(box.left) <= 1 && box.right <= window.innerWidth + 1 && box.width > 150;
         }, undefined, { timeout: 5000 });
+      }
+      const search = drawer.getByRole('textbox', { name: 'Search workspace conversations' });
+      const searchButton = drawer.getByRole('button', { name: 'Search all conversation content' });
+      const field = await search.boundingBox();
+      const icon = await searchButton.boundingBox();
+      const padding = await search.evaluate(el => parseFloat(getComputedStyle(el).paddingLeft));
+      assert(field && icon && field.x + padding >= icon.x + icon.width + 3,
+        label + ' search text overlaps search icon: ' + JSON.stringify({ field, icon, padding }));
+      if (width >= 1280) {
+        await drawer.getByRole('button', { name: 'Collapse sidebar' }).click();
+        await page.waitForFunction(() => {
+          const rail = document.querySelector('[data-testid="sidebar-drawer"]');
+          return rail?.getAttribute('data-collapsed') === 'true' &&
+            Math.abs(rail.getBoundingClientRect().width - 72) <= 1;
+        });
+        // Framer Motion may still be translating items into place after the rail
+        // reports 72px. Wait for every rail item to settle at its final geometry
+        // (zero horizontal translate, full opacity) before the strict 2px check.
+        await page.waitForFunction(() => {
+          const items = document.querySelectorAll<HTMLElement>('[data-rail-item="true"]');
+          if (!items.length) return false;
+          return Array.from(items).every(item => {
+            const style = getComputedStyle(item);
+            const hasMatrix = /matrix|translate/.test(style.transform || style.webkitTransform || '');
+            return style.opacity === '1' && !hasMatrix;
+          });
+        }, undefined, { timeout: 5000 });
+        const rail = await drawer.evaluate(el => {
+          const r = el.getBoundingClientRect();
+          const items = Array.from(el.querySelectorAll<HTMLElement>('[data-rail-item="true"]'));
+          return {
+            width: r.width, center: r.left + r.width / 2,
+            items: items.map(item => {
+              const b = item.getBoundingClientRect();
+              return { name: item.getAttribute('aria-label'), center: b.left + b.width / 2,
+                width: b.width, height: b.height, left: b.left, right: b.right };
+            }),
+            left: r.left, right: r.right,
+          };
+        });
+        assert(rail.items.length >= 9, label + ' missing collapsed navigation controls');
+        for (const item of rail.items) {
+          assert(item.name && Math.abs(item.center - rail.center) <= 2 &&
+            item.width >= 44 && item.height >= 44 &&
+            item.left >= rail.left && item.right <= rail.right,
+            label + ' collapsed rail item misaligned or clipped: ' + JSON.stringify(item));
+        }
+        await page.mouse.move(rail.center, 40);
+        await page.waitForTimeout(350);
+        assert(Math.abs((await drawer.boundingBox())!.width - 72) <= 1,
+          label + ' collapsed rail expands on hover');
+        await drawer.getByRole('button', { name: 'Expand sidebar' }).click();
+        await page.waitForFunction(() => {
+          const rail = document.querySelector('[data-testid="sidebar-drawer"]');
+          return rail?.getAttribute('data-collapsed') === 'false' &&
+            Math.abs(rail.getBoundingClientRect().width - 288) <= 1;
+        });
+        assert(await search.isVisible(), label + ' expanded search missing');
       }
       if (width < 1280) {
         // Sidebar content is inside the drawer portal; wait for it before scrolling.
@@ -252,7 +310,7 @@ async function main() {
       const sidebar = document.querySelector('[data-testid="sidebar-drawer"]');
       if (!sidebar) return false;
       const r = sidebar.getBoundingClientRect();
-      return r.left >= -1 && Math.abs(r.right - window.innerWidth) <= 1 && r.width > 150;
+      return Math.abs(r.left) <= 1 && r.right <= window.innerWidth + 1 && r.width > 150;
     }, undefined, { timeout: 5000 });
     await page.waitForTimeout(300);
     const scroll = page.getByTestId('sidebar-scroll-region');
@@ -285,7 +343,7 @@ async function main() {
 
     // Real mobile hit testing: the portaled account menu must sit above the drawer,
     // and the authentication modal must take over when a guest chooses sign-in.
-    await page.getByRole('button', { name: 'Sign in to account and workspace menu' }).click();
+    await page.getByTestId('account-button').click();
     await page.getByTestId('account-menu-signin').click();
     const authDialog = page.getByRole('dialog', { name: 'Account Authentication' });
     await authDialog.waitFor({ state: 'visible', timeout: 7000 });
